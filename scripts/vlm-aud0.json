@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "**CLEAN**\n\nThe layout is well-structured with consistent spacing, proper alignment of text and icons, and no visible visual defects. All elements (header, banner, promo card, feature list, and flash sale bar) are properly contained within the 390px width without overflow or misalignment.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790207093,
+  "id": "2026092407445079d8ac6e94394929",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "2026092407445079d8ac6e94394929",
+  "usage": {
+    "completion_tokens": 62,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 383,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 445
+  }
+}

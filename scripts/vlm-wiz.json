@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "تصویر اول دقیقاً شامل بلوک‌های ترمینال با دستورات و دکمه‌های کپی/دانلود است، اما تصویر دوم و سوم هر دو فوتر سایت (پایین‌صفحه) را نشان می‌دهند و فاقد بخش عیب‌یابی آکاردئونی یا چک‌لیست تست نهایی سبزرنگ هستند. در مورد ایرادات فنی، چیدمان متن‌ها در حالت راست‌چین (RTL) به نظر می‌رسد و فونت‌ها خوانا هستند، اما در تصویر اول طول برخی دستورات ممکن است در موبایل باعث سرریز (Overflow) افقی شود.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177247,
+  "id": "20260923232718db01b7ae0eb147d7",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260923232718db01b7ae0eb147d7",
+  "usage": {
+    "completion_tokens": 162,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 5139,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 5301
+  }
+}

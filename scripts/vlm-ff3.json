@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Based on the image provided, here is the exact description of the elements on the left side of this Persian (RTL) mobile header:\n\n**1. The Bordered Login Button**\n*   **Contents:** Inside the rounded, light-gray bordered button is a **login icon**.\n*   **Description:** It consists of an **arrow pointing to the right (`→`)** followed immediately by a vertical bracket or bracket-like shape (`]`). Together, they form the standard \"enter/login\" symbol (often resembling `→]`).\n*   **Direction:** The arrow explicitly points **to the RIGHT** (which is visually \"forward\" or \"into\" the page from this left-side position).\n\n**2. The Cart Icon (to the left of the button)**\n*   **Icon:** A standard shopping cart outline.\n*   **Badges:** There are **no badges** (no red circle with numbers) visible on the cart icon in this specific view.\n\n**3. Search Bar (to the right of the button)**\n*   This contains the placeholder text \"جستجو در محصولات، ...\" (Search in products, ...).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790206582,
+  "id": "20260924073616ad602689eb2d4846",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260924073616ad602689eb2d4846",
+  "usage": {
+    "completion_tokens": 232,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 285,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 517
+  }
+}

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>راهنمای نصب دیجی‌استور CMS</title>
+<style>
+/* ---------- فونت‌ها (لوکال) ---------- */
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight:900; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+/* ---------- صفحه ---------- */
+@page { size: 720px 1020px; margin: 0; }
+:root{
+  --bg:#ffffff;
+  --ink:#1e293b;
+  --muted:#64748b;
+  --accent:#ef4056;
+  --accent-deep:#c22839;
+  --accent-soft:#fef2f3;
+  --surface:#f8fafc;
+  --border:#e2e8f0;
+  --code-bg:#0f172a;
+  --code-ink:#e2e8f0;
+  --ok:#059669;
+}
+html,body{ margin:0; padding:0; width:720px; background:var(--bg); color:var(--ink);
+  font-family:'Vazirmatn',sans-serif; font-size:15px; direction:rtl; }
+*{ box-sizing:border-box; }
+@media screen{
+  html{ height:auto; display:flex; justify-content:center; background:#e2e8f0; }
+  body{ margin:20px auto; box-shadow:0 4px 30px rgba(15,23,42,.15); }
+}
+body{ line-break:strict; word-break:normal; overflow-wrap:break-word; }
+
+/* ---------- جلد ---------- */
+.cover{
+  width:720px; height:1020px; break-after:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:64px 60px;
+}
+.cover-bg{ position:absolute; inset:0; overflow:hidden; }
+.cover .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.07) 1px,transparent 1px);
+  background-size:60px 60px; }
+.cover .glow{ position:absolute; width:420px; height:420px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.28),transparent 65%);
+  top:80px; left:0; }
+.cover .glow2{ position:absolute; width:360px; height:360px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.14),transparent 70%);
+  bottom:0; right:0; }
+.cover-inner{ position:relative; z-index:2; }
+.cover .series{ display:inline-flex; align-items:center; gap:10px;
+  background:rgba(239,64,86,.16); border:1px solid rgba(239,64,86,.45); color:#ffb3bd;
+  padding:8px 18px; border-radius:999px; font-size:13px; font-weight:600; letter-spacing:.3px; }
+.cover .series b{ color:#fff; font-weight:700; }
+.cover .doc-no{ margin-top:22px; font-family:'JetBrains Mono',monospace; direction:ltr; text-align:right;
+  color:#8b93a5; font-size:12px; letter-spacing:2px; }
+.cover h1{ margin:14px 0 0; font-size:52px; font-weight:900; line-height:1.25; color:#fff; }
+.cover h1 .accent{ color:#ff5d70; }
+.cover .subtitle{ margin-top:20px; font-size:17px; line-height:2; color:#c6ccd8; max-width:520px; }
+.cover .chips{ display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
+.cover .chip{ background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);
+  color:#e6e9f0; border-radius:8px; padding:7px 14px; font-size:12.5px; }
+.cover .foot{ position:absolute; z-index:2; bottom:56px; right:60px; left:60px;
+  display:flex; justify-content:space-between; align-items:flex-end;
+  border-top:1px solid rgba(255,255,255,.14); padding-top:18px; }
+.cover .foot .brand{ font-size:15px; font-weight:700; color:#fff; }
+.cover .foot .brand span{ color:#ff5d70; }
+.cover .foot .meta{ font-size:11.5px; color:#8b93a5; line-height:1.9; text-align:left; }
+.cover .bar{ position:absolute; z-index:2; top:0; right:0; width:10px; height:100%;
+  background:linear-gradient(180deg,#ef4056,#c22839); }
+
+/* ---------- بدنه ---------- */
+.main-content{ padding:56px 58px 44px; }
+.chapter-header{ break-after:avoid; break-inside:avoid; margin-top:30px; }
+.chapter-header:first-child{ margin-top:0; }
+.chapter-tag{ display:inline-flex; align-items:center; gap:8px; color:var(--accent-deep);
+  font-weight:700; font-size:12.5px; letter-spacing:.4px; }
+.chapter-tag::before{ content:''; width:22px; height:3px; background:var(--accent); border-radius:2px; }
+.chapter-title{ font-size:25px; font-weight:800; margin:8px 0 4px; color:var(--ink); }
+.chapter-divider{ height:1px; background:var(--border); margin:14px 0 18px; }
+h3.sub{ font-size:17.5px; font-weight:700; margin:24px 0 10px; color:var(--ink);
+  break-after:avoid; display:flex; align-items:center; gap:8px; }
+h3.sub .n{ color:var(--accent); font-weight:800; }
+p.bt{ margin:0 0 13px; line-height:1.95; text-align:justify; font-size:14.5px; }
+p.bt b{ font-weight:700; }
+.lead{ font-size:15.5px; line-height:2; color:#334155; }
+
+/* ---------- بلوک کد ---------- */
+.code-block{ direction:ltr; text-align:left; background:var(--code-bg); color:var(--code-ink);
+  border-radius:10px; padding:14px 18px; margin:12px 0 16px; break-inside:avoid;
+  font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.75; overflow-wrap:break-word; white-space:pre-wrap; }
+.code-block .cm{ color:#7d8aa5; }
+.code-block .kw{ color:#ff8fa0; }
+.code-block .str{ color:#a5d6a7; }
+.code-title{ direction:rtl; display:flex; align-items:center; gap:8px; justify-content:space-between;
+  font-size:11.5px; color:var(--muted); margin:-6px 0 8px; font-weight:500; }
+.code-title .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.cmd{ direction:ltr; text-align:left; display:block; background:var(--code-bg); color:#e8eaf0;
+  font-family:'JetBrains Mono',monospace; font-size:12.5px; border-radius:8px;
+  padding:10px 16px; margin:10px 0 14px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.cmd .p{ color:#7d8aa5; }
+kbd{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  background:var(--surface); border:1px solid var(--border); border-bottom-width:2px;
+  border-radius:6px; padding:1px 7px; font-size:11.5px; color:var(--accent-deep); }
+
+/* ---------- کارت‌های راهنما ---------- */
+.card{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:15px 18px; margin:0 0 14px; break-inside:avoid; }
+.card .ct{ font-weight:700; font-size:14.5px; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+.card p{ margin:0; line-height:1.9; font-size:13.5px; text-align:justify; }
+.note{ border-right:4px solid var(--accent); background:var(--accent-soft); border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.note b{ color:var(--accent-deep); }
+.tip{ border-right:4px solid var(--ok); background:#f0fdf4; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.tip b{ color:#047857; }
+.warn{ border-right:4px solid #d97706; background:#fffbeb; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.warn b{ color:#b45309; }
+
+/* ---------- جدول ---------- */
+table.dt{ width:100%; border-collapse:collapse; margin:10px 0 16px; break-inside:avoid;
+  font-size:12.5px; }
+table.dt thead{ display:table-header-group; }
+table.dt th{ background:#f1f4f8; color:#334155; font-weight:700; padding:9px 12px;
+  border:1px solid var(--border); text-align:right; font-size:12.5px; }
+table.dt td{ padding:8px 12px; border:1px solid var(--border); line-height:1.7;
+  vertical-align:top; text-align:right; }
+table.dt tr{ break-inside:avoid; }
+table.dt tr:nth-child(even) td{ background:#fafbfc; }
+table.dt td code, table.dt td .mono{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+table.dt.long{ break-inside:auto; }
+
+/* ---------- گام‌ها ---------- */
+.steps{ counter-reset:step; margin:6px 0 14px; }
+.step{ position:relative; padding:0 46px 18px 0; break-inside:avoid; }
+.step::before{ counter-increment:step; content:counter(step);
+  position:absolute; right:0; top:0; width:32px; height:32px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:800; font-size:15px;
+  display:flex; align-items:center; justify-content:center; }
+.step::after{ content:''; position:absolute; right:15.5px; top:36px; bottom:2px; width:1.5px;
+  background:var(--border); }
+.step:last-child::after{ display:none; }
+.step .st{ font-weight:700; font-size:15px; margin-bottom:5px; }
+.step .sd{ font-size:13.5px; line-height:1.9; color:#334155; text-align:justify; }
+.step .sd code{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+
+/* ---------- درخت پوشه ---------- */
+.tree{ direction:ltr; text-align:left; font-family:'JetBrains Mono',monospace; font-size:12px;
+  background:var(--code-bg); color:#cdd5e0; border-radius:10px; padding:16px 20px;
+  line-height:1.85; margin:12px 0 16px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.tree .dir{ color:#ff8fa0; font-weight:700; }
+.tree .fa{ color:#7dd3a8; }
+.tree .dim{ color:#64748b; }
+
+/* ---------- تصویر شماتیک ---------- */
+.fig{ break-inside:avoid; margin:16px 0 18px; background:var(--surface);
+  border:1px solid var(--border); border-radius:14px; padding:18px; }
+.fig .fig-title{ text-align:center; font-weight:700; font-size:14px; color:var(--ink); margin-bottom:14px; }
+.fig .fig-cap{ text-align:center; font-size:11.5px; color:var(--muted); margin-top:12px; }
+
+/* ---------- پایان‌نامه صفحه ---------- */
+.ending{ width:720px; height:1020px; break-before:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:70px 64px; }
+.ending-bg{ position:absolute; inset:0; overflow:hidden; }
+.ending .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.06) 1px,transparent 1px); background-size:60px 60px; }
+.ending-inner{ position:relative; z-index:2; }
+.ending h2{ font-size:34px; font-weight:900; margin:0 0 18px; }
+.ending p{ color:#c6ccd8; font-size:14.5px; line-height:2.1; max-width:540px; text-align:justify; }
+.ending .next{ margin-top:34px; background:rgba(239,64,86,.12); border:1px solid rgba(239,64,86,.4);
+  border-radius:14px; padding:20px 24px; }
+.ending .next .nt{ color:#ff8fa0; font-weight:700; font-size:13px; margin-bottom:6px; }
+.ending .next .nn{ font-size:18px; font-weight:800; color:#fff; }
+.ending .foot{ position:absolute; bottom:56px; right:64px; left:64px; display:flex;
+  justify-content:space-between; border-top:1px solid rgba(255,255,255,.14); padding-top:18px;
+  font-size:12px; color:#8b93a5; }
+
+/* شماره‌های فارسی در متن */
+.fa-num{ font-feature-settings:'ss01'; }
+ul.clean{ margin:0 0 14px; padding-right:22px; }
+ul.clean li{ margin-bottom:7px; line-height:1.9; font-size:13.5px; text-align:right; }
+ul.clean li::marker{ color:var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ================= جلد ================= -->
+<div class="cover">
+  <div class="cover-bg">
+    <div class="grid-deco"></div>
+    <div class="glow"></div>
+    <div class="glow2"></div>
+  </div>
+  <div class="bar"></div>
+  <div class="cover-inner">
+    <div class="series">مستندات دیجی‌استور <b>·</b> جزوه ۱ از ۳ — راهنمای نصب</div>
+    <div class="doc-no">DIGISTORE-CMS / INSTALL-GUIDE / v1.0</div>
+    <h1>راهنمای کامل نصب<br>و راه‌اندازی <span class="accent">دیجی‌استور CMS</span></h1>
+    <div class="subtitle">آموزش گام‌به‌گام نصب فروشگاه اینترنتی چندفروشندگی دیجی‌استور؛ از آماده‌سازی محیط و پایگاه‌داده تا اجرای سرویس Realtime، داده‌های نمونه و استقرار نهایی روی سرور.</div>
+    <div class="chips">
+      <div class="chip">Next.js 16</div>
+      <div class="chip">Prisma + SQLite</div>
+      <div class="chip">Socket.IO</div>
+      <div class="chip">Bun Runtime</div>
+      <div class="chip">OAuth2 / JWT</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="brand">دیجی<span>‌استور</span></div>
+    <div class="meta">سری مستندات آموزشی<br>جلد اول — نصب و راه‌اندازی</div>
+  </div>
+</div>
+
+<!-- ================= بدنه ================= -->
+<div class="main-content">
+
+  <!-- فصل ۱ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل اول</div>
+    <div class="chapter-title">آشنایی با دیجی‌استور CMS</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt lead">دیجی‌استور یک سیستم مدیریت محتوای فروشگاه اینترنتی کامل و مدرن است که با تکنولوژی‌های روز جهان ساخته شده و تمام نیازهای یک کسب‌وکار اینترنتی جدی را یک‌جا پوشش می‌دهد. این CMS صرفاً یک فروشگاه ساده نیست؛ بلکه پلتفرمی یکپارچه است که فروشگاه مشتری‌محور، داشبورد مدیریت حرفه‌ای با ۲۳ ماژول مستقل، پنل اختصاصی فروشندگان، سیستم مارکت‌پلیس چندفروشندگی، باشگاه مشتریان و گیمیفیکیشن پیشرفته و زیرساخت API استاندارد جهانی را در قالب یک محصول واحد ارائه می‌کند.</p>
+
+  <p class="bt">طراحی این سیستم از ابتدا بر پایه معماری <b>API-First</b> انجام شده است؛ یعنی تمام ارتباطات میان فروشگاه، داشبورد مدیریت، پنل فروشندگان و حتی نرم‌افزارهای بیرونی از طریق REST API استاندارد با احراز هویت OAuth2/JWT برقرار می‌شود. رویدادهای سیستم به‌صورت خودکار از طریق Webhook به سیستم‌های دیگر ارسال می‌شوند، عملیات زمان‌بر مانند ارسال پیامک و ایمیل در صف پردازش (Message Queue) قرار می‌گیرند و اعلان‌های زنده و چت آنی با WebSocket به کاربران تحویل داده می‌شوند. آموزش تفصیلی همین پنج فناوری، موضوع جزوه سوم این مجموعه است.</p>
+
+  <h3 class="sub"><span class="n">۱-۱</span> معماری کلی سیستم</h3>
+  <p class="bt">دیجی‌استور از سه جزء اصلی تشکیل شده که هرکدام مسئولیت مشخصی دارند و در کنار هم یک پلتفرم کامل را می‌سازند. شناخت این سه جزء قبل از نصب ضروری است، چون فرآیند راه‌اندازی هرکدام متفاوت است و در فصل‌های بعدی دقیقاً بر اساس همین ساختار پیش می‌رویم:</p>
+
+  <div class="card">
+    <div class="ct">🛒 فروشگاه (Storefront) + داشبورد مدیریت و پنل فروشنده</div>
+    <p>اپلیکیشن اصلی Next.js که روی <b>پورت ۳۰۰۰</b> اجرا می‌شود. تمام صفحات فروشگاه، APIها، داشبورد ادمین و پنل فروشندگان در همین جزء قرار دارند. این همان بخشی است که کاربران در مرورگر می‌بینند و مدیریت کل سیستم از طریق آن انجام می‌شود.</p>
+  </div>
+  <div class="card">
+    <div class="ct">⚡ سرویس Realtime (mini-services/realtime)</div>
+    <p>یک سرویس مستقل با Bun و Socket.IO که وظیفه ارتباط دوطرفه بلادرنگ (WebSocket) را بر عهده دارد؛ شامل اعلان‌های زنده، چت خریدار و فروشنده، و پایش لحظه‌ای داشبورد. این سرویس روی <b>پورت ۳۰۰۳</b> به کلاینت‌ها سرویس می‌دهد و روی <b>پورت ۳۰۰۴</b> یک API داخلی برای ارسال رویداد از سمت Next.js دارد.</p>
+  </div>
+  <div class="card">
+    <div class="ct">🗄️ پایگاه‌داده (SQLite + Prisma)</div>
+    <p>داده‌های سیستم در یک فایل SQLite در مسیر <b>db/custom.db</b> نگهداری می‌شوند و لایه دسترسی با Prisma ORM انجام می‌شود. این انتخاب نصب را فوق‌العاده ساده می‌کند (بدون نیاز به نصب سرور پایگاه‌داده جداگانه) و برای فروشگاه‌های متوسط کاملاً مناسب است. ۳۱ مدل داده از کاربر و سفارش تا تسویه فروشندگان در این پایگاه‌داده تعریف شده است.</p>
+  </div>
+
+  <h3 class="sub"><span class="n">۱-۲</span> مشخصات فنی</h3>
+  <table class="dt">
+    <thead><tr><th style="width:32%">مؤلفه</th><th>توضیح</th></tr></thead>
+    <tbody>
+      <tr><td>فریم‌ورک اصلی</td><td>Next.js 16 (App Router) + React 19 + TypeScript</td></tr>
+      <tr><td>زبان و استایل</td><td>Tailwind CSS 4 + کامپوننت‌های shadcn/ui + Framer Motion</td></tr>
+      <tr><td>پایگاه‌داده</td><td>SQLite (فایل <code>db/custom.db</code>) با Prisma ORM نسخه ۶</td></tr>
+      <tr><td>مدیریت وضعیت</td><td>Zustand (سبک و ماندگار در localStorage)</td></tr>
+      <tr><td>ارتباط بلادرنگ</td><td>Socket.IO 4.8 (سرویس مستقل) + SSE به‌عنوان جایگزین</td></tr>
+      <tr><td>احراز هویت API</td><td>OAuth2 با JWT (HS256) + Refresh Token چرخشی + API Key</td></tr>
+      <tr><td>صف پردازش</td><td>سیستم Job داخلی با معادل‌سازی کامل الگوی Redis/BullMQ</td></tr>
+      <tr><td>ران‌تایم پیشنهادی</td><td>Bun (سریع‌تر) — Node.js 20+ هم پشتیبانی می‌شود</td></tr>
+      <tr><td>پروکسی معکوس</td><td>Caddy (فوروارد پورت‌ها و HTTPS خودکار در پروداکشن)</td></tr>
+      <tr><td>زبان رابط کاربری</td><td>فارسی، راست‌به‌چپ (RTL)، فونت Vazirmatn، تاریخ جلالی</td></tr>
+    </tbody>
+  </table>
+
+  <!-- فصل ۲ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل دوم</div>
+    <div class="chapter-title">پیش‌نیازها و آماده‌سازی محیط</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">قبل از شروع نصب، باید محیط اجرا را آماده کنید. خبر خوب این است که دیجی‌استور به‌دلیل استفاده از SQLite به هیچ سرور پایگاه‌داده جداگانه‌ای نیاز ندارد و کل راه‌اندازی روی یک سیستم معمولی کمتر از ۱۰ دقیقه زمان می‌برد. در جدول زیر حداقل و میزان پیشنهادی منابع را می‌بینید:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:26%">نیاز</th><th style="width:34%">حداقل</th><th>پیشنهادی</th></tr></thead>
+    <tbody>
+      <tr><td>سیستم‌عامل</td><td>Linux / macOS / Windows (WSL2)</td><td>Ubuntu 22.04 به بالا</td></tr>
+      <tr><td>ران‌تایم JS</td><td>Node.js 20+</td><td>Bun 1.1+ (نصب وابستگی و اجرا سریع‌تر)</td></tr>
+      <tr><td>حافظه رم</td><td>۱ گیگابایت</td><td>۲ گیگابایت یا بیشتر</td></tr>
+      <tr><td>فضای دیسک</td><td>۱ گیگابایت آزاد</td><td>۲ گیگابایت (به‌همراه تصاویر آپلودی)</td></tr>
+      <tr><td>دسترسی ترمینال</td><td>اجرا از خط فرمان</td><td>دسترسی کامل برای نصب پکیج</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub"><span class="n">۲-۱</span> نصب Bun (پیشنهادی)</h3>
+  <p class="bt">Bun یک ران‌تایم مدرن جاوااسکریپت است که جایگزینی سریع برای Node.js محسوب می‌شود؛ نصب وابستگی‌ها با آن چند برابر سریع‌تر انجام می‌شود و سرویس Realtime دیجی‌استور نیز برای اجرای بهینه با آن نوشته شده است. اگر Node.js ترجیح می‌دهید، از نسخه ۲۰ به بالا استفاده کنید و در همه دستورات این راهنما به‌جای <code>bun</code> از <code>npm</code> یا <code>node</code> استفاده کنید (مثلاً <code>npm install</code> و <code>npx prisma db push</code>).</p>
+
+  <span class="code-title"><span class="dot"></span>نصب Bun در Linux / macOS / WSL</span>
+  <div class="code-block">curl -fsSL https://bun.sh/install | bash
+
+<span class="cm"># بررسی نصب موفق:</span>
+bun --version   <span class="cm"># خروجی باید نسخه‌ای بالای 1.1 باشد</span></div>
+
+  <div class="note"><b>نکته ویندوز:</b> روی ویندوز باید Bun را داخل WSL2 (زیرسیستم لینوکس) نصب کنید. اگر مایل به استفاده از WSL نیستید، همان Node.js 20+ کافی است و تمام امکانات سیستم بدون Bun هم کار می‌کند؛ فقط اسکریپت‌های سرویس Realtime را با <code>node mini-services/realtime/index.js</code> (پس از ترجمه TypeScript) اجرا کنید.</div>
+
+  <!-- فصل ۳ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل سوم</div>
+    <div class="chapter-title">ساختار پروژه</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">پس از دریافت سورس، با پوشه‌بندی زیر روبه‌رو می‌شوید. آشنایی با این ساختار کمک می‌کند بدانید هر بخش سیستم کجا قرار دارد و هنگام شخصی‌سازی یا عیب‌یابی سریع‌تر مسیر را پیدا کنید. مهم‌ترین پوشه‌ها عبارت‌اند از:</p>
+
+  <div class="tree"><span class="dir">my-project/</span>
+├── <span class="dir">src/</span>
+│   ├── <span class="dir">app/</span>                  <span class="fa">→ صفحات و APIهای Next.js (App Router)</span>
+│   │   ├── <span class="dir">api/</span>              <span class="fa">→ همه endpointها: auth, orders, admin, webhooks...</span>
+│   │   └── <span class="dim">page.tsx</span>          <span class="fa">→ پوسته SPA فروشگاه و داشبوردها</span>
+│   ├── <span class="dir">components/</span>
+│   │   ├── <span class="dir">digistore/</span>        <span class="fa">→ کامپوننت‌های فروشگاه (هدر، محصول، سبد...)</span>
+│   │   ├── <span class="dir">admin/</span>            <span class="fa">→ داشبورد مدیریت و ۲۳ ماژول آن</span>
+│   │   └── <span class="dir">seller/</span>           <span class="fa">→ پنل اختصاصی فروشندگان</span>
+│   ├── <span class="dir">lib/</span>                  <span class="fa">→ منطق اصلی: jwt, queue, webhooks, shipping...</span>
+│   └── <span class="dir">store/</span>                <span class="fa">→ استورهای Zustand (سبد، کاربر، چت، اعلان‌ها)</span>
+├── <span class="dir">prisma/</span>
+│   └── <span class="dim">schema.prisma</span>         <span class="fa">→ تعریف ۳۱ مدل داده</span>
+├── <span class="dir">db/</span>
+│   └── <span class="dim">custom.db</span>             <span class="fa">→ فایل پایگاه‌داده SQLite (بعد از نصب ساخته می‌شود)</span>
+├── <span class="dir">mini-services/</span>
+│   └── <span class="dir">realtime/</span>             <span class="fa">→ سرویس WebSocket (Socket.IO)</span>
+├── <span class="dir">scripts/</span>                  <span class="fa">→ اسکریپت‌های seed و ابزارهای نگهداری</span>
+├── <span class="dir">public/uploads/</span>           <span class="fa">→ فایل‌های آپلودی کتابخانه رسانه</span>
+├── <span class="dim">.env</span>                      <span class="fa">→ تنظیمات محیط (اتصال دیتابیس و کلیدها)</span>
+└── <span class="dim">Caddyfile</span>                 <span class="fa">→ تنظیمات پروکسی معکوس برای پروداکشن</span></div>
+
+  <p class="bt">سه مسیر بیشترین تلاقی روزانه را خواهید داشت: <code>src/app/api</code> برای هر تغییری در منطق سرور، <code>src/components</code> برای ظاهر و رفتار رابط کاربری، و <code>scripts</code> برای پرکردن پایگاه‌داده با داده‌های نمونه. فایل <code>.env</code> نیز تنها فایل تنظیمات محیطی است و در گام بعدی آن را می‌سازیم.</p>
+
+  <!-- فصل ۴ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل چهارم</div>
+    <div class="chapter-title">نصب گام‌به‌گام</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">حالا نوبت به نصب واقعی می‌رسد. مراحل زیر را به‌ترتیب و بدون پرش اجرا کنید؛ هر گام خروجی موفقیت مشخصی دارد که قبل از رفتن به گام بعد باید از صحت آن مطمئن شوید. کل مسیر برای یک سیستم تمیز حدود ۵ تا ۱۰ دقیقه طول می‌کشد.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="st">ورود به پوشه پروژه</div>
+      <div class="sd">ترمینال را باز کنید و وارد ریشه پروژه شوید. از این به بعد همه دستورات از همین مسیر اجرا می‌شوند:<br>
+      <span class="cmd">cd my-project</span></div>
+    </div>
+    <div class="step">
+      <div class="st">نصب وابستگی‌ها</div>
+      <div class="sd">بسته‌های موردنیاز شامل Next.js، Prisma، Socket.IO و کامپوننت‌ها نصب می‌شوند. با Bun این مرحله معمولاً کمتر از یک دقیقه است:<br>
+      <span class="cmd">bun install <span class="p"># معادل npm install</span></span></div>
+    </div>
+    <div class="step">
+      <div class="st">ساخت فایل تنظیمات محیط (.env)</div>
+      <div class="sd">در ریشه پروژه فایلی با نام <code>.env</code> بسازید و مقدار اتصال پایگاه‌داده را در آن قرار دهید. اگر می‌خواهید کلیدهای امنیتی اختصاصی داشته باشید، دو متغیر JWT و WS را هم اضافه کنید (در غیر این صورت مقادیر پیش‌فرض امنی برای محیط توسعه استفاده می‌شود):<br>
+      <span class="code-title"><span class="dot"></span>محتوای فایل .env</span>
+      <span class="code-block">DATABASE_URL=file:/home/z/my-project/db/custom.db
+
+<span class="cm"># اختیاری — کلیدهای امنیتی سفارشی (برای پروداکشن حتماً تنظیم کنید):</span>
+JWT_SECRET=my-super-secret-key-change-me
+WS_INTERNAL_SECRET=my-internal-emit-secret</span></div>
+    </div>
+    <div class="step">
+      <div class="st">ساخت پایگاه‌داده</div>
+      <div class="sd">Prisma بر اساس فایل <code>schema.prisma</code> پایگاه‌داده SQLite را می‌سازد و کلاینت تایپ‌سیکریت تولید می‌کند. خروجی موفق با عبارت «generated client» همراه است:<br>
+      <span class="cmd">bunx prisma db push
+bunx prisma generate</span></div>
+    </div>
+    <div class="step">
+      <div class="st">درج داده‌های نمونه (Seed)</div>
+      <div class="sd">پایگاه‌داده شما الان خالی است. اسکریپت‌های seed داده‌های واقعی‌نما می‌سازند: دسته‌بندی‌ها و محصولات با عکس واقعی، کاربران، سفارش‌ها، فروشندگان، ماموریت‌ها، نشان‌ها و…. ترتیب پیشنهادی اجرا در جدول فصل ۵ آمده است؛ نمونهٔ اول:<br>
+      <span class="cmd">bun scripts/seed.ts <span class="p"># دسته‌ها + ۴۴ محصول + کاربران + دیدگاه‌ها</span></span></div>
+    </div>
+    <div class="step">
+      <div class="st">اجرای سرور اصلی</div>
+      <div class="sd">سرور توسعه روی پورت ۳۰۰۰ بالا می‌آید. راه میان‌رو از اسکریپت آماده پروژه استفاده کنید که لاگ را هم در <code>dev.log</code> ذخیره می‌کند:<br>
+      <span class="cmd">bash scripts/start-dev.sh
+<span class="p"># یا مستقیم:</span>
+bun run dev</span>
+      پس از مشاهده پیام «Ready» در مرورگر آدرس <code>http://localhost:3000</code> را باز کنید — فروشگاه با داده‌های نمونه بالا آمده است.</div>
+    </div>
+    <div class="step">
+      <div class="st">راه‌اندازی سرویس Realtime</div>
+      <div class="sd">برای اعلان‌های زنده و چت آنی، در یک ترمینال جداگانه سرویس WebSocket را اجرا کنید (تفصیل کامل در فصل ۶):<br>
+      <span class="cmd">cd mini-services/realtime
+bun install
+bun run dev</span>
+      پیام «listening on 3003» یعنی سرویس آماده است. بدون این سرویس، فروشگاه همچنان کار می‌کند و اعلان‌ها به‌صورت خودکار به روش SSE فعال می‌مانند.</div>
+    </div>
+    <div class="step">
+      <div class="st">ورود اول و تست نهایی</div>
+      <div class="sd">با حساب مدیر وارد شوید تا داشبورد ۲۳ ماژولی را ببینید و یک سفارش آزمایشی ثبت کنید. اگر زنگ اعلان‌ها عدد نشان می‌دهد و چت باز می‌شود، یعنی تمام اجزا سالم نصب شده‌اند:<br>
+      <span class="cmd"><span class="p"># مدیر:  09129999999  /  admin1234</span>
+<span class="p"># فروشنده: 09121112222  /  vendor1234</span>
+<span class="p"># کاربر:  09121234567  /  demo1234</span></span></div>
+    </div>
+  </div>
+
+  <div class="tip"><b>تبریک!</b> اگر همه گام‌ها با موفقیت اجرا شده، دیجی‌استور شما کامل بالا آمده است. ادامه این جزوه به مباحث داده‌های نمونه، سرویس Realtime، استقرار پروداکشن و عیب‌یابی می‌پردازد تا در هر شرایطی کنترل سیستم در دست شما باشد.</div>
+
+  <!-- فصل ۵ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل پنجم</div>
+    <div class="chapter-title">اسکریپت‌های داده نمونه (Seed)</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">اسکریپت‌های seed پایگاه‌داده خالی را به یک فروشگاه زنده و پر از داده تبدیل می‌کنند؛ طوری که از لحظه اول می‌توانید همه امکانات را تست کنید و برای مشتری دمو بزنید. این اسکریپت‌ها «هوشمندانه» نوشته شده‌اند: اجرای دوباره هر کدام داده تکراری نمی‌سازد و اگر داده قبلاً موجود باشد فقط به‌روزرسانی می‌کند. جدول زیر نقشه کامل آن‌هاست:</p>
+
+  <table class="dt long">
+    <thead><tr><th style="width:34%">اسکریپت</th><th>چه چیزی می‌سازد</th></tr></thead>
+    <tbody>
+      <tr><td><code>seed.ts</code></td><td>۲۰ دسته‌بندی، ۴۴ محصول با تصاویر واقعی و نام فارسی، ۳ کاربر دمو، ۱۳۲ دیدگاه تأییدشده</td></tr>
+      <tr><td><code>seed-beauty.ts</code></td><td>۶ محصول دسته زیبایی و بهداشت شخصی + دیدگاه‌های بیشتر</td></tr>
+      <tr><td><code>seed-admin.ts</code></td><td>حساب مدیر کل با نقش admin (ضروری برای ورود به داشبورد)</td></tr>
+      <tr><td><code>seed-orders.ts</code></td><td>۲۶ سفارش نمونه در ۳۰ روز اخیر با وضعیت‌های متنوع برای زنده‌بودن نمودارها</td></tr>
+      <tr><td><code>seed-qa-coupons.ts</code></td><td>۵ کد تخفیف فعال + ۳۰ پرسش و پاسخ روی محصولات پربازدید</td></tr>
+      <tr><td><code>seed-wallet-loyalty-polls.ts</code></td><td>تراکنش‌های کیف پول، امتیازهای باشگاه، نظرسنجی‌ها و لاگ پیامک/ایمیل</td></tr>
+      <tr><td><code>seed-gamification.ts</code></td><td>۱۰ ماموریت روزانه/هفتگی، ۱۴ نشان، ۸ جایزه گردونه شانس، XP کاربران برای جدول قهرمانان</td></tr>
+      <tr><td><code>seed-task6.ts</code></td><td>۶ فروشنده مارکت‌پلیس، ۱۴ مرسوله با تایم‌لاین رهگیری، ۴ درخواست مرجوعی، اعلان‌های دمو</td></tr>
+      <tr><td><code>seed-task7.ts</code></td><td>۶۸ تصویر کتابخانه رسانه، آیتم‌های منوی داینامیک، حساب‌های فروشنده واقعی، ۳ فاکتور تسویه</td></tr>
+      <tr><td><code>seed-task7-orders.ts</code></td><td>۶ سفارش مارکت‌پلیس برای محاسبات کمیسیون و تسویه فروشندگان</td></tr>
+      <tr><td><code>seed-task8.ts</code></td><td>Webhook دمو، ۲ کلید API و کارهای نمونه صف پردازش</td></tr>
+    </tbody>
+  </table>
+
+  <span class="code-title"><span class="dot"></span>اجرای همه seedها به‌ترتیب (Bash)</span>
+  <div class="code-block">cd /home/z/my-project
+
+bun scripts/seed.ts
+bun scripts/seed-beauty.ts
+bun scripts/seed-admin.ts
+bun scripts/seed-orders.ts
+bun scripts/seed-qa-coupons.ts
+bun scripts/seed-wallet-loyalty-polls.ts
+bun scripts/seed-gamification.ts
+bun scripts/seed-task6.ts
+bun scripts/seed-task7.ts
+bun scripts/seed-task7-orders.ts
+bun scripts/seed-task8.ts</div>
+
+  <div class="note"><b>ترتیب مهم است:</b> ابتدا <code>seed-admin.ts</code> را اجرا کنید تا حساب مدیر ساخته شود، بعد بقیه. اگر ترتیب رعایت نشود اسکریپت‌ها خطای «کاربر یافت نشد» می‌دهند؛ نگران نباشید، فقط اسکریپت مربوطه را بعد از seed-admin دوباره اجرا کنید.</div>
+
+  <p class="bt">علاوه بر seedها، پوشه <code>scripts</code> شامل ابزارهای بازرسی هم هست: <code>check-order.ts</code> برای دیدن جزئیات یک سفارش، <code>check-qa.ts</code> برای پرسش‌ها، <code>check-media.ts</code> برای کتابخانه تصاویر و <code>fix-coupon.ts</code> برای ترمیم کدهای تخفیف. این ابزارها موقع عیب‌یابی داده بسیار به کار می‌آیند و الگوی استفاده از همه یکسان است: <code>bun scripts/check-order.ts</code>.</p>
+
+  <!-- فصل ۶ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل ششم</div>
+    <div class="chapter-title">سرویس Realtime (WebSocket)</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">سرویس Realtime قلب اعلان‌های زنده و چت آنی دیجی‌استور است. این سرویس در مسیر <code>mini-services/realtime</code> به‌صورت یک پروسه مستقل اجرا می‌شود و دو وظیفه دارد: نگهداری اتصال‌های WebSocket کاربران (پورت ۳۰۰۳) و دریافت دستور ارسال رویداد از اپلیکیشن اصلی (پورت ۳۰۰۴). تفکیک این سرویس از Next.js دو دلیل فنی دارد: اولاً سرور توسعه Next.js با هات-ریلود مدام ری‌استارت می‌شود و اتصال‌های سوکت قطع می‌شدند؛ ثانیاً در پروداکشن می‌توانید آن را روی سرور جداگانه مقیاس دهید.</p>
+
+  <h3 class="sub"><span class="n">۶-۱</span> اجرای سرویس</h3>
+  <span class="code-title"><span class="dot"></span>راه‌اندازی در محیط توسعه</span>
+  <div class="code-block">cd mini-services/realtime
+bun install      <span class="cm"># فقط بار اول</span>
+bun run dev      <span class="cm"># حالت توسعه با هات-ریلود</span>
+
+<span class="cm"># خروجی مورد انتظار:</span>
+<span class="cm"># socket.io listening on :3003</span>
+<span class="cm"># internal API listening on :3004</span></div>
+
+  <p class="bt">سرویس دو متغیر محیطی می‌فهمد که اگر تنظیم نکنید از مقادیر پیش‌فرض استفاده می‌کند: <code>JWT_SECRET</code> که باید با مقدار همان متغیر در اپلیکیشن اصلی یکسان باشد (چون توکن‌های دسترسی در لحظه اتصال با همین کلید اعتبارسنجی می‌شوند) و <code>WS_INTERNAL_SECRET</code> که فراخوانی API داخلی <code>/emit</code> را محافظت می‌کند. در محیط پروداکشن حتماً هر دو را به مقادیر تصادفی و طولانی تغییر دهید.</p>
+
+  <h3 class="sub"><span class="n">۶-۲</span> پورت‌ها و نقش هرکدام</h3>
+  <table class="dt">
+    <thead><tr><th style="width:18%">پورت</th><th style="width:34%">سرویس</th><th>توضیح</th></tr></thead>
+    <tbody>
+      <tr><td>3000</td><td>Next.js (فروشگاه + API)</td><td>کل رابط کاربری و REST API — کاربران فقط با این پورت کار دارند</td></tr>
+      <tr><td>3003</td><td>Socket.IO (کلاینت‌ها)</td><td>اتصال WebSocket مرورگرها؛ احراز هویت JWT همان لحظه handshake</td></tr>
+      <tr><td>3004</td><td>API داخلی emit</td><td>فقط برای فراخوانی از سمت Next.js — نباید به اینترنت باز شود</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn"><b>تست سلامت سرویس:</b> آدرس <code>http://localhost:3004/health</code> باید پاسخ <code>ok</code> بدهد و <code>/stats</code> آمار اتصال‌ها را نشان دهد. اگر فروشگاه کار می‌کند ولی اعلان‌ها فقط با تأخیر می‌آیند، یعنی سرویس Realtime بالا نیست و سیستم به‌صورت خودکار به روش جایگزین SSE سوئیچ کرده — این رفتار طبیعی و عمدی است.</div>
+
+  <!-- فصل ۷ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل هفتم</div>
+    <div class="chapter-title">استقرار روی سرور (پروداکشن)</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">وقتی توسعه تمام شد و خواستید فروشگاه را برای مشتریان واقعی باز کنید، باید از حالت توسعه به حالت پروداکشن بروید. تفاوت اصلی در سرعت و امنیت است: نسخه پروداکشن جاوااسکریپت بهینه و فشرده می‌شود، هات-ریلود غیرفعال می‌گردد و بهتر است پشت یک پروکسی معکوس با HTTPS قرار بگیرد. مراحل به‌ترتیب:</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="st">بیلد اپلیکیشن اصلی</div>
+      <div class="sd">نسخه بهینه تولید و در پوشه <code>.next/standalone</code> کپی می‌شود (خودکار با اسکریپت build):<br>
+      <span class="cmd">bun run build</span></div>
+    </div>
+    <div class="step">
+      <div class="st">اجرای سرور پروداکشن</div>
+      <div class="sd"><br>
+      <span class="cmd">bun run start <span class="p"># NODE_ENV=production روی پورت 3000</span></span></div>
+    </div>
+    <div class="step">
+      <div class="st">اجرای سرویس Realtime در حالت پروداکشن</div>
+      <div class="sd"><br>
+      <span class="cmd">cd mini-services/realtime
+bun run start <span class="p"># بدون هات-ریلود، پایدار و سبک</span></span></div>
+    </div>
+    <div class="step">
+      <div class="st">تنظیم Caddy به‌عنوان پروکسی معکوس</div>
+      <div class="sd">فایل <code>Caddyfile</code> موجود در پروژه، دامنه شما را به پورت ۳۰۰۰ وصل می‌کند و مسیرهای دارای پارامتر <code>?XTransformPort=3003</code> را به سرویس WebSocket فوروارد می‌کند؛ Caddy گواهی HTTPS را هم به‌صورت خودکار می‌گیرد و تمدید می‌کند:</div>
+    </div>
+    <div class="step">
+      <div class="st">امنیت کلیدها</div>
+      <div class="sd">در فایل <code>.env</code> مقدار <code>JWT_SECRET</code> را با یک رشته تصادفی ۶۴ کاراکتری عوض کنید (مثلاً با دستور <code>openssl rand -hex 32</code>) و همان مقدار را به سرویس Realtime هم بدهید. تغییر این کلید همه توکن‌های قبلی را باطل می‌کند — یعنی کاربران باید دوباره وارد شوند، اما داده‌ها سالم می‌مانند.</div>
+    </div>
+  </div>
+
+  <div class="note"><b>نگهداری پایگاه‌داده:</b> کل داده‌های شما در یک فایل <code>db/custom.db</code> است؛ پس بکاپ‌گیری به معنای کپی همین یک فایل است! یک cron ساده شبانه مثل <code>cp db/custom.db backup/db-$(date +%F).db</code> خیالتان را برای همیشه راحت می‌کند. قبل از هر به‌روزرسانی هم یک نسخه بکاپ بگیرید.</div>
+
+  <!-- فصل ۸ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل هشتم</div>
+    <div class="chapter-title">عیب‌یابی مشکلات رایج</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">در طول نصب و توسعه ممکن است با چند مشکل شناخته‌شده روبه‌رو شوید که همه آن‌ها راه‌حل سریعی دارند. جدول زیر حاصل تجربه واقعی راه‌اندازی این سیستم است و تقریباً هر خطایی که ببینید در همین جدول پیدا می‌شود:</p>
+
+  <table class="dt long">
+    <thead><tr><th style="width:30%">مشکل</th><th style="width:30%">علت</th><th>راه‌حل</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>خطای <code>P42...</code> یا «جدول وجود ندارد» بعد از تغییر schema</td>
+        <td>پایگاه‌داده با آخرین نسخه مدل‌ها هم‌خوان نیست</td>
+        <td>اجرای <code>bunx prisma db push</code> و سپس <code>bunx prisma generate</code></td>
+      </tr>
+      <tr>
+        <td>API بعد از تغییر مدل‌ها خطای نوع یا «فیلد ناشناخته» می‌دهد</td>
+        <td>کلاینت Prisma داخل حافظه سرور قدیمی است (شایع‌ترین مشکل!)</td>
+        <td>توقف کامل سرور (Ctrl+C)، اجرای <code>bunx prisma generate</code> و اجرای دوباره <code>bash scripts/start-dev.sh</code></td>
+      </tr>
+      <tr>
+        <td>پیام «port 3000 already in use»</td>
+        <td>پروسه قبلی هنوز زنده است</td>
+        <td>پیدا کردن و بستن پروسه: <code>lsof -i :3000</code> سپس <code>kill -9 PID</code> — همین‌طور برای 3003 و 3004</td>
+      </tr>
+      <tr>
+        <td>اعلان‌ها و چت فقط با تأخیر ۳۰ ثانیه‌ای می‌رسند</td>
+        <td>سرویس Realtime اجرا نیست و سیستم روی حالت جایگزین Polling است</td>
+        <td>اجرای سرویس در <code>mini-services/realtime</code> و چک <code>/health</code> روی پورت 3004</td>
+      </tr>
+      <tr>
+        <td>ورود مدیر کار نمی‌کند یا «دسترسی ندارید» می‌دهد</td>
+        <td>حساب مدیر ساخته نشده یا نقشش admin نیست</td>
+        <td>اجرای <code>bun scripts/seed-admin.ts</code> و ورود با 09129999999 / admin1234</td>
+      </tr>
+      <tr>
+        <td>تصاویر آپلودی در فروشگاه نمایش داده نمی‌شوند</td>
+        <td>پوشه <code>public/uploads</code> سطح دسترسی نوشتن ندارد</td>
+        <td><code>chmod -R 755 public/uploads</code> و در پروداکشن مالکیت پروسه سرور: <code>chown -R www-data public/uploads</code></td>
+      </tr>
+      <tr>
+        <td>خطای <code>PrismaClientInitializationError</code> هنگام شروع</td>
+        <td>مسیر <code>DATABASE_URL</code> در <code>.env</code> اشتباه است</td>
+        <td>اصلاح مسیر فایل دیتابیس (مسیر کامل مطلق توصیه می‌شود) و ری‌استارت سرور</td>
+      </tr>
+      <tr>
+        <td>اتصال WebSocket با خطای unauthorized وصل نمی‌شود</td>
+        <td><code>JWT_SECRET</code> سرویس Realtime با اپلیکیشن اصلی فرق دارد</td>
+        <td>یکسان‌سازی مقدار متغیر در هر دو سرویس و ری‌استارت هر دو</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub"><span class="n">۸-۱</span> نکات طلایی نگهداری</h3>
+  <ul class="clean">
+    <li>پس از هر <b>تغییر در فایل schema.prisma</b> سه‌گانه طلایی را اجرا کنید: <code>db push</code> ← <code>generate</code> ← ری‌استارت سرور.</li>
+    <li>لاگ زنده سرور در فایل <code>dev.log</code> (توسعه) و <code>server.log</code> (پروداکشن) ذخیره می‌شود؛ در اولین قدم عیب‌یابی همین فایل را ببینید.</li>
+    <li>دو سرویس اصلی و Realtime را <b>همیشه جدا</b> نگه دارید؛ اگر مجبور شدید سرور را ری‌استارت کنید، سرویس Realtime لازم نیست ری‌استارت شود و اتصال کاربران قطع نمی‌شود.</li>
+    <li>قبل از هر به‌روزرسانی ویرایش کد، از فایل <code>db/custom.db</code> نسخه بکاپ بردارید؛ یک ثانیه بکاپ به‌ازای ساعت‌ها نجات داده ارزش دارد.</li>
+    <li>در پروداکشن صفحه <code>/api/openapi</code> را برای همکاران فنی‌تان به‌اشتراک بگذارید؛ کاتالوگ زنده همه endpointهاست و همیشه به‌روز است.</li>
+  </ul>
+
+  <h3 class="sub"><span class="n">۸-۲</span> چک‌لیست نصب سریع (مرور ۹۰ ثانیه‌ای)</h3>
+  <p class="bt">جدول زیر کل مسیر نصب را در قالب یک نگاه جمع‌بندی می‌کند. اگر بعد از مدتی خواستید روی سرور جدیدی نصب انجام دهید یا مطمئن شوید هیچ گامی جا نمانده، همین جدول را از بالا به پایین چک کنید؛ هر ردیف یک دستور است و ستون آخر نشانه موفقیت آن است:</p>
+
+  <table class="dt long">
+    <thead><tr><th style="width:8%">#</th><th style="width:38%">دستور</th><th style="width:24%">هدف</th><th>نشانه موفقیت</th></tr></thead>
+    <tbody>
+      <tr><td>۱</td><td><code>bun install</code></td><td>نصب وابستگی‌ها</td><td>پیام پایان نصب بدون error + ساخت node_modules</td></tr>
+      <tr><td>۲</td><td><code>bunx prisma db push</code></td><td>ساخت پایگاه‌داده</td><td>پیام «db synced» در خروجی</td></tr>
+      <tr><td>۳</td><td><code>bunx prisma generate</code></td><td>تولید کلاینت Prisma</td><td>پیام «Generated Prisma Client»</td></tr>
+      <tr><td>۴</td><td><code>bun scripts/seed-admin.ts</code></td><td>ساخت حساب مدیر</td><td>خروجی شماره موبایل 09129999999</td></tr>
+      <tr><td>۵</td><td><code>bun scripts/seed.ts</code> + بقیه seedها</td><td>داده‌های نمونه</td><td>شمارش محصولات/دسته‌ها در خروجی</td></tr>
+      <tr><td>۶</td><td><code>bash scripts/start-dev.sh</code></td><td>اجرای سرور اصلی</td><td>بازشدن <code>localhost:3000</code></td></tr>
+      <tr><td>۷</td><td><code>cd mini-services/realtime && bun run dev</code></td><td>سرویس Realtime</td><td>پیام listening on :3003</td></tr>
+      <tr><td>۸</td><td>ورود با حساب مدیر</td><td>تست داشبورد</td><td>نمایش ۲۳ ماژول مدیریت</td></tr>
+      <tr><td>۹</td><td>ثبت سفارش آزمایشی</td><td>تست کل چرخه</td><td>اعلان زنده + ثبت سفارش در داشبورد</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>یادآوری آخر:</b> آدرس‌سنجی سلامت کلی سیستم همیشه از سه نقطه انجام می‌شود — صفحه اصلی فروشگاه روی پورت ۳۰۰۰ (سلامت UI و API)، آدرس <code>/health</code> روی پورت ۳۰۰۴ (سلامت Realtime) و داشبورد ادمین (سلامت داده‌ها). اگر هر سه سبز باشند، سیستم شما صددرصد سالم است.</div>
+
+  <h3 class="sub"><span class="n">۸-۳</span> پرسش‌های متداول نصب</h3>
+
+  <div class="card">
+    <div class="ct">آیا می‌توانم بدون Bun و فقط با Node.js نصب کنم؟</div>
+    <p>بله. Node.js نسخه ۲۰ به بالا کافی است؛ در تمام دستورات این راهنما <code>bun</code> را با <code>npm</code> و <code>bunx</code> را با <code>npx</code> جایگزین کنید. تنها سرویس Realtime است که مستقیماً با Bun اجرا می‌شود و برای Node باید آن را با یک ابزار اجرای TypeScript مثل <code>tsx</code> اجرا کنید. همه امکانات سیستم در هر دو حالت یکسان کار می‌کند؛ Bun صرفاً سرعت نصب و مصرف حافظه بهتری دارد.</p>
+  </div>
+
+  <div class="card">
+    <div class="ct">آیا دیجی‌استور روی هاست اشتراکی معمولی (cPanel) اجرا می‌شود؟</div>
+    <p>خیر. این سیستم یک اپلیکیشن Node.js تمام‌عیار است که به اجرای پروسه دائمی و دو پورت شبکه نیاز دارد؛ هاست‌های اشتراکی که فقط PHP و MySQL ارائه می‌دهند مناسب نیستند. حداقل نیاز یک سرور مجازی (VPS) با یک گیگابایت رم است که هزینه ماهانه آن امروز بسیار اندک است. روی VPS می‌توانید هر دو سرویس را با ابزارهایی مثل <code>pm2</code> یا <code>systemd</code> همیشه روشن نگه دارید.</p>
+  </div>
+
+  <div class="card">
+    <div class="ct">اگر رشد کردم، چطور از SQLite به پایگاه‌داده قوی‌تر مهاجرت کنم؟</div>
+    <p>ساختار پروژه برای این مهاجرت آماده است؛ چون Prisma ORM بین سیستم و پایگاه‌داده قرار گرفته، کافی است در فایل <code>schema.prisma</code> مقدار provider را از <code>sqlite</code> به <code>postgresql</code> تغییر دهید، رشته اتصال را در <code>.env</code> به‌روز کنید و دستور <code>bunx prisma db push</code> را اجرا نمایید. تنها نکته مهم، انتقال داده‌های قبلی است که با یک اسکریپت ساده خواندن از SQLite و نوشتن در PostgreSQL انجام می‌شود. برای فروشگاه‌هایی تا ده‌ها هزار سفارش در ماه، خود SQLite هم به‌خوبی پاسخگو است.</p>
+  </div>
+
+  <div class="card">
+    <div class="ct">می‌توانم چند فروشگاه را با یک سرور اجرا کنم؟</div>
+    <p>بله. هر نمونه از دیجی‌استور مستقل است و فقط باید برای هرکدام پورت‌های متمایز تعیین کنید (مثلاً نمونه اول: ۳۰۰۰/۳۰۰۳/۳۰۰۴ و نمونه دوم: ۳۰۱۰/۳۰۱۳/۳۰۱۴) و فایل دیتابیس جداگانه داشته باشند. سپس در Caddy برای هر فروشگاه یک دامنه یا زیردامنه تعریف کنید که به پورت آن نمونه فوروارد شود. با دو گیگابایت رم به‌راحتی می‌توانید سه تا چهار فروشگاه مستقل را روی یک سرور نگه دارید.</p>
+  </div>
+
+</div>
+
+<!-- ================= پایان ================= -->
+<div class="ending">
+  <div class="ending-bg">
+    <div class="grid-deco"></div>
+  </div>
+  <div class="ending-inner">
+    <div class="series" style="display:inline-flex;align-items:center;gap:10px;background:rgba(239,64,86,.16);border:1px solid rgba(239,64,86,.45);color:#ffb3bd;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:600;">پایان جزوه اول · نصب و راه‌اندازی</div>
+    <h2>سیستم شما آماده است 🚀</h2>
+    <p>حالا که دیجی‌استور روی سرور شما اجرا می‌شود، وقت آن است با قدرت واقعی این CMS آشنا شوید. در جزوه دوم، تک‌تک قابلیت‌های فروشگاه، باشگاه مشتریان، مارکت‌پلیس و هر ۲۳ ماژول داشبورد مدیریت را با جزئیات کامل و نحوه کارکرد آموزش می‌دهیم.</p>
+    <div class="next">
+      <div class="nt">جزوه بعدی مجموعه</div>
+      <div class="nn">قابلیت‌های دیجی‌استور و راهنمای کامل استفاده</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div>دیجی‌استور CMS — مستندات آموزشی</div>
+    <div>جزوه ۱ از ۳ · راهنمای نصب</div>
+  </div>
+</div>
+
+</body>
+</html>

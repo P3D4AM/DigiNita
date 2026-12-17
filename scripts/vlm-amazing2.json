@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Based on the visual evidence provided in the image, here is the report on the 'Amazing Offers' (پیشنهادات شگفت‌انگیز) red section:\n\n**1) Header Completeness:**\n*   **Defect Found:** The section header is **incomplete/clipped at the top**. The countdown timer boxes (showing \"00\", \"11\", \"58\") and the lightning icon are cut off by the top edge of the image frame.\n\n**2) Card Bottoms (Progress Bar & Stock Text):**\n*   **Status:** **Fully Visible**. For both product cards (the SPF50 perfume and the Redmi Watch), the progress bar and the remaining stock text (\"۱۲ عدد باقی مانده\" - 12 items remaining) are completely visible within the card boundaries. There is adequate padding at the bottom of the cards.\n\n**3) Section Bottom Edge:**\n*   **Status:** **Clipped**. The red background of the section is cut off abruptly at the very bottom of the image, indicating that the section or the page continues below this point.\n\n**Summary of Real Defects:**\nThe primary defect is that the **top of the section is cropped**, missing the upper portions of the countdown timer and potentially the lightning icon. The content within the product cards themselves is fully rendered without clipping.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790207311,
+  "id": "20260924074822d43981ce8b7441b3",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260924074822d43981ce8b7441b3",
+  "usage": {
+    "completion_tokens": 277,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 873,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1150
+  }
+}

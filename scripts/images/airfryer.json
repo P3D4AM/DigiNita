@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "query": "air fryer kitchen appliance product photo",
+  "count": 3,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/4fde56339150.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "894px",
+      "original_height": "945px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/81655031d908.jpg",
+      "caption": "",
+      "source": "Dash",
+      "original_width": "1946px",
+      "original_height": "1946px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/98e2b50df82f.jpg",
+      "caption": "",
+      "source": "Instant Pot",
+      "original_width": "2000px",
+      "original_height": "2000px"
+    }
+  ]
+}

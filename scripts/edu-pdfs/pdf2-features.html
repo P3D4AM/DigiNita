@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>قابلیت‌های دیجی‌استور CMS</title>
+<style>
+/* ---------- فونت‌ها (لوکال) ---------- */
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight:900; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+/* ---------- صفحه ---------- */
+@page { size: 720px 1020px; margin: 0; }
+:root{
+  --bg:#ffffff;
+  --ink:#1e293b;
+  --muted:#64748b;
+  --accent:#ef4056;
+  --accent-deep:#c22839;
+  --accent-soft:#fef2f3;
+  --surface:#f8fafc;
+  --border:#e2e8f0;
+  --code-bg:#0f172a;
+  --code-ink:#e2e8f0;
+  --ok:#059669;
+}
+html,body{ margin:0; padding:0; width:720px; background:var(--bg); color:var(--ink);
+  font-family:'Vazirmatn',sans-serif; font-size:15px; direction:rtl; }
+*{ box-sizing:border-box; }
+@media screen{
+  html{ height:auto; display:flex; justify-content:center; background:#e2e8f0; }
+  body{ margin:20px auto; box-shadow:0 4px 30px rgba(15,23,42,.15); }
+}
+body{ line-break:strict; word-break:normal; overflow-wrap:break-word; }
+
+/* ---------- جلد ---------- */
+.cover{
+  width:720px; height:1020px; break-after:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:64px 60px;
+}
+.cover-bg{ position:absolute; inset:0; overflow:hidden; }
+.cover .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.07) 1px,transparent 1px);
+  background-size:60px 60px; }
+.cover .glow{ position:absolute; width:420px; height:420px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.28),transparent 65%);
+  top:80px; left:0; }
+.cover .glow2{ position:absolute; width:360px; height:360px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.14),transparent 70%);
+  bottom:0; right:0; }
+.cover-inner{ position:relative; z-index:2; }
+.cover .series{ display:inline-flex; align-items:center; gap:10px;
+  background:rgba(239,64,86,.16); border:1px solid rgba(239,64,86,.45); color:#ffb3bd;
+  padding:8px 18px; border-radius:999px; font-size:13px; font-weight:600; letter-spacing:.3px; }
+.cover .series b{ color:#fff; font-weight:700; }
+.cover .doc-no{ margin-top:22px; font-family:'JetBrains Mono',monospace; direction:ltr; text-align:right;
+  color:#8b93a5; font-size:12px; letter-spacing:2px; }
+.cover h1{ margin:14px 0 0; font-size:52px; font-weight:900; line-height:1.25; color:#fff; }
+.cover h1 .accent{ color:#ff5d70; }
+.cover .subtitle{ margin-top:20px; font-size:17px; line-height:2; color:#c6ccd8; max-width:520px; }
+.cover .chips{ display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
+.cover .chip{ background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);
+  color:#e6e9f0; border-radius:8px; padding:7px 14px; font-size:12.5px; }
+.cover .foot{ position:absolute; z-index:2; bottom:56px; right:60px; left:60px;
+  display:flex; justify-content:space-between; align-items:flex-end;
+  border-top:1px solid rgba(255,255,255,.14); padding-top:18px; }
+.cover .foot .brand{ font-size:15px; font-weight:700; color:#fff; }
+.cover .foot .brand span{ color:#ff5d70; }
+.cover .foot .meta{ font-size:11.5px; color:#8b93a5; line-height:1.9; text-align:left; }
+.cover .bar{ position:absolute; z-index:2; top:0; right:0; width:10px; height:100%;
+  background:linear-gradient(180deg,#ef4056,#c22839); }
+
+/* ---------- بدنه ---------- */
+.main-content{ padding:56px 58px 44px; }
+.chapter-header{ break-after:avoid; break-inside:avoid; margin-top:30px; }
+.chapter-header:first-child{ margin-top:0; }
+.chapter-tag{ display:inline-flex; align-items:center; gap:8px; color:var(--accent-deep);
+  font-weight:700; font-size:12.5px; letter-spacing:.4px; }
+.chapter-tag::before{ content:''; width:22px; height:3px; background:var(--accent); border-radius:2px; }
+.chapter-title{ font-size:25px; font-weight:800; margin:8px 0 4px; color:var(--ink); }
+.chapter-divider{ height:1px; background:var(--border); margin:14px 0 18px; }
+h3.sub{ font-size:17.5px; font-weight:700; margin:24px 0 10px; color:var(--ink);
+  break-after:avoid; display:flex; align-items:center; gap:8px; }
+h3.sub .n{ color:var(--accent); font-weight:800; }
+p.bt{ margin:0 0 13px; line-height:1.95; text-align:justify; font-size:14.5px; }
+p.bt b{ font-weight:700; }
+.lead{ font-size:15.5px; line-height:2; color:#334155; }
+
+/* ---------- بلوک کد ---------- */
+.code-block{ direction:ltr; text-align:left; background:var(--code-bg); color:var(--code-ink);
+  border-radius:10px; padding:14px 18px; margin:12px 0 16px; break-inside:avoid;
+  font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.75; overflow-wrap:break-word; white-space:pre-wrap; }
+.code-block .cm{ color:#7d8aa5; }
+.code-block .kw{ color:#ff8fa0; }
+.code-block .str{ color:#a5d6a7; }
+.code-title{ direction:rtl; display:flex; align-items:center; gap:8px; justify-content:space-between;
+  font-size:11.5px; color:var(--muted); margin:-6px 0 8px; font-weight:500; }
+.code-title .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.cmd{ direction:ltr; text-align:left; display:block; background:var(--code-bg); color:#e8eaf0;
+  font-family:'JetBrains Mono',monospace; font-size:12.5px; border-radius:8px;
+  padding:10px 16px; margin:10px 0 14px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.cmd .p{ color:#7d8aa5; }
+kbd{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  background:var(--surface); border:1px solid var(--border); border-bottom-width:2px;
+  border-radius:6px; padding:1px 7px; font-size:11.5px; color:var(--accent-deep); }
+
+/* ---------- کارت‌های راهنما ---------- */
+.card{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:15px 18px; margin:0 0 14px; break-inside:avoid; }
+.card .ct{ font-weight:700; font-size:14.5px; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+.card p{ margin:0; line-height:1.9; font-size:13.5px; text-align:justify; }
+.note{ border-right:4px solid var(--accent); background:var(--accent-soft); border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.note b{ color:var(--accent-deep); }
+.tip{ border-right:4px solid var(--ok); background:#f0fdf4; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.tip b{ color:#047857; }
+.warn{ border-right:4px solid #d97706; background:#fffbeb; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.warn b{ color:#b45309; }
+
+/* ---------- جدول ---------- */
+table.dt{ width:100%; border-collapse:collapse; margin:10px 0 16px; break-inside:avoid;
+  font-size:12.5px; }
+table.dt thead{ display:table-header-group; }
+table.dt th{ background:#f1f4f8; color:#334155; font-weight:700; padding:9px 12px;
+  border:1px solid var(--border); text-align:right; font-size:12.5px; }
+table.dt td{ padding:8px 12px; border:1px solid var(--border); line-height:1.7;
+  vertical-align:top; text-align:right; }
+table.dt tr{ break-inside:avoid; }
+table.dt tr:nth-child(even) td{ background:#fafbfc; }
+table.dt td code, table.dt td .mono{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+table.dt.long{ break-inside:auto; }
+
+/* ---------- گام‌ها ---------- */
+.steps{ counter-reset:step; margin:6px 0 14px; }
+.step{ position:relative; padding:0 46px 18px 0; break-inside:avoid; }
+.step::before{ counter-increment:step; content:counter(step);
+  position:absolute; right:0; top:0; width:32px; height:32px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:800; font-size:15px;
+  display:flex; align-items:center; justify-content:center; }
+.step::after{ content:''; position:absolute; right:15.5px; top:36px; bottom:2px; width:1.5px;
+  background:var(--border); }
+.step:last-child::after{ display:none; }
+.step .st{ font-weight:700; font-size:15px; margin-bottom:5px; }
+.step .sd{ font-size:13.5px; line-height:1.9; color:#334155; text-align:justify; }
+.step .sd code{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+
+/* ---------- درخت پوشه ---------- */
+.tree{ direction:ltr; text-align:left; font-family:'JetBrains Mono',monospace; font-size:12px;
+  background:var(--code-bg); color:#cdd5e0; border-radius:10px; padding:16px 20px;
+  line-height:1.85; margin:12px 0 16px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.tree .dir{ color:#ff8fa0; font-weight:700; }
+.tree .fa{ color:#7dd3a8; }
+.tree .dim{ color:#64748b; }
+
+/* ---------- تصویر شماتیک ---------- */
+.fig{ break-inside:avoid; margin:16px 0 18px; background:var(--surface);
+  border:1px solid var(--border); border-radius:14px; padding:18px; }
+.fig .fig-title{ text-align:center; font-weight:700; font-size:14px; color:var(--ink); margin-bottom:14px; }
+.fig .fig-cap{ text-align:center; font-size:11.5px; color:var(--muted); margin-top:12px; }
+
+/* ---------- پایان‌نامه صفحه ---------- */
+.ending{ width:720px; height:1020px; break-before:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:70px 64px; }
+.ending-bg{ position:absolute; inset:0; overflow:hidden; }
+.ending .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.06) 1px,transparent 1px); background-size:60px 60px; }
+.ending-inner{ position:relative; z-index:2; }
+.ending h2{ font-size:34px; font-weight:900; margin:0 0 18px; }
+.ending p{ color:#c6ccd8; font-size:14.5px; line-height:2.1; max-width:540px; text-align:justify; }
+.ending .next{ margin-top:34px; background:rgba(239,64,86,.12); border:1px solid rgba(239,64,86,.4);
+  border-radius:14px; padding:20px 24px; }
+.ending .next .nt{ color:#ff8fa0; font-weight:700; font-size:13px; margin-bottom:6px; }
+.ending .next .nn{ font-size:18px; font-weight:800; color:#fff; }
+.ending .foot{ position:absolute; bottom:56px; right:64px; left:64px; display:flex;
+  justify-content:space-between; border-top:1px solid rgba(255,255,255,.14); padding-top:18px;
+  font-size:12px; color:#8b93a5; }
+
+/* شماره‌های فارسی در متن */
+.fa-num{ font-feature-settings:'ss01'; }
+ul.clean{ margin:0 0 14px; padding-right:22px; }
+ul.clean li{ margin-bottom:7px; line-height:1.9; font-size:13.5px; text-align:right; }
+ul.clean li::marker{ color:var(--accent); }
+
+/* ---------- افزودنی‌های جزوه ۲ ---------- */
+.feat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:8px 0 16px; }
+.feat{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:14px 16px; break-inside:avoid; }
+.feat .ft{ font-weight:700; font-size:13.5px; margin-bottom:5px; color:var(--ink); display:flex; align-items:center; gap:7px; }
+.feat .ft .ic{ width:26px; height:26px; border-radius:8px; background:var(--accent-soft); color:var(--accent-deep);
+  display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.feat p{ margin:0; font-size:12.5px; line-height:1.85; color:#334155; text-align:justify; }
+.toc-line{ display:flex; align-items:baseline; gap:10px; margin-bottom:10px; font-size:13.5px; }
+.toc-line .tn{ color:var(--accent); font-weight:800; min-width:26px; }
+.toc-line .tt{ font-weight:700; color:var(--ink); }
+.toc-line .td{ color:var(--muted); font-size:12px; }
+.toc-dots{ flex:1; border-bottom:1.5px dotted var(--border); transform:translateY(-3px); }
+.tier{ display:flex; align-items:center; gap:10px; padding:9px 14px; border-radius:10px;
+  background:var(--surface); border:1px solid var(--border); margin-bottom:8px; break-inside:avoid; }
+.tier .badge-t{ min-width:110px; text-align:center; font-weight:700; font-size:12.5px; border-radius:8px; padding:5px 0; }
+.tier p{ margin:0; font-size:12px; color:#334155; line-height:1.7; }
+.modnum{ display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px;
+  border-radius:8px; background:var(--accent); color:#fff; font-weight:800; font-size:12.5px; }
+</style>
+</head>
+<body>
+<!-- ================= جلد ================= -->
+<div class="cover">
+  <div class="cover-bg">
+    <div class="grid-deco"></div>
+    <div class="glow"></div>
+    <div class="glow2"></div>
+  </div>
+  <div class="bar"></div>
+  <div class="cover-inner">
+    <div class="series">مستندات دیجی‌استور <b>·</b> جزوه ۲ از ۳ — قابلیت‌ها</div>
+    <div class="doc-no">DIGISTORE-CMS / FEATURES-GUIDE / v1.0</div>
+    <h1>قابلیت‌های دیجی‌استور<br>و راهنمای <span class="accent">استفاده کامل</span></h1>
+    <div class="subtitle">مرجع کاربردی تمام امکانات فروشگاه: از خرید و پرداخت تا باشگاه مشتریان، گیمیفیکیشن، مارکت‌پلیس چندفروشندگی، پنل فروشندگان و هر ۲۳ ماژول داشبورد مدیریت — همراه با نحوه کارکرد و راهنمای عملی هر بخش.</div>
+    <div class="chips">
+      <div class="chip">فروشگاه کامل</div>
+      <div class="chip">باشگاه مشتریان</div>
+      <div class="chip">گیمیفیکیشن</div>
+      <div class="chip">مارکت‌پلیس</div>
+      <div class="chip">۲۳ ماژول مدیریت</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="brand">دیجی<span>‌استور</span></div>
+    <div class="meta">سری مستندات آموزشی<br>جلد دوم — قابلیت‌ها</div>
+  </div>
+</div>
+
+<!-- ================= بدنه ================= -->
+<div class="main-content">
+
+  <!-- فصل ۱ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل اول</div>
+    <div class="chapter-title">نقشه کامل قابلیت‌ها</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt lead">دیجی‌استور مجموعه‌ای از بیش از چهل قابلیت عملیاتی است که در سه لایه سازماندهی شده‌اند: لایه فروشگاه که مشتری با آن کار می‌کند، لایه مدیریت که شما به‌عنوان مالک کسب‌وکار از آن کنترل می‌کنید و لایه فروشندگان که مالکان مغازه‌های مارکت‌پلیس از آن استفاده می‌کنند. شناخت این نقشه به شما کمک می‌کند بدانید هر قابلیت کجای سیستم است و از کجا باید مدیریتش کنید.</p>
+
+  <p class="bt">نکته مهم درباره نحوه استفاده از این جزوه: هر فصل یک حوزه کامل را پوشش می‌دهد و درون آن، هر قابلیت با سه جزء معرفی شده است — <b>این چه چیزی است</b> (توضیح عملکرد)، <b>کجا قرار دارد</b> (مسیر دقیق در رابط کاربری) و <b>چطور کار می‌کند</b> (مراحل استفاده). بنابراین می‌توانید این جزوه را هم به‌صورت خطی مطالعه کنید و هم به‌عنوان مرجع، مستقیم سراغ قابلیت موردنیاز بروید.</p>
+
+  <h3 class="sub">فهرست فصل‌های این جزوه</h3>
+  <div class="toc-line"><span class="tn">۲</span><span class="tt">فروشگاه و فرآیند خرید</span><span class="toc-dots"></span><span class="td">جست‌وجو، محصول، مقایسه، سبد، پرداخت</span></div>
+  <div class="toc-line"><span class="tn">۳</span><span class="tt">باشگاه مشتریان، گیمیفیکیشن و کیف پول</span><span class="toc-dots"></span><span class="td">وفاداری، امتیاز، ماموریت، گردونه، معرفی دوستان</span></div>
+  <div class="toc-line"><span class="tn">۴</span><span class="tt">خدمات پس از فروش</span><span class="toc-dots"></span><span class="td">مرجوعی، حمل‌ونقل، رهگیری، چت زنده، اعلان‌ها</span></div>
+  <div class="toc-line"><span class="tn">۵</span><span class="tt">مارکت‌پلیس و پنل فروشندگان</span><span class="toc-dots"></span><span class="td">فروشنده‌شدن، مدیریت کالا، تسویه و کمیسیون</span></div>
+  <div class="toc-line"><span class="tn">۶</span><span class="tt">داشبورد مدیریت (۲۳ ماژول)</span><span class="toc-dots"></span><span class="td">راهنمای عملی تک‌تک ماژول‌ها</span></div>
+  <div class="toc-line"><span class="tn">۷</span><span class="tt">شخصی‌سازی و مدیریت ظاهر سایت</span><span class="toc-dots"></span><span class="td">منوی داینامیک، کتابخانه رسانه، تم‌ها</span></div>
+
+  <div class="note"><b>تفسیم کار با جزوه سوم:</b> سه ماژول پایانی داشبورد — «وب‌هوک‌ها»، «صف پردازش» و «API و توسعه‌دهندگان» — به‌دلیل ماهیت فنی، در جزوه سوم همین مجموعه به‌صورت کامل به‌همراه تاریخچه و آموزش اتصال تشریح شده‌اند. در این جزوه فقط کاربرد کلی آن‌ها را می‌بینید.</div>
+
+  <h3 class="sub">سه لایه سیستم در یک نگاه</h3>
+  <div class="card">
+    <div class="ct">🛒 لایه فروشگاه (Storefront)</div>
+    <p>تمام تجربه مشتری: صفحه اصلی با اسلایدر و پیشنهادهای شگفت‌انگیز، جست‌وجوی زنده، دسته‌بندی‌ها با فیلترهای پیشرفته، صفحه محصول با گالری و مشخصات، پرسش و پاسخ، مقایسه، سبد خرید، تسویه دو مرحله‌ای با درگاه بانکی، رهگیری مرسوله، مرجوعی، باشگاه مشتریان، گیمیفیکیشن، کیف پول و چت با فروشنده — همه در یک اپلیکیشن تک‌صفحه‌ای سریع.</p>
+  </div>
+  <div class="card">
+    <div class="ct">📊 لایه مدیریت (Admin Dashboard)</div>
+    <p>پنل حرفه‌ای با ۲۳ ماژول مستقل که همه‌چیز را کنترل می‌کند: از آمار فروش و تحلیل رفتار مشتریان تا مدیریت محصولات، سفارش‌ها، مرجوعی‌ها، فروشندگان، تسویه‌ها، منوها، تصاویر و تنظیمات. با حساب مدیر از منوی کاربر یا لینک فوتر وارد می‌شوید.</p>
+  </div>
+  <div class="card">
+    <div class="ct">🏪 لایه فروشندگان (Vendor Panel)</div>
+    <p>پنل اختصاصی هر فروشنده مارکت‌پلیس با شش بخش: داشبورد فروش، مدیریت کالاها، سفارش‌های خودش، تسویه حساب و فاکتور کمیسیون، چت با خریداران و پروفایل فروشگاه. فروشندگان فقط داده‌های خودشان را می‌بینند و هیچ دسترسی‌ای به فروشگاه شما ندارند.</p>
+  </div>
+
+  <!-- فصل ۲ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل دوم</div>
+    <div class="chapter-title">فروشگاه و فرآیند خرید</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">قلب دیجی‌استور تجربه خرید است؛ جایی که مشتری تصمیم می‌گیرد بماند یا برود. این بخش با الگوبرداری از موفق‌ترین فروشگاه‌های ایران و جهان طراحی شده و تمام مسیر از لحظه ورود تا تأیید پرداخت را با کمترین اصطکاک ممکن طی می‌کند. در ادامه هر قابلیت این مسیر را همراه با محل دقیق و نحوه استفاده معرفی می‌کنیم.</p>
+
+  <h3 class="sub"><span class="n">۲-۱</span> صفحه اصلی و کشف محصولات</h3>
+  <div class="feat-grid">
+    <div class="feat"><div class="ft"><span class="ic">🔥</span>پیشنهادهای شگفت‌انگیز</div><p>بنر قرمز گرادیانی با شمارش معکوس زنده تا نیمه‌شب و نوار پیشرفت موجودی هر کالا؛ حس فوریت می‌سازد و نرخ تبدیل را بالا می‌برد. از داشبورد با کلید «شگفت‌انگیز» روی هر محصول فعال می‌شود.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🔎</span>جست‌وجوی زنده</div><p>با تایپ چند حرف، پیشنهادهای هوشمند با تصویر و قیمت ظاهر می‌شوند. مترادف‌های فارسی-لاتین (مثل «آیفون» ↔ iPhone) و «ایرپاد» ↔ AirPods) پشتیبانی می‌شود؛ جست‌وجوی دوزبانه بدون نتیجه نمی‌ماند.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">📋</span>مگامنوی دسته‌بندی</div><p>با نگه‌داشتن ماوس روی هر دسته در نوار بالای سایت، زیرشاخه‌ها در یک پنل بزرگ باز می‌شوند؛ مشتری بدون کلیک اضافه به عمق کاتالوگ می‌رسد. ساختار دسته‌ها کاملاً از داشبورد مدیریت می‌شود.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">⭐</span>کارت محصول هوشمند</div><p>هر کارت، بج تخفیف درصدی، امتیاز ستاره‌ای دیدگاه‌ها، بج ارسال رایگان و دکمه علاقه‌مندی را یک‌جا دارد. مقایسه با ترازو هم روی کارت است — تا ۴ کالا را کنار هم بگذارید.</p></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۲-۲</span> صفحه محصول — کامل‌ترین صفحه سیستم</h3>
+  <p class="bt">صفحه محصول جایی است که تصمیم نهایی خرید گرفته می‌شود و دیجی‌استور آن را با ده‌ها جزء دقیق ساخته است. گالری تصاویر با پیش‌نمایش کوچک، انتخاب رنگ با دایره‌های رنگی، شمارنده تعداد و جعبه فروشنده در سمت راست قرار دارند. زیر آن، چهار نشان خدمات (ارسال سریع، ضمانت اصالت، پرداخت در محل، ۷ روز بازگشت) اعتماد می‌سازند و بدنه صفحه در پنج تب سازماندهی شده است:</p>
+
+  <ul class="clean">
+    <li><b>توضیحات:</b> متن کامل معرفی محصول با قالب‌بندی تصاویر و بنر فروشنده.</li>
+    <li><b>مشخصات:</b> جدول فنی کلید-مقدار که از داشبورد تعریف می‌شود (مثلاً اندازه صفحه، ظرفیت باتری، جنس بدنه).</li>
+    <li><b>دیدگاه‌ها:</b> نظرات تأییدشده با امتیاز، نقاط قوت و ضعف، پیشنهاد خرید و نمودار توزیع ستاره‌ها؛ ثبت دیدگاه امتیاز باشگاه می‌دهد.</li>
+    <li><b>پرسش و پاسخ:</b> مشتریان سؤال می‌پرسند و شما (یا فروشنده) پاسخ می‌دهید؛ پاسخ‌های رسمی با بج سبز نمایش داده می‌شوند.</li>
+    <li><b>نظرسنجی:</b> نظرسنجی‌های مرتبط با همان محصول با نتایج درصدی زنده.</li>
+  </ul>
+
+  <div class="tip"><b>ترفند فروش:</b> در داشبورد برای هر محصول «زمان آماده‌سازی» (۰ تا ۳ روز) تعیین کنید. این عدد در صفحه محصول نمایش داده می‌شود و در محاسبه تاریخ تحویل تخمینی هم لحاظ می‌شود — شفافیت باعث کاهش پرسش‌های پشتیبانی می‌شود.</div>
+
+  <h3 class="sub"><span class="n">۲-۳</span> سبد خرید و تسویه حساب</h3>
+  <p class="bt">سبد خرید هم به‌صورت کشویی از بالای سایت در دسترس است و هم صفحه کامل. اقلام سبد به‌طور خودکار <b>بر اساس فروشنده گروه‌بندی</b> می‌شوند تا مشتری بداند هر قلم از کدام مغازه می‌آید و زمان تحویل هر گروه جداگانه تخمین زده می‌شود. جعبه کد تخفیف سبد، تخفیف را همان لحظه اعمال و نشان می‌دهد. فرآیند تسویه دو مرحله دارد:</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="st">اطلاعات ارسال</div>
+      <div class="sd">انتخاب آدرس از دفترچه آدرس‌ها یا ثبت آدرس جدید (استان، شهر، کد پستی، پلاک) با اعتبارسنجی کامل. استان روی هزینه ارسال اثر می‌گذارد و آدرس‌ها برای خریدهای بعدی ذخیره می‌شوند.</div>
+    </div>
+    <div class="step">
+      <div class="st">روش ارسال و زمان تحویل</div>
+      <div class="sd">کارت‌های چهار روش ارسال با قیمت دقیق (پیک فوری تهران، پیشتاز معمولی، پست اقتصادی، تحویل حضوری) + انتخاب تاریخ تحویل از ۶ روز پیش‌رو با تقویم جلالی + انتخاب بازه ساعتی (مثلاً ۹ تا ۱۳).</div>
+    </div>
+    <div class="step">
+      <div class="st">روش پرداخت</div>
+      <div class="sd">پرداخت آنلاین از سه درگاه (بانک صادرات، آقای پرداخت، بانک ملت)، پرداخت در محل، یا ترکیب هوشمند: کد تخفیف + امتیاز باشگاه + موجودی کیف پول به‌همراه. سرور مبلغ نهایی را دوباره محاسبه می‌کند تا هیچ خطایی ممکن نباشد.</div>
+    </div>
+    <div class="step">
+      <div class="st">پرداخت و تأیید</div>
+      <div class="sd">درگاه بانکی شبیه‌سازی‌شده با صفحه ورود کارت، رمز پویا با شمارش معکوس و تأیید نهایی باز می‌شود؛ سپس شماره پیگیری صادر و سفارش در «سفارش‌های من» ظاهر می‌شود. هم‌زمان اعلان، پیامک و ایمیل ثبت سفارش ارسال می‌گردد.</div>
+    </div>
+  </div>
+
+  <h3 class="sub"><span class="n">۲-۴</span> سفارش‌های من و رهگیری</h3>
+  <p class="bt">بعد از خرید، صفحه سفارش‌ها وضعیت هر سفارش را با بج‌های رنگی نشان می‌دهد: در انتظار پرداخت، پرداخت‌شده، در حال پردازش، ارسال‌شده، تحویل‌شده و لغوشده. برای هر سفارش ارسال‌شده، دکمه «رهگیری مرسوله» یک تایم‌لاین عمودی از لحظه ثبت تا تحویل با کد رهگیری شرکت پست و تاریخ تحویل تقریبی جلالی نمایش می‌دهد. برای سفارش‌های تحویل‌شده، دکمه «مرجوعی» در دسترس است که موضوع فصل چهارم است.</p>
+
+  <!-- فصل ۳ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل سوم</div>
+    <div class="chapter-title">باشگاه مشتریان، گیمیفیکیشن و کیف پول</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">این فصل درباره موتور نگه‌داشت مشتری است؛ مجموعه‌ای از قابلیت‌ها که با آخرین متدهای روز جهان طراحی شده تا مشتری فقط یک بار خرید نکند، بلکه برگردد، فعالیت کند و شما را به دوستانش معرفی کند. تحقیقات جهانی نشان می‌دهد جذب مشتری جدید پنج برابر گران‌تر از نگه‌داشت مشتری فعلی است؛ همین یک جمله فلسفه وجودی این فصل است.</p>
+
+  <h3 class="sub"><span class="n">۳-۱</span> باشگاه مشتریان (Loyalty Club)</h3>
+  <p class="bt">باشگاه مشتریان دیجی‌استور یک سیستم امتیاز محور با <b>شش سطح VIP</b> است. مشتری با هر فعالیت امتیاز جمع می‌کند (هر ۱۰ تومان خرید = ۱ امتیاز پایه) و با رسیدن به هر سطح، ضریب کسب امتیازش بالا می‌رود. سطوح از پایین به بالا با رنگ‌های متمایز در صفحه باشگاه نمایش داده می‌شوند:</p>
+
+  <div class="tier"><div class="badge-t" style="background:#e2e8f0;color:#334155;">عضو · ×۱</div><p>سطح شروع همه کاربران — امتیاز عادی، دسترسی به گردونه و ماموریت‌ها</p></div>
+  <div class="tier"><div class="badge-t" style="background:#fde8d7;color:#9a3412;">برنزی · ×۱.۲</div><p>از ۵۰۰ امتیاز — ۲۰٪ امتیاز بیشتر از هر خرید</p></div>
+  <div class="tier"><div class="badge-t" style="background:#eef2f7;color:#475569;">نقره‌ای · ×۱.۴</div><p>از ۲,۰۰۰ امتیاز — کدهای تخفیف اختصاصی سطح</p></div>
+  <div class="tier"><div class="badge-t" style="background:#fdf3c9;color:#854d0e;">طلایی · ×۱.۶</div><p>از ۵,۰۰۰ امتیاز — اولویت پشتیبانی و ارسال</p></div>
+  <div class="tier"><div class="badge-t" style="background:#e8f0f8;color:#1e40af;">پلاتینیوم · ×۱.۸</div><p>از ۱۰,۰۰۰ امتیاز — هدیه‌های مناسبتی ویژه</p></div>
+  <div class="tier"><div class="badge-t" style="background:#e9f9f1;color:#065f46;">الماس · ×۲</div><p>از ۲۵,۰۰۰ امتیاز — دو برابر امتیاز و مهمان ویژه فروشگاه</p></div>
+
+  <p class="bt"><b>نُه کانال کسب امتیاز</b> در این باشگاه تعریف شده است: خرید (مهم‌ترین)، ثبت دیدگاه، پرسش از فروشنده، شرکت در نظرسنجی، ورود روزانه، انجام ماموریت‌ها، باز شدن نشان‌ها، گردونه شانس و معرفی دوستان. صفحه باشگاه (از منوی کاربر) همه این کانال‌ها را با مقدار دقیق امتیاز هر کدام نشان می‌دهد و نوار پیشرفت، فاصله مشتری تا سطح بعدی را زنده محاسبه می‌کند. در تسویه حساب هم کارت «استفاده از امتیاز» ظاهر می‌شود که حداکثر ۲۰٪ مبلغ سبد را پوشش می‌دهد.</p>
+
+  <h3 class="sub"><span class="n">۳-۲</span> گیمیفیکیشن — موتور سرگرمی سایت</h3>
+  <p class="bt">گیمیفیکیشن یعنی استفاده از عناصر بازی (امتیاز، رقابت، جایزه، پیشرفت) در محیط غیربازی. دیجی‌استور یک موتور گیمیفیکیشن کامل با این اجزا دارد که همه از دکمه 🏆 در هدر سایت قابل دسترسی‌اند:</p>
+
+  <div class="feat-grid">
+    <div class="feat"><div class="ft"><span class="ic">⚡</span>XP و ۲۰ سطح</div><p>هر فعالیت علاوه بر امتیاز باشگاه، «امتیاز تجربه» (XP) هم می‌دهد. فرمول پیش‌رونده سطح‌ها را سخت‌تر می‌کند؛ عنوان‌های فارسی مثل «تازه‌کار»، «خریدار حرفه‌ای» و «افسانه دیجی‌استور» روی پروفایل می‌نشیند و چیپ سطح کنار نام کاربر در هدر نمایش داده می‌شود.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🔥</span>حضور روزانه و استریک</div><p>چک‌این روزانه با چرخه پاداش ۷ روزه (روز هفتم جایزه ویژه). اگر روزی جا بمانید استریک صفر می‌شود و انگیزه بازگشت روزانه می‌سازد — دقیقاً همان مکانیزمی که اپ‌های موفق جهانی استفاده می‌کنند.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🎯</span>ماموریت‌ها</div><p>۱۰ ماموریت روزانه و هفتگی (مثل «۲ دیدگاه ثبت کن» یا «۱ خرید بالای یک میلیون») با نوار پیشرفت زنده و دکمه دریافت جایزه پس از تکمیل؛ از داشبورد قابل ویرایش یا غیرفعال‌سازی است.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🏅</span>نشان‌ها</div><p>۱۴ نشان در ۴ دسته (خرید، تعامل، ویژه، اجتماعی) که با شرط‌های خودکار باز می‌شوند: «اولین خرید»، «۵ دیدگاه مفید»، «استریک ۷ روزه» و… هر نشان جایزه نقدی امتیازی دارد و در پروفایل نمایش داده می‌شود.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🎡</span>گردونه شانس</div><p>گردونه ۸ قطعه‌ای با انیمیشن واقعی چرخش و کانفتی؛ جوایز با احتمال وزنی (از ۵۰ XP تا کد تخفیف ۳۰٪). شانس‌ها از ماموریت، چک‌این، معرفی دوست و ثبت‌نام کسب می‌شوند و از داشبورد جوایز و وزن‌شان قابل تنظیم است.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">👑</span>جدول قهرمانان</div><p>رتبه‌بندی کاربران بر اساس XP با مدال طلایی، نقره‌ای و برنزی برای سه نفر اول. حس رقابت سالم، کاربران فعال را به فعالیت بیشتر ترغیب می‌کند.</p></div>
+  </div>
+
+  <p class="bt"><b>سیستم معرفی دوستان</b> هم بخشی از این موتور است: هر کاربر یک کد معرفی اختصاصی (مثل <code>DIGI-USER1YO3</code>) دارد که در صفحه باشگاه با یک کلیک کپی می‌شود. دوست معرفی‌شده هنگام ثبت‌نام کد را وارد می‌کند و هر دو طرف جایزه می‌گیرند — کاربر جدید ۲۰۰ امتیاز و ۲ شانس گردونه، معرف هم به همان نسبت. این حلقه رشد ارزان و پایدار، مهم‌ترین کانال رشد بسیاری از فروشگاه‌های موفق جهان است.</p>
+
+  <div class="note"><b>مدیریت از داشبورد:</b> ماژول «گیمیفیکیشن» در پنل مدیریت، فرماندهی کامل این موتور است: ۸ شاخص کلیدی، ساخت و ویرایش ماموریت، تنظیم جوایز و احتمال گردونه، اعطای دستی جایزه به هر کاربر و مشاهده کاربران برتر. همه‌چیز بدون یک خط کد، از رابط کاربری تغییر می‌کند.</div>
+
+  <h3 class="sub"><span class="n">۳-۳</span> کیف پول</h3>
+  <p class="bt">کیف پول دیجی‌استور یک حساب داخلی واقعی است با تراکنش‌های ثبت‌شده. مشتری از منوی کاربر وارد صفحه کیف پول می‌شود، موجودی و تاریخچه تراکنش‌ها را می‌بیند و می‌تواند با سه درگاه بانکی شارژ کند یا درخواست برداشت بدهد. در تسویه حساب، کیف پول به‌عنوان روش پرداخت در دسترس است و اگر با کد تخفیف و امتیاز ترکیب شود، سرور مجموع را تا سقف مبلغ سفارش کسر می‌کند. همه بازپرداخت‌های مرجوعی هم به‌جای مسیر پیچیده بانکی، مستقیم به کیف پول واریز می‌شود — هم برای شما ساده‌تر است هم برای مشتری بی‌درنگ.</p>
+
+  <!-- فصل ۴ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل چهارم</div>
+    <div class="chapter-title">خدمات پس از فروش و ارتباط زنده</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">اعتماد مشتری بعد از فروش ساخته می‌شود، نه قبل از آن. این فصل چهار قابلیتی را پوشش می‌دهد که چرخه کامل «پس از خرید» و ارتباط زنده را می‌بندند: مرجوعی، حمل‌ونقل پیشرفته، چت زنده و اعلان‌های لحظه‌ای.</p>
+
+  <h3 class="sub"><span class="n">۴-۱</span> سیستم مرجوعی سفارش</h3>
+  <p class="bt">دیجی‌استور یک چرخه مرجوعی کامل پنج مرحله‌ای دارد که از صفحه «سفارش‌های من» شروع می‌شود. برای سفارش‌های تحویل‌شده، تا <b>۷ روز</b> پس از تحویل، دکمه «درخواست مرجوعی» فعال است. مشتری کالاهای موردنظر را با تعداد انتخاب می‌کند، دلیل را از شش گزینه (مغایرت کالا، ایراد فنی، آسیب حمل، انصراف، سفارش اشتباه، سایر) برمی‌دارد و روش بازپرداخت را تعیین می‌کند — که پیش‌فرض آن واریز به کیف پول است. مبلغ قابل بازگشت همان لحظه تخمین زده و نمایش داده می‌شود.</p>
+
+  <div class="steps">
+    <div class="step"><div class="st">ثبت درخواست</div><div class="sd">مشتری فرم را می‌فرستد؛ سرور مهلت ۷ روزه، وضعیت سفارش و اقلام را اعتبارسنجی می‌کند و درخواست با وضعیت «در انتظار بررسی» ثبت می‌گردد.</div></div>
+    <div class="step"><div class="st">تأیید اولیه</div><div class="sd">شما از ماژول «مرجوعی‌ها» در داشبورد جزئیات را می‌بینید و تأیید یا رد می‌کنید؛ مشتری از سه کانال مطلع می‌شود.</div></div>
+    <div class="step"><div class="st">دریافت کالا</div><div class="sd">پیک مرجوعی از آدرس مشتری کالا را تحویل می‌گیرد و وضعیت به «در حال دریافت» تغییر می‌کند.</div></div>
+    <div class="step"><div class="st">بررسی نهایی</div><div class="sd">کارشناس کالای برگشتی را بررسی و مبلغ نهایی را تأیید می‌کند (در صورت ایراد، مبلغ قابل ویرایش است).</div></div>
+    <div class="step"><div class="st">بازپرداخت</div><div class="sd">با یک کلیک، مبلغ به کیف پول مشتری واریز، تراکنش ثبت و اعلان+پیامک+ایمیل «بازپرداخت انجام شد» ارسال می‌شود. تایم‌لاین کامل برای مشتری نمایش داده می‌شود.</div></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۴-۲</span> حمل‌ونقل پیشرفته و زمان تحویل</h3>
+  <p class="bt">ماژول حمل‌ونقل، هزینه و زمان ارسال را با منطق شفاف محاسبه می‌کند. چهار روش ارسال با قیمت‌های پایه (پیک فوری تهران ۷۹ هزار تومان، پیشتاز/تیپاکس ۴۹ هزار، پست اقتصادی ۲۹ هزار، تحویل حضوری رایگان) دارید و موتور محاسبه، استان مقصد (+۲۰ هزار برای خارج از تهران) و تعداد اقلام (هر ۵ قلم +۱۵ هزار) را لحاظ می‌کند؛ سفارش‌های بالای ۵ میلیون تومان ارسال رایگان می‌گیرند.</p>
+
+  <p class="bt">پنج شرکت حمل (پست پیشتاز، پست معمولی، تیپاکس، چاپار و پیک اختصاصی دیجی‌استور) در رجیستری سیستم ثبت شده‌اند. وقتی سفارشی پرداخت شد، از ماژول «حمل و نقل» داشبورد برایش مرسوله ثبت می‌کنید: شرکت حمل را انتخاب می‌کنید، سیستم <b>کد رهگیری خودکار</b> می‌سازد، تاریخ تحویل تخمینی (جمع زمان آماده‌سازی هر کالا + زمان حمل به استان مقصد) را حساب می‌کند و از همان لحظه هر تغییر وضعیت به‌صورت خودکار به مشتری اعلان، پیامک و ایمیل می‌رود و وضعیت سفارش هم با مرسوله همگام می‌شود.</p>
+
+  <p class="bt">قابلیت «زمان ارسال محصول» نیز در سه نقطه دیده می‌شود: در صفحه محصول (جعبه «آماده‌سازی در X روز»)، در تسویه حساب (چیپ‌های ۶ تاریخ جلالی + ۴ بازه ساعتی قابل انتخاب) و در صفحه سفارش (تاریخ و بازه انتخابی مشتری + تحویل تخمینی نهایی). این شفافیت، پرتکرارترین پرسش پشتیبانی فروشگاه‌ها یعنی «کی می‌رسد؟» را عملاً حذف می‌کند.</p>
+
+  <h3 class="sub"><span class="n">۴-۳</span> چت زنده خریدار و فروشنده</h3>
+  <p class="bt">روی صفحه هر کالای مارکت‌پلیس، دکمه «گفتگو با فروشنده» یک گفتگوی اختصاصی همان محصول را باز می‌کند؛ بنابراین وقتی مشتری درباره رنگ یا گارانتی سؤال می‌کند، هر دو طرف دقیقاً می‌دانند موضوع کدام کالاست. پیام‌ها با حباب‌های چت نمایش داده می‌شوند، شمارنده پیام خوانده‌نشده در دو طرف به‌روز می‌شود و تحویل پیام در حالت عادی زیر یک ثانیه است (با WebSocket — آموزش کامل در جزوه سوم). خریدار همه گفتگوهایش را در صفحه «پیام‌های من» از آیکون چت هدر می‌بیند و فروشنده صندوق ورودی کامل در پنل خودش دارد.</p>
+
+  <h3 class="sub"><span class="n">۴-۴</span> اعلان‌های زنده سه‌کاناله</h3>
+  <p class="bt">زنگ اعلان‌های بالای سایت با نشانگر سبز «زنده»، قلب تپنده سیستم ارتباطی است. هر رویداد (ثبت سفارش، تغییر وضعیت، حرکت مرسوله، نتیجه مرجوعی، شارژ کیف پول، کسب امتیاز، تأیید فروشندگی و…) هم‌زمان از سه کانال به مشتری می‌رسد: <b>اعلان درون‌برنامه‌ای زنده</b> که همان لحظه روی زنگ می‌نشیند، <b>پیامک</b> و <b>ایمیل</b> که در صف پردازش چیده می‌شوند و به‌صورت پس‌زمینه ارسال می‌گردند. سیستم حتی اگر سرویس اتصال زنده در دسترس نباشد، خودکار به روش‌های جایگزین سوئیچ می‌کند تا هیچ اعلانی گم نشود. مدیریت قالب پیام‌ها و اتصال پنل‌های پیامکی، در ماژول «اعلان‌ها» داشبورد انجام می‌شود.</p>
+
+  <!-- فصل ۵ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل پنجم</div>
+    <div class="chapter-title">مارکت‌پلیس و پنل فروشندگان</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">مارکت‌پلیس یعنی اجازه بدهید فروشندگان دیگر هم در فروشگاه شما کالا بفروشند و از فروششان کمیسیون بگیرید — مدل کسب‌وکاری دیجی‌کالا و آمازون. دیجی‌استور این مدل را با تمام اجزای عملیاتی پیاده کرده است: از جذب فروشنده تا تسویه حساب ماهانه.</p>
+
+  <h3 class="sub"><span class="n">۵-۱</span> فروشنده شدن و صفحه فروشندگان</h3>
+  <p class="bt">صفحه «فروشندگان» از فوتر سایت، بنر گرادیانی معرفی مارکت‌پلیس و کارت همه فروشندگان فعال را نشان می‌دهد؛ هر کارت شامل درصد رضایت، نرخ ارسال به‌موقع، تعداد کالا و دکمه ورود به صفحه اختصاصی فروشنده است. دکمه «فروشنده شوید» فرم درخواست را باز می‌کند: نام فروشگاه، حوزه فعالیت و توضیحات. درخواست در داشبورد شما ظاهر می‌شود و با یک کلیک تأیید، <b>فروشگاه خودکار ساخته می‌شود</b>، حساب مالک فروشنده به آن وصل می‌گردد و اعلان خوش‌آمد برایش ارسال می‌شود — بدون هیچ کار دستی.</p>
+
+  <p class="bt">هر فروشنده یک صفحه عمومی برنددار دارد (رنگ و لوگوی اختصاصی، آمار فروش، نرخ پاسخ‌گویی و گرید کالاها) که مشتری می‌تواند همه محصولات یک مغازه را یک‌جا ببیند. در صفحه محصول هم کارت فروشنده با امتیازش نمایش داده می‌شود تا مشتری بداند از کی می‌خرد.</p>
+
+  <h3 class="sub"><span class="n">۵-۲</span> پنل اختصاصی فروشنده (۶ بخش)</h3>
+  <p class="bt">مالک هر فروشگاه از منوی کاربرش وارد «پنل فروشندگی» می‌شود؛ یک داشبورد مستقل با سایدبار راست‌به‌چپ که فقط و فقط داده‌های خودش را نشان می‌دهد. امنیت این تفکیک روی سرور اعمال می‌شود؛ یعنی حتی با دستکاری درخواست‌ها هم فروشنده به سفارش یا کالای دیگری دسترسی ندارد. بخش‌های شش‌گانه:</p>
+
+  <div class="feat-grid">
+    <div class="feat"><div class="ft"><span class="ic">📊</span>داشبورد فروش</div><p>هیروی برند فروشگاه + ۴ شاخص (فروش کل، سفارش‌ها، کالاها، میانگین سفارش) + نمودار ستونی فروش ۱۴ روز اخیر + خلاصه مالی و بنر پیام‌های خوانده‌نشده.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">📦</span>کالاهای من</div><p>ساخت، ویرایش و حذف کامل کالا با انتخاب تصویر از کتابخانه، رنگ‌بندی، قیمت، تخفیف، سوییچ شگفت‌انگیز و زمان آماده‌سازی. کالای جدید بلافاصله در فروشگاه شما منتشر می‌شود.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🧾</span>سفارش‌ها</div><p>سفارش‌های حاوی کالای این فروشنده با تب‌های وضعیت و جست‌وجو؛ هر ردیف فروش خالص، کمیسیون و مبلغ سپرده او را تفکیک نشان می‌دهد.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">💳</span>تسویه حساب</div><p>خلاصه مالی + شماره شبا + فاکتور رسمی قابل چاپ هر دوره تسویه با ریز سفارش‌ها، کمیسیون و بازپرداخت‌ها. اعلان پرداخت به‌صورت خودکار می‌رسد.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">💬</span>چت با خریداران</div><p>صندوق ورودی همه گفتگوها با شمارنده خوانده‌نشده و پاسخ‌گویی فوری؛ همان چیزی که نرخ تبدیل پرسش به خرید را چند برابر می‌کند.</p></div>
+    <div class="feat"><div class="ft"><span class="ic">🏪</span>پروفایل فروشگاه</div><p>ویرایش آواتار، توضیحات، شماره تماس، ایمیل، شهر و شماره شبا — همه‌چیزهایی که در صفحه عمومی و فاکتورها دیده می‌شود.</p></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۵-۳</span> تسویه حساب و صورت‌حساب کمیسیون</h3>
+  <p class="bt">قلب مالی مارکت‌پلیس، ماژول «مارکت‌پلیس» در داشبورد مدیریت است. با انتخاب فروشنده و بازه ۱۴ یا ۳۰ روزه، دکمه «صدور تسویه» فاکتوری با شماره رسمی (مثل <code>ST-2609-004</code>) می‌سازد که موتور محاسبه آن را کاملاً سروری انجام می‌دهد: <b>فروش کالاهای تحویل‌شده − درصد کمیسیون فروشنده − بازپرداخت‌های مرجوعی همان دوره = مبلغ خالص</b>. چرخه وضعیت چهار مرحله دارد: در انتظار (pending) ← تأییدشده (approved) ← پرداخت‌شده (paid)، با امکان لغو. هنگام علامت‌گذاری «پرداخت‌شده»، فاکتور با ریز کامل برای فروشنده قابل چاپ است و اعلان پرداخت به‌صورت خودکار برایش ارسال می‌شود. سابقه کامل تسویه‌های هر فروشنده در دراور جزئیاتش نگهداری می‌شود.</p>
+
+  <h3 class="sub"><span class="n">۵-۴</span> کنترل و نظارت بر فروشندگان</h3>
+  <p class="bt">دراور جزئیات هر فروشنده در داشبورد، پنج شاخص عملکرد (فروش کل، سفارش‌ها، کالاها، تسویه‌ها، گفتگوها) و چهار تب اطلاعات کامل (مشخصات و حساب بانکی، کالاها، سفارش‌ها، تسویه‌ها) را یک‌جا نشان می‌دهد. ابزارهای کنترلی شما:</p>
+
+  <ul class="clean">
+    <li><b>ویرایش کامل:</b> نام، لوگو، رنگ برند، درصد کمیسیون، اطلاعات تماس و بانکی، یادداشت داخلی.</li>
+    <li><b>غیرفعال‌سازی با دلیل:</b> فروشگاه از لیست خارج می‌شود، کالاها از فروشگاه حذف می‌گردند، ثبت کالای جدید مسدود می‌شود و پنل فروشنده بنر هشدار زرد نشان می‌دهد — با یک کلیک هم برمی‌گردد. اعلان تعلیق با دلیل برای مالک ارسال می‌شود.</li>
+    <li><b>حذف امن:</b> فقط برای فروشندگان بدون سفارش فعال ممکن است تا تاریخ مالی فروشگاه خراب نشود.</li>
+  </ul>
+
+  <!-- فصل ۶ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل ششم</div>
+    <div class="chapter-title">داشبورد مدیریت — ۲۳ ماژول</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">داشبورد مدیریت با معماری ماژولار ساخته شده: هر ماژول یک بخش مستقل است که از سایدبار راست‌به‌چپ (در موبایل کشویی) انتخاب می‌شود و گروه‌بندی منطقی دارد. در این فصل همه ۲۳ ماژول را می‌بینید؛ برای هر کدام، عملکرد و مهم‌ترین کارهای روزمره‌تان را مرور می‌کنیم. ورود: با حساب مدیر از منوی کاربر «پنل مدیریت» یا لینک فوتر.</p>
+
+  <h3 class="sub">گروه فروش و تحلیل</h3>
+  <table class="dt long">
+    <thead><tr><th style="width:20%">ماژول</th><th>عملکرد و نحوه کار</th></tr></thead>
+    <tbody>
+      <tr><td><span class="modnum">۱</span> داشبورد</td><td>نمای ۳۶۰ درجه فروشگاه: ۴ شاخص کلیدی (درآمد، سفارش، کاربر، میانگین سبد)، نمودار درآمد روزانه با تاریخ جلالی، توزیع وضعیت سفارش‌ها، پرفروش‌ترین کالاها، آخرین سفارش‌ها، هشدار کم‌موجودی و کاربران جدید. صفحه اول روز کاری شماست.</td></tr>
+      <tr><td><span class="modnum">۲</span> تحلیل و گزارش</td><td>روند ۳۰ روزه دو محوری فروش و سفارش، سهم درآمد دسته‌بندی‌ها با درصد، برندهای برتر و درآمد هر دسته — برای تصمیم‌گیری خرید و سرمایه‌گذاری روی دسته‌های پرسود.</td></tr>
+      <tr><td><span class="modnum">۳</span> سفارش‌ها</td><td>تب‌های وضعیت با شمارنده، جست‌وجو، تغییر وضعیت هر سفارش و دیالوگ جزئیات با اقلام، آدرس، مبالغ، روش پرداخت، درگاه و شماره پیگیری. هر تغییر وضعیت به‌طور خودکار سه‌کاناله به مشتری اطلاع‌رسانی می‌شود.</td></tr>
+      <tr><td><span class="modnum">۴</span> مرجوعی‌ها</td><td>چرخه پنج‌مرحله‌ای فصل چهارم + ۴ شاخص و تب‌های وضعیت؛ دیالوگ هر درخواست اقلام، دلیل و مبلغ قابل ویرایش را نشان می‌دهد.</td></tr>
+      <tr><td><span class="modnum">۵</span> حمل و نقل</td><td>ثبت مرسوله برای سفارش‌های بدون مرسوله با انتخاب شرکت حمل، کد رهگیری خودکار و مدیریت تایم‌لاین وضعیت‌ها با اطلاع‌رسانی خودکار.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub">گروه کاتالوگ و محتوا</h3>
+  <table class="dt long">
+    <thead><tr><th style="width:20%">ماژول</th><th>عملکرد و نحوه کار</th></tr></thead>
+    <tbody>
+      <tr><td><span class="modnum">۶</span> محصولات</td><td>جدول کامل با جست‌وجوی دوزبانه، فیلتر دسته/موجودی و مرتب‌سازی؛ فرم ساخت و ویرایش با گالری تصاویر از کتابخانه، رنگ‌بندی، ردیف‌های مشخصات، سوییچ‌های شگفت‌انگیز و ارسال رایگان، انتخاب فروشنده (برای مارکت‌پلیس) و زمان آماده‌سازی. حذف با تأیید دو مرحله‌ای.</td></tr>
+      <tr><td><span class="modnum">۷</span> دسته‌بندی‌ها</td><td>درخت تاشو با ساخت والد/فرزند، ویرایش نام و اسلاگ و حذف محافظت‌شده (دسته دارای فرزند یا محصول حذف نمی‌شود تا کاتالوگ شما آسیب نبیند).</td></tr>
+      <tr><td><span class="modnum">۸</span> دیدگاه‌ها</td><td>فهرست دیدگاه‌ها با امتیاز، نقاط قوت/ضعف و پیشنهاد خرید؛ حذف هر دیدگاه به‌صورت خودکار امتیاز محصول را از محاسبه خارج می‌کند.</td></tr>
+      <tr><td><span class="modnum">۹</span> پرسش‌ها</td><td>تب‌های در انتظار/پاسخ‌داده/همه با پاسخ‌گویی درجا؛ پاسخ شما با بج رسمی در صفحه محصول منتشر می‌شود و پرسشگر اعلان می‌گیرد.</td></tr>
+      <tr><td><span class="modnum">۱۰</span> نظرسنجی‌ها</td><td>ساخت نظرسنجی ۲ تا ۶ گزینه‌ای با اتصال اختیاری به یک محصول، نتایج زنده درصدی با بج گزینه برنده، سوییچ فعال/غیرفعال و حذف محافظت‌شده.</td></tr>
+      <tr><td><span class="modnum">۱۱</span> کوپن‌ها</td><td>کدهای تخفیف درصدی یا مبلغی با سقف تخفیف، حداقل مبلغ سبد، سقف تعداد استفاده و تاریخ انقضا؛ شاخص‌های مصرف و سوییچ فعال‌سازی. سرور همیشه دوباره اعتبارسنجی می‌کند.</td></tr>
+      <tr><td><span class="modnum">۱۲</span> منوهای سایت</td><td>مدیریت آیتم‌های منو در ۵ موقعیت (نوار هدر، ۳ ستون فوتر، منوی موبایل) با ساخت/ویرایش/جابجایی بالا-پایین و چشم نمایش — تغییرات بلافاصله در سایت اعمال می‌شود.</td></tr>
+      <tr><td><span class="modnum">۱۳</span> کتابخانه تصاویر</td><td>مرکز همه تصاویر سایت با گالری، جست‌وجو، پوشه‌بندی، افزودن از URL و آپلود فایل؛ حذف تصویری که درج استفاده شده مسدود است. انتخابگر تصویر در فرم محصول به همین کتابخانه وصل است.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub">گروه مشتریان و مالی</h3>
+  <table class="dt long">
+    <thead><tr><th style="width:20%">ماژول</th><th>عملکرد و نحوه کار</th></tr></thead>
+    <tbody>
+      <tr><td><span class="modnum">۱۴</span> کاربران</td><td>فهرست کاربران با تعداد سفارش و مجموع خرید؛ دیالوگ ویرایش کامل: نام، ایمیل، موبایل (یکتا)، نقش (کاربر/مدیر)، تغییر رمز، شارژ یا کسر موجودی کیف پول و امتیاز باشگاه (با ثبت تراکنش)، و مسدودسازی که ورود کاربر را همان لحظه قطع می‌کند.</td></tr>
+      <tr><td><span class="modnum">۱۵</span> کیف پول</td><td>۴ شاخص کلان + فهرست موجودی کاربران با دیالوگ بدهی/بستانکاری + جدول تراکنش‌ها با فیلتر نوع (شارژ، پرداخت، برداشت، بازپرداخت).</td></tr>
+      <tr><td><span class="modnum">۱۶</span> باشگاه وفاداری</td><td>ویرایش قواعد امتیازدهی با محاسبه‌گر زنده نمونه، توزیع کاربران در ۶ سطح، تعدیل امتیاز هر کاربر و تاریخچه کامل.</td></tr>
+      <tr><td><span class="modnum">۱۷</span> گیمیفیکیشن</td><td>فرماندهی موتور بازی‌وارسازی: مدیریت ماموریت‌ها، نشان‌ها (شامل اعطای دستی)، جوایز و احتمال گردونه، پاداش دستی به کاربران و کاربران برتر.</td></tr>
+      <tr><td><span class="modnum">۱۸</span> اعلان‌ها</td><td>سه تب: پنل‌های پیامک ایرانی (۵ سرویس با تنظیمات و تست)، سرور ایمیل با قالب‌ها و ارسال آزاد، و لاگ تحویل هر دو کانال با وضعیت.</td></tr>
+      <tr><td><span class="modnum">۱۹</span> مارکت‌پلیس</td><td>مدیریت کامل فروشندگان: تب درخواست‌ها با تأیید/رد، تب فروشندگان با CRUD کامل، دراور جزئیات ۵ شاخصه، غیرفعال‌سازی دیالوگی با دلیل و تب تسویه‌ها با صدور/تأیید/پرداخت/چاپ فاکتور.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub">گروه سیستم و تنظیمات</h3>
+  <table class="dt long">
+    <thead><tr><th style="width:20%">ماژول</th><th>عملکرد و نحوه کار</th></tr></thead>
+    <tbody>
+      <tr><td><span class="modnum">۲۰</span> تنظیمات</td><td>اطلاعات فروشگاه (نام، توضیحات، تماس)، سوییچ‌های کلی (فعال بودن دیدگاه، پرسش، مقایسه و…) که همیشه ذخیره می‌مانند، کارت حساب مدیر و وضعیت سیستم.</td></tr>
+      <tr><td><span class="modnum">۲۱</span> وب‌هوک‌ها</td><td>ارسال خودکار رویدادهای فروشگاه به آدرس‌های خارجی با امضای امن و ۵ بار تلاش مجدد — آموزش کامل در جزوه سوم.</td></tr>
+      <tr><td><span class="modnum">۲۲</span> صف پردازش</td><td>پایش زنده کارهای پس‌زمینه (پیامک، ایمیل، وب‌هوک، پوش) با تلاش مجدد و پاک‌سازی — آموزش کامل در جزوه سوم.</td></tr>
+      <tr><td><span class="modnum">۲۳</span> API و توسعه‌دهندگان</td><td>ساخت کلید API، کاتالوگ endpointها و مستندات اتصال برای نرم‌افزارهای بیرونی — آموزش کامل در جزوه سوم.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="tip"><b>میان‌بر حرفه‌ای:</b> تاپ‌بار داشبورد وضعیت «زنده» را نشان می‌دهد: سفارش جدید همان لحظه با توست اعلان و به‌روزرسانی خودکار جداول ظاهر می‌شود — لازم نیست صفحه را رفرش کنید. این کار بر بستر WebSocket انجام می‌شود که در جزوه سوم تشریح می‌شود.</div>
+
+  <!-- فصل ۷ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل هفتم</div>
+    <div class="chapter-title">شخصی‌سازی و مدیریت ظاهر سایت</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">آخرین لایه قابلیت‌ها، ابزارهایی هستند که سایت را به «سایت شما» تبدیل می‌کنند؛ بدون حتی یک خط کدنویسی و همه از داخل داشبورد.</p>
+
+  <h3 class="sub"><span class="n">۷-۱</span> منوهای داینامیک</h3>
+  <p class="bt">از ماژول «منوهای سایت» هر ۵ موقعیت منو قابل مدیریت است: نوار بالای سایت (عنوان + آدرس مقصد مثل دسته‌بندی، شگفت‌انگیزها یا لینک بیرونی)، سه ستون فوتر و منوی کشویی موبایل. آیتم‌ها را می‌سازید، با فلش‌های بالا/پایین جابجا می‌کنید و با آیکون چشم نمایش می‌دهید یا مخفی می‌کنید. اگر منویی تعریف نکنید، سیستم به‌صورت خودکار منوی پیش‌فرض را نشان می‌دهد تا سایت هیچ‌وقت بدون ناوبری نماند. تغییرات با ذخیره، همان لحظه در سایت اعمال می‌شود.</p>
+
+  <h3 class="sub"><span class="n">۷-۲</span> کتابخانه رسانه</h3>
+  <p class="bt">همه تصاویر سایت (محصولات، دسته‌ها، بنرها، آواتار فروشندگان) در یک کتابخانه مرکزی نگهداری می‌شوند. افزودن تصویر دو راه دارد: آپلود فایل (که در <code>public/uploads</code> ذخیره می‌شود) یا افزودن از URL. تصاویر با نام قابل جست‌وجو و در پوشه‌های منطقی (مثلاً «محصولات موبایل») سازماندهی می‌شوند. گارد حذف هوشمند است: تصویری که به محصول یا دسته‌ای متصل باشد حذف نمی‌شود و سیستم دقیقاً می‌گوید کجا استفاده شده. نتیجه این معماری یکنواختی است: هرجای سیستم که تصویر لازم باشد (فرم محصول ادمین، فرم کالای فروشنده، دسته‌بندی)، همان انتخابگر کتابخانه باز می‌شود و شما از میان دارایی‌های موجود برمی‌دارید.</p>
+
+  <h3 class="sub"><span class="n">۷-۳</span> تم‌ها و ظاهر</h3>
+  <p class="bt">پنل تم در هدر سایت (آیکون قلم‌مو) دو لایه شخصی‌سازی دارد: <b>حالت روشن/تیره</b> که برای هر کاربر جداگانه ذخیره می‌شود و <b>پنج رنگ اصلی</b> (قرمز برند دیجی‌استور، اقیانوسی، بنفش، سبز و نارنجی) که کل هویت رنگی سایت — دکمه‌ها، گرادیان‌ها، نمودارها و حلقه‌های پیشرفت — را با یک کلیک عوض می‌کند. انتخاب کاربر در مرورگرش می‌ماند و تنظیمات او با بقیه تداخل ندارد.</p>
+
+  <h3 class="sub"><span class="n">۷-۴</span> جزئیاتی که تجربه می‌سازند</h3>
+  <ul class="clean">
+    <li><b>جست‌وجوی دوزبانه:</b> دیکشنری مترادف فارسی-لاتین (آیفون/iPhone، ایرپاد/AirPods و…) هم در فروشگاه و هم در جست‌وجوی داشبورد فعال است.</li>
+    <li><b>تاریخ جلالی و اعداد فارسی:</b> تمام تاریخ‌ها با تقویم شمسی و تمام اعداد با ارقام فارسی نمایش داده می‌شوند؛ حتی نمودارهای داشبورد.</li>
+    <li><b>کاملاً واکنش‌گرا:</b> از گوشی ۳۹۰ پیکسلی تا مانیتور بزرگ، چیدمان بدون خطای افقی و با منوی کشویی موبایل کار می‌کند.</li>
+    <li><b>انتخابگر علاقه‌مندی:</b> لیست علاقه‌مندی‌ها روی هر مرورگر ذخیره می‌شود و با ورود کاربر همراهش است.</li>
+    <li><b>درگاه‌های پرداخت ایرانی:</b> سه درگاه با تجربه کامل بانکی (کارت، رمز پویا، شماره پیگیری) برای تست واقعی فرآیند خرید.</li>
+  </ul>
+
+</div>
+
+<!-- ================= پایان ================= -->
+<div class="ending">
+  <div class="ending-bg">
+    <div class="grid-deco"></div>
+  </div>
+  <div class="ending-inner">
+    <div class="series" style="display:inline-flex;align-items:center;gap:10px;background:rgba(239,64,86,.16);border:1px solid rgba(239,64,86,.45);color:#ffb3bd;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:600;">پایان جزوه دوم · قابلیت‌ها</div>
+    <h2>اکنون کل سیستم در اختیار شماست</h2>
+    <p>با این جزوه یاد گرفتید هر قابلیت فروشگاه، باشگاه مشتریان، مارکت‌پلیس و داشبورد مدیریت چطور کار می‌کند و از کجا هدایت می‌شود. قدم آخر، فهم فنی زیرساخت است: پنج فناوری‌ای که این همه قدرت را ممکن کرده‌اند و نحوه اتصال برنامه‌نویسی به آن‌ها.</p>
+    <div class="next">
+      <div class="nt">جزوه بعدی مجموعه</div>
+      <div class="nn">آموزش کامل فناوری‌ها: REST API، OAuth2/JWT، Webhook، صف پیام و WebSocket</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div>دیجی‌استور CMS — مستندات آموزشی</div>
+    <div>جزوه ۲ از ۳ · قابلیت‌ها</div>
+  </div>
+</div>
+</body>
+</html>

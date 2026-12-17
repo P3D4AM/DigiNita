@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "query": "data center server racks technology",
+  "count": 2,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/63fd73fc8f39.webp",
+      "caption": "",
+      "source": "Server Rack Cabinets",
+      "original_width": "1920px",
+      "original_height": "1080px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e71cfd13e7ce.jpg",
+      "caption": "",
+      "source": "C&C Technology Group",
+      "original_width": "1135px",
+      "original_height": "848px"
+    }
+  ]
+}

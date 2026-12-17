@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "espresso coffee machine product image",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/78dcb4dfd13d.jpg",
+      "caption": "",
+      "source": "Kismile",
+      "original_width": "1080px",
+      "original_height": "1080px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7db52eec39b2.png",
+      "caption": "",
+      "source": "Fellow",
+      "original_width": "800px",
+      "original_height": "1001px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fd6758e16602.png",
+      "caption": "",
+      "source": "Breville Remanufactured",
+      "original_width": "1024px",
+      "original_height": "1024px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/8198acf6b41d.jpg",
+      "caption": "",
+      "source": "Electroline",
+      "original_width": "1200px",
+      "original_height": "1200px"
+    }
+  ]
+}

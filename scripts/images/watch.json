@@ -1,0 +1,44 @@
+{
+  "success": true,
+  "query": "mens wristwatch product image",
+  "count": 5,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/68126a73ed64.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "794px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a6e7520e933a.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "900px",
+      "original_height": "900px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/89829837709f.jpg",
+      "caption": "",
+      "source": "knives-sumato - knives-sumato",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e818145e683e.jpg",
+      "caption": "",
+      "source": "Aldo Shoes",
+      "original_width": "940px",
+      "original_height": "940px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/182c1b79ea69.jpg",
+      "caption": "",
+      "source": "Alltribes",
+      "original_width": "1024px",
+      "original_height": "1024px"
+    }
+  ]
+}

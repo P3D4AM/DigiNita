@@ -1,0 +1,703 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../db/sqlite-client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String               @id @default(cuid())
+  phone           String               @unique
+  email           String?
+  name            String?
+  password        String
+  role            String               @default("user")
+  blocked         Boolean              @default(false)
+  walletBalance   Int                  @default(0)
+  loyaltyPoints   Int                  @default(0)
+  /**
+   * ===== گیمیفیکیشن =====
+   */
+  xp              Int                  @default(0)
+  streak          Int                  @default(0)
+  bestStreak      Int                  @default(0)
+  lastCheckIn     DateTime?
+  spins           Int                  @default(0)
+  referralCode    String?              @unique
+  createdAt       DateTime             @default(now())
+  orders          Order[]
+  comments        Comment[]
+  addresses       Address[]
+  questions       Question[]
+  walletTxs       WalletTransaction[]
+  loyaltyTxs      LoyaltyTransaction[]
+  missionProgress MissionProgress[]
+  badges          UserBadge[]
+  spinLogs        SpinLog[]
+  referralsGiven  Referral[]           @relation("Referrer")
+  referralGot     Referral?            @relation("Referred")
+  /**
+   * ===== پنل فروشندگان =====
+   */
+  ownedSeller     Seller?              @relation("SellerOwner")
+  chatBuyer       ChatConversation[]   @relation("ChatBuyer")
+  chatMessages    ChatMessage[]        @relation("ChatAuthor")
+  /**
+   * ===== بلاگ =====
+   */
+  posts           Post[]
+  postComments    PostComment[]
+  /**
+   * ===== پلتفرم API (Task 8) =====
+   */
+  refreshTokens   RefreshToken[]
+}
+
+/**
+ * ===== کیف پول کاربران =====
+ */
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  amount      Int // + اعتبار / - برداشت
+  type        String // topup | purchase | refund | gift | withdraw | admin
+  description String
+  orderId     String?
+  createdAt   DateTime @default(now())
+}
+
+/**
+ * ===== سیستم امتیاز Loyalty =====
+ */
+model LoyaltyTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  points      Int // + کسب / - استفاده
+  type        String // earn | redeem | bonus | admin
+  description String
+  orderId     String?
+  createdAt   DateTime @default(now())
+}
+
+/**
+ * ===== گیمیفیکیشن: ماموریت‌ها =====
+ */
+model Mission {
+  id           String            @id @default(cuid())
+  key          String            @unique
+  title        String
+  description  String
+  type         String // daily | weekly
+  event        String // checkin | product_view | add_to_cart | review | question | order | spin | compare | poll_vote | referral
+  goal         Int               @default(1)
+  xpReward     Int               @default(0)
+  pointsReward Int               @default(0)
+  spinReward   Int               @default(0)
+  icon         String            @default("🎯")
+  active       Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  progress     MissionProgress[]
+}
+
+model MissionProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  missionId String
+  mission   Mission  @relation(fields: [missionId], references: [id])
+  periodKey String // "d:2026-09-23" روزانه | "w:2026-W39" هفتگی
+  progress  Int      @default(0)
+  claimed   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, missionId, periodKey])
+}
+
+/**
+ * ===== گیمیفیکیشن: نشان‌ها =====
+ */
+model Badge {
+  id           String      @id @default(cuid())
+  key          String      @unique
+  title        String
+  description  String
+  icon         String      @default("🏅")
+  color        String      @default("#d97706")
+  category     String      @default("shopping") // shopping | social | engagement | special
+  xpReward     Int         @default(0)
+  pointsReward Int         @default(0)
+  sortOrder    Int         @default(0)
+  users        UserBadge[]
+}
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  badgeId    String
+  badge      Badge    @relation(fields: [badgeId], references: [id])
+  unlockedAt DateTime @default(now())
+
+  @@unique([userId, badgeId])
+}
+
+/**
+ * ===== گیمیفیکیشن: گردونه شانس =====
+ */
+model SpinPrize {
+  id         String    @id @default(cuid())
+  title      String
+  type       String // points | xp | coupon | none
+  value      Int       @default(0)
+  couponCode String?
+  color      String    @default("#ef4056")
+  weight     Int       @default(10)
+  active     Boolean   @default(true)
+  sortOrder  Int       @default(0)
+  logs       SpinLog[]
+}
+
+model SpinLog {
+  id      String     @id @default(cuid())
+  userId  String
+  user    User       @relation(fields: [userId], references: [id])
+  prizeId String?
+  prize   SpinPrize? @relation(fields: [prizeId], references: [id])
+  label   String
+  wonAt   DateTime   @default(now())
+}
+
+/**
+ * ===== گیمیفیکیشن: معرفی دوستان =====
+ */
+model Referral {
+  id          String   @id @default(cuid())
+  referrerId  String
+  referrer    User     @relation("Referrer", fields: [referrerId], references: [id])
+  referredId  String   @unique
+  referred    User     @relation("Referred", fields: [referredId], references: [id])
+  rewardGiven Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+/**
+ * ===== نظرسنجی محصولات =====
+ */
+model Poll {
+  id         String   @id @default(cuid())
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id])
+  question   String
+  options    String // JSON: [{id, text}]
+  votes      String // JSON: {optionId: count}
+  totalVotes Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/**
+ * ===== پنل پیامک =====
+ */
+model SmsLog {
+  id        String   @id @default(cuid())
+  provider  String
+  to        String
+  message   String
+  template  String?
+  status    String // sent | simulated | failed
+  response  String?
+  createdAt DateTime @default(now())
+}
+
+/**
+ * ===== سرور ایمیل =====
+ */
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  toName    String?
+  subject   String
+  body      String
+  template  String?
+  status    String // sent | simulated | failed
+  response  String?
+  createdAt DateTime @default(now())
+}
+
+/**
+ * ===== تنظیمات عمومی (پیامک، ایمیل، قواعد باشگاه مشتریان و…) =====
+ */
+model Setting {
+  key   String @id
+  value String // JSON
+}
+
+model Category {
+  id       String     @id @default(cuid())
+  title    String
+  slug     String     @unique
+  icon     String?
+  color    String?
+  image    String?
+  parentId String?
+  parent   Category?  @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryToCategory")
+  products Product[]
+}
+
+model Product {
+  id              String     @id @default(cuid())
+  title           String
+  titleEn         String?
+  brand           String
+  description     String
+  price           Int
+  discount        Int        @default(0)
+  rating          Float      @default(0)
+  reviewCount     Int        @default(0)
+  stock           Int        @default(10)
+  sold            Int        @default(0)
+  viewed          Int        @default(0)
+  images          String
+  colors          String?
+  specs           String?
+  isAmazing       Boolean    @default(false)
+  freeShipping    Boolean    @default(false)
+  /**
+   * ===== مارکت‌پلیس و زمان ارسال =====
+   */
+  sellerId        String?
+  seller          Seller?    @relation(fields: [sellerId], references: [id])
+  preparationDays Int        @default(0) // زمان آماده‌سازی (روز کاری)
+  categoryId      String
+  category        Category   @relation(fields: [categoryId], references: [id])
+  comments        Comment[]
+  questions       Question[]
+  polls           Poll[]
+  createdAt       DateTime   @default(now())
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  rating     Int
+  title      String
+  body       String
+  positives  String?
+  negatives  String?
+  likes      Int      @default(0)
+  recommends Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  items          String
+  total          Int
+  discountTotal  Int      @default(0)
+  couponCode     String?
+  couponDiscount Int      @default(0)
+  payable        Int
+  status         String   @default("processing")
+  paymentMethod  String   @default("online")
+  gateway        String?
+  paymentRef     String?
+  address        String
+  /**
+   * ===== حمل و نقل پیشرفته =====
+   */
+  shippingMethod String   @default("standard") // express | standard | economy | pickup
+  shippingCost   Int      @default(0)
+  deliveryDate   String? // تاریخ انتخابی مشتری (ISO)
+  deliverySlot   String? // بازه ساعتی انتخابی
+  createdAt      DateTime @default(now())
+}
+
+model Address {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  title    String
+  receiver String
+  phone    String
+  province String
+  city     String
+  address  String
+  postal   String?
+}
+
+model Question {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  body       String
+  answer     String?
+  answeredAt DateTime?
+  likes      Int       @default(0)
+  createdAt  DateTime  @default(now())
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  title       String
+  type        String    @default("percent") // percent | amount
+  value       Int
+  minAmount   Int       @default(0)
+  maxDiscount Int       @default(0)
+  usageLimit  Int       @default(0) // 0 = unlimited
+  usedCount   Int       @default(0)
+  active      Boolean   @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+/**
+ * ===== مارکت‌پلیس: فروشندگان =====
+ */
+model Seller {
+  id            String             @id @default(cuid())
+  name          String
+  slug          String             @unique
+  logo          String             @default("🏬") // ایموجی
+  color         String             @default("#ef4056")
+  description   String             @default("")
+  rating        Float              @default(90) // درصد رضایت مشتری
+  shipOnTime    Int                @default(90) // درصد ارسال به‌موقع
+  responseHours Int                @default(4) // میانگین زمان پاسخ
+  isMarketplace Boolean            @default(true) // false = فروشگاه خودِ دیجی‌استور
+  commission    Float              @default(8) // درصد کمیسیون دیجی‌استور
+  active        Boolean            @default(true)
+  /**
+   * ===== کنترل پیشرفته (Task 7) =====
+   */
+  ownerId       String?            @unique // حساب کاربری مالک فروشگاه (دسترسی پنل فروشندگی)
+  owner         User?              @relation("SellerOwner", fields: [ownerId], references: [id])
+  phone         String?
+  email         String?
+  city          String?
+  bankAccount   String? // شماره شبا/حساب تسویه
+  note          String? // یادداشت مدیر
+  suspendedNote String? // دلیل تعلیق/غیرفعال‌سازی
+  suspendedAt   DateTime?
+  createdAt     DateTime           @default(now())
+  products      Product[]
+  settlements   SellerSettlement[]
+  chatRooms     ChatConversation[]
+}
+
+/**
+ * درخواست فروشندگی در مارکت‌پلیس
+ */
+model SellerRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  storeName   String
+  phone       String
+  email       String?
+  categories  String   @default("") // دسته‌بندی‌های موردنظر (متن)
+  description String   @default("")
+  status      String   @default("pending") // pending | approved | rejected
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/**
+ * ===== تسویه حساب و صورت‌حساب کمیسیون فروشندگان =====
+ */
+model SellerSettlement {
+  id               String    @id @default(cuid())
+  sellerId         String
+  seller           Seller    @relation(fields: [sellerId], references: [id])
+  invoiceNo        String    @unique // شماره فاکتور تسویه
+  periodFrom       DateTime
+  periodTo         DateTime
+  orderCount       Int       @default(0)
+  grossSales       Int       @default(0) // مجموع فروش ناخالص (تومان)
+  commissionAmount Int       @default(0) // کمیسیون دیجی‌استور
+  refundAmount     Int       @default(0) // بازپرداخت‌های همان دوره
+  netPayout        Int       @default(0) // قابل پرداخت به فروشنده
+  status           String    @default("pending") // pending | approved | paid | cancelled
+  breakdown        String    @default("[]") // JSON: [{orderId, date, items, gross, commission, net}]
+  note             String?
+  paidAt           DateTime?
+  createdAt        DateTime  @default(now())
+}
+
+/**
+ * ===== چت زنده خریدار ↔ فروشنده =====
+ */
+model ChatConversation {
+  id              String        @id @default(cuid())
+  buyerId         String
+  buyer           User          @relation("ChatBuyer", fields: [buyerId], references: [id])
+  sellerId        String
+  seller          Seller        @relation(fields: [sellerId], references: [id])
+  productId       String? // کالای مبدأ گفتگو
+  productTitle    String?
+  lastMessage     String        @default("")
+  lastMessageAt   DateTime      @default(now())
+  unreadForBuyer  Int           @default(0)
+  unreadForSeller Int           @default(0)
+  createdAt       DateTime      @default(now())
+  messages        ChatMessage[]
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id])
+  senderId       String // شناسه کاربر خریدار یا مالک فروشنده
+  sender         User             @relation("ChatAuthor", fields: [senderId], references: [id])
+  senderType     String // buyer | seller
+  body           String
+  createdAt      DateTime         @default(now())
+}
+
+/**
+ * ===== منوهای داینامیک سایت =====
+ */
+model Menu {
+  id        String   @id @default(cuid())
+  label     String
+  url       String // مسیر SPA مثل "home" | "sellers" | "orders" | "category:<id>" | "link:https://…"
+  icon      String? // ایموجی
+  location  String   @default("header") // header | footer-corp | footer-help | footer-guide | mobile
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+/**
+ * ===== کتابخانه تصاویر سایت و محصولات =====
+ */
+model MediaAsset {
+  id        String   @id @default(cuid())
+  url       String
+  title     String   @default("") // نام نمایشی
+  alt       String?
+  folder    String   @default("products") // products | categories | banners | general
+  size      Int      @default(0) // کیلوبایت
+  createdAt DateTime @default(now())
+}
+
+/**
+ * ===== سیستم مرجوعی سفارش =====
+ */
+model ReturnRequest {
+  id           String   @id @default(cuid())
+  userId       String
+  orderId      String
+  items        String // JSON: [{productId,title,image,qty,price}]
+  reason       String // damaged | wrong_item | defective | not_as_described | changed_mind | late_delivery
+  description  String   @default("")
+  refundMethod String   @default("wallet") // wallet | card
+  status       String   @default("pending") // pending | approved | pickup_scheduled | picked_up | inspecting | refunded | rejected | cancelled
+  refundAmount Int      @default(0)
+  adminNote    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/**
+ * ===== اعلان‌های زنده کاربران =====
+ */
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // order | return | shipping | wallet | loyalty | gamify | system | seller
+  title     String
+  body      String   @default("")
+  icon      String   @default("bell")
+  link      String? // مسیر SPA مثل "orders"
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/**
+ * ===== حمل و نقل پیشرفته =====
+ */
+model Shipment {
+  id            String    @id @default(cuid())
+  orderId       String
+  userId        String
+  carrierId     String // post_express | post | tipax | chapar | peyk
+  trackingCode  String
+  status        String    @default("registered") // registered | packed | picked_up | in_transit | out_for_delivery | delivered | failed
+  events        String    @default("[]") // JSON تایم‌لاین
+  cost          Int       @default(0)
+  estimatedFrom DateTime?
+  estimatedTo   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/**
+ * ================================================================
+ * پلتفرم API (Task 8) — OAuth2/JWT + Webhook + Message Queue
+ * ================================================================
+ */
+
+/**
+ * ===== Refresh Token (OAuth2 — چرخش توکن) =====
+ */
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique // sha256 — توکن خام هرگز ذخیره نمی‌شود
+  userAgent String    @default("")
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/**
+ * ===== API Key (تبادل داده با نرم‌افزارهای خارجی) =====
+ */
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  key        String    @unique
+  scopes     String    @default("read") // read | read,write
+  active     Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+/**
+ * ===== Webhook Endpoint (ارسال خودکار رویدادها) =====
+ */
+model WebhookEndpoint {
+  id         String            @id @default(cuid())
+  name       String
+  url        String
+  secret     String
+  events     String // comma: order.placed,order.status_changed,...
+  active     Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id             String          @id @default(cuid())
+  endpointId     String
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id])
+  event          String
+  payload        String
+  status         String          @default("queued") // queued | delivering | success | failed
+  attempts       Int             @default(0)
+  responseStatus Int?
+  durationMs     Int?
+  error          String?
+  nextRetryAt    DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime        @default(now())
+}
+
+/**
+ * ===== Message Queue — صف پردازش‌های پس‌زمینه =====
+ */
+model Job {
+  id          String    @id @default(cuid())
+  type        String // sms.send | email.send | webhook.deliver | notify.push | gamify.badges | webhook.ping
+  payload     String // JSON
+  status      String    @default("queued") // queued | processing | done | failed | dead
+  priority    Int       @default(5) // 1 = بیشترین اولویت
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  runAt       DateTime  @default(now())
+  lockedAt    DateTime?
+  error       String?
+  result      String?
+  durationMs  Int?
+  createdAt   DateTime  @default(now())
+  doneAt      DateTime?
+}
+
+/**
+ * ================================================================
+ * بلاگ ترکیبی (زومیت + زومگ) — اخبار فناوری، بررسی و ریویو بازی
+ * ================================================================
+ */
+
+/**
+ * ===== دسته‌بندی بلاگ =====
+ */
+model BlogCategory {
+  id        String  @id @default(cuid())
+  title     String
+  slug      String  @unique
+  icon      String  @default("📰")
+  color     String  @default("#ef4056")
+  kind      String  @default("news") // news | gaming | review
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+  posts     Post[]
+}
+
+/**
+ * ===== نوشته بلاگ =====
+ */
+model Post {
+  id             String        @id @default(cuid())
+  title          String
+  slug           String        @unique
+  subtitle       String        @default("")
+  excerpt        String        @default("")
+  coverImage     String        @default("")
+  content        String        @default("") // HTML
+  categoryId     String
+  category       BlogCategory  @relation(fields: [categoryId], references: [id])
+  authorId       String?
+  author         User?         @relation(fields: [authorId], references: [id])
+  authorName     String        @default("تحریریه دیجی‌استور")
+  tags           String        @default("[]") // JSON: ["موبایل","اپل"]
+  status         String        @default("published") // draft | published
+  kind           String        @default("news") // news | review | video | guide
+  videoUrl       String?
+  /**
+   * ریویو به سبک زومگ — امتیاز از ۱۰۰ + نقاط قوت/ضعف
+   */
+  reviewScore    Int? // 0..100
+  reviewVerdict  String?
+  pros           String? // JSON: ["گیم‌پلی روان"]
+  cons           String? // JSON: ["داستان ضعیف"]
+  views          Int           @default(0)
+  readingMinutes Int           @default(3)
+  isFeatured     Boolean       @default(false)
+  pinned         Boolean       @default(false)
+  publishedAt    DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  comments       PostComment[]
+}
+
+/**
+ * ===== نظرات نوشته‌ها =====
+ */
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  body      String
+  likes     Int      @default(0)
+  approved  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}

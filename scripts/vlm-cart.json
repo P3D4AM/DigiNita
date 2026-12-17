@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Based on the image provided, here is the verification of the cart drawer:\n\n1.  **Slide-in cart panel visible?** **Yes.** A white sidebar panel has slid in from the left side of the screen.\n2.  **Added smartwatch item visible?** **Yes.** The item \"ساعت هوشمند اپل Watch Series 9 سایز 45 میلی‌متر\" (Apple Watch Series 9 Smart Watch 45mm) is displayed with its image.\n3.  **Quantity controls visible?** **Yes.** There are minus (-) and plus (+) buttons surrounding the quantity number \"1\", along with a trash icon for removal.\n4.  **Total price shown?** **Yes.** The total price \"۴۹,۱۹۱,۰۰۰ تومان\" is displayed at the bottom of the list under \"مبلغ قابل پرداخت\" (Amount Payable).\n5.  **Checkout button visible?** **Yes.** A large red button at the bottom reads \"مشاهده سبد خرید و تسویه حساب\" (View Cart and Checkout).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935555,
+  "id": "2026092104190547fe34fa7b21433e",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "2026092104190547fe34fa7b21433e",
+  "usage": {
+    "completion_tokens": 231,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 952,
+    "prompt_tokens_details": {
+      "cached_tokens": 2
+    },
+    "total_tokens": 1183
+  }
+}

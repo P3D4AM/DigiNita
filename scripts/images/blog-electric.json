@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "query": "electric car modern technology interior",
+  "count": 2,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/ba29f92f0406.jpg",
+      "caption": "",
+      "source": "Alamy",
+      "original_width": "3000px",
+      "original_height": "1500px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fb9fbf975e3d.jpg",
+      "caption": "",
+      "source": "Mercedes-Benz USA",
+      "original_width": "1410px",
+      "original_height": "570px"
+    }
+  ]
+}

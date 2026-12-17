@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>فناوری‌های دیجی‌استور CMS</title>
+<style>
+/* ---------- فونت‌ها (لوکال) ---------- */
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight:900; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+/* ---------- صفحه ---------- */
+@page { size: 720px 1020px; margin: 0; }
+:root{
+  --bg:#ffffff;
+  --ink:#1e293b;
+  --muted:#64748b;
+  --accent:#ef4056;
+  --accent-deep:#c22839;
+  --accent-soft:#fef2f3;
+  --surface:#f8fafc;
+  --border:#e2e8f0;
+  --code-bg:#0f172a;
+  --code-ink:#e2e8f0;
+  --ok:#059669;
+}
+html,body{ margin:0; padding:0; width:720px; background:var(--bg); color:var(--ink);
+  font-family:'Vazirmatn',sans-serif; font-size:15px; direction:rtl; }
+*{ box-sizing:border-box; }
+@media screen{
+  html{ height:auto; display:flex; justify-content:center; background:#e2e8f0; }
+  body{ margin:20px auto; box-shadow:0 4px 30px rgba(15,23,42,.15); }
+}
+body{ line-break:strict; word-break:normal; overflow-wrap:break-word; }
+
+/* ---------- جلد ---------- */
+.cover{
+  width:720px; height:1020px; break-after:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:64px 60px;
+}
+.cover-bg{ position:absolute; inset:0; overflow:hidden; }
+.cover .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.07) 1px,transparent 1px);
+  background-size:60px 60px; }
+.cover .glow{ position:absolute; width:420px; height:420px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.28),transparent 65%);
+  top:80px; left:0; }
+.cover .glow2{ position:absolute; width:360px; height:360px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.14),transparent 70%);
+  bottom:0; right:0; }
+.cover-inner{ position:relative; z-index:2; }
+.cover .series{ display:inline-flex; align-items:center; gap:10px;
+  background:rgba(239,64,86,.16); border:1px solid rgba(239,64,86,.45); color:#ffb3bd;
+  padding:8px 18px; border-radius:999px; font-size:13px; font-weight:600; letter-spacing:.3px; }
+.cover .series b{ color:#fff; font-weight:700; }
+.cover .doc-no{ margin-top:22px; font-family:'JetBrains Mono',monospace; direction:ltr; text-align:right;
+  color:#8b93a5; font-size:12px; letter-spacing:2px; }
+.cover h1{ margin:14px 0 0; font-size:52px; font-weight:900; line-height:1.25; color:#fff; }
+.cover h1 .accent{ color:#ff5d70; }
+.cover .subtitle{ margin-top:20px; font-size:17px; line-height:2; color:#c6ccd8; max-width:520px; }
+.cover .chips{ display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
+.cover .chip{ background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);
+  color:#e6e9f0; border-radius:8px; padding:7px 14px; font-size:12.5px; }
+.cover .foot{ position:absolute; z-index:2; bottom:56px; right:60px; left:60px;
+  display:flex; justify-content:space-between; align-items:flex-end;
+  border-top:1px solid rgba(255,255,255,.14); padding-top:18px; }
+.cover .foot .brand{ font-size:15px; font-weight:700; color:#fff; }
+.cover .foot .brand span{ color:#ff5d70; }
+.cover .foot .meta{ font-size:11.5px; color:#8b93a5; line-height:1.9; text-align:left; }
+.cover .bar{ position:absolute; z-index:2; top:0; right:0; width:10px; height:100%;
+  background:linear-gradient(180deg,#ef4056,#c22839); }
+
+/* ---------- بدنه ---------- */
+.main-content{ padding:56px 58px 44px; }
+.chapter-header{ break-after:avoid; break-inside:avoid; margin-top:30px; }
+.chapter-header:first-child{ margin-top:0; }
+.chapter-tag{ display:inline-flex; align-items:center; gap:8px; color:var(--accent-deep);
+  font-weight:700; font-size:12.5px; letter-spacing:.4px; }
+.chapter-tag::before{ content:''; width:22px; height:3px; background:var(--accent); border-radius:2px; }
+.chapter-title{ font-size:25px; font-weight:800; margin:8px 0 4px; color:var(--ink); }
+.chapter-divider{ height:1px; background:var(--border); margin:14px 0 18px; }
+h3.sub{ font-size:17.5px; font-weight:700; margin:24px 0 10px; color:var(--ink);
+  break-after:avoid; display:flex; align-items:center; gap:8px; }
+h3.sub .n{ color:var(--accent); font-weight:800; }
+p.bt{ margin:0 0 13px; line-height:1.95; text-align:justify; font-size:14.5px; }
+p.bt b{ font-weight:700; }
+.lead{ font-size:15.5px; line-height:2; color:#334155; }
+
+/* ---------- بلوک کد ---------- */
+.code-block{ direction:ltr; text-align:left; background:var(--code-bg); color:var(--code-ink);
+  border-radius:10px; padding:14px 18px; margin:12px 0 16px; break-inside:avoid;
+  font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.75; overflow-wrap:break-word; white-space:pre-wrap; }
+.code-block .cm{ color:#7d8aa5; }
+.code-block .kw{ color:#ff8fa0; }
+.code-block .str{ color:#a5d6a7; }
+.code-title{ direction:rtl; display:flex; align-items:center; gap:8px; justify-content:space-between;
+  font-size:11.5px; color:var(--muted); margin:-6px 0 8px; font-weight:500; }
+.code-title .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.cmd{ direction:ltr; text-align:left; display:block; background:var(--code-bg); color:#e8eaf0;
+  font-family:'JetBrains Mono',monospace; font-size:12.5px; border-radius:8px;
+  padding:10px 16px; margin:10px 0 14px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.cmd .p{ color:#7d8aa5; }
+kbd{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  background:var(--surface); border:1px solid var(--border); border-bottom-width:2px;
+  border-radius:6px; padding:1px 7px; font-size:11.5px; color:var(--accent-deep); }
+
+/* ---------- کارت‌های راهنما ---------- */
+.card{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:15px 18px; margin:0 0 14px; break-inside:avoid; }
+.card .ct{ font-weight:700; font-size:14.5px; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+.card p{ margin:0; line-height:1.9; font-size:13.5px; text-align:justify; }
+.note{ border-right:4px solid var(--accent); background:var(--accent-soft); border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.note b{ color:var(--accent-deep); }
+.tip{ border-right:4px solid var(--ok); background:#f0fdf4; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.tip b{ color:#047857; }
+.warn{ border-right:4px solid #d97706; background:#fffbeb; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.warn b{ color:#b45309; }
+
+/* ---------- جدول ---------- */
+table.dt{ width:100%; border-collapse:collapse; margin:10px 0 16px; break-inside:avoid;
+  font-size:12.5px; }
+table.dt thead{ display:table-header-group; }
+table.dt th{ background:#f1f4f8; color:#334155; font-weight:700; padding:9px 12px;
+  border:1px solid var(--border); text-align:right; font-size:12.5px; }
+table.dt td{ padding:8px 12px; border:1px solid var(--border); line-height:1.7;
+  vertical-align:top; text-align:right; }
+table.dt tr{ break-inside:avoid; }
+table.dt tr:nth-child(even) td{ background:#fafbfc; }
+table.dt td code, table.dt td .mono{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+table.dt.long{ break-inside:auto; }
+
+/* ---------- گام‌ها ---------- */
+.steps{ counter-reset:step; margin:6px 0 14px; }
+.step{ position:relative; padding:0 46px 18px 0; break-inside:avoid; }
+.step::before{ counter-increment:step; content:counter(step);
+  position:absolute; right:0; top:0; width:32px; height:32px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:800; font-size:15px;
+  display:flex; align-items:center; justify-content:center; }
+.step::after{ content:''; position:absolute; right:15.5px; top:36px; bottom:2px; width:1.5px;
+  background:var(--border); }
+.step:last-child::after{ display:none; }
+.step .st{ font-weight:700; font-size:15px; margin-bottom:5px; }
+.step .sd{ font-size:13.5px; line-height:1.9; color:#334155; text-align:justify; }
+.step .sd code{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+
+/* ---------- درخت پوشه ---------- */
+.tree{ direction:ltr; text-align:left; font-family:'JetBrains Mono',monospace; font-size:12px;
+  background:var(--code-bg); color:#cdd5e0; border-radius:10px; padding:16px 20px;
+  line-height:1.85; margin:12px 0 16px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.tree .dir{ color:#ff8fa0; font-weight:700; }
+.tree .fa{ color:#7dd3a8; }
+.tree .dim{ color:#64748b; }
+
+/* ---------- تصویر شماتیک ---------- */
+.fig{ break-inside:avoid; margin:16px 0 18px; background:var(--surface);
+  border:1px solid var(--border); border-radius:14px; padding:18px; }
+.fig .fig-title{ text-align:center; font-weight:700; font-size:14px; color:var(--ink); margin-bottom:14px; }
+.fig .fig-cap{ text-align:center; font-size:11.5px; color:var(--muted); margin-top:12px; }
+
+/* ---------- پایان‌نامه صفحه ---------- */
+.ending{ width:720px; height:1020px; break-before:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:70px 64px; }
+.ending-bg{ position:absolute; inset:0; overflow:hidden; }
+.ending .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.06) 1px,transparent 1px); background-size:60px 60px; }
+.ending-inner{ position:relative; z-index:2; }
+.ending h2{ font-size:34px; font-weight:900; margin:0 0 18px; }
+.ending p{ color:#c6ccd8; font-size:14.5px; line-height:2.1; max-width:540px; text-align:justify; }
+.ending .next{ margin-top:34px; background:rgba(239,64,86,.12); border:1px solid rgba(239,64,86,.4);
+  border-radius:14px; padding:20px 24px; }
+.ending .next .nt{ color:#ff8fa0; font-weight:700; font-size:13px; margin-bottom:6px; }
+.ending .next .nn{ font-size:18px; font-weight:800; color:#fff; }
+.ending .foot{ position:absolute; bottom:56px; right:64px; left:64px; display:flex;
+  justify-content:space-between; border-top:1px solid rgba(255,255,255,.14); padding-top:18px;
+  font-size:12px; color:#8b93a5; }
+
+/* شماره‌های فارسی در متن */
+.fa-num{ font-feature-settings:'ss01'; }
+ul.clean{ margin:0 0 14px; padding-right:22px; }
+ul.clean li{ margin-bottom:7px; line-height:1.9; font-size:13.5px; text-align:right; }
+ul.clean li::marker{ color:var(--accent); }
+
+/* ---------- دیاگرام‌های جزوه ۳ ---------- */
+.dg-row{ display:flex; flex-wrap:wrap; align-items:stretch; justify-content:center; gap:6px; margin:10px 0; }
+.dg-node{ flex:1 1 auto; min-width:82px; max-width:100%; background:#fff; border:1.5px solid var(--border);
+  border-radius:10px; padding:9px 10px; text-align:center; }
+.dg-node .t{ font-weight:700; font-size:12.5px; color:var(--ink); line-height:1.5; }
+.dg-node .d{ font-size:10px; color:var(--muted); line-height:1.65; margin-top:3px; }
+.dg-node .mono{ direction:ltr; unicode-bidi:embed; font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--accent-deep); }
+.dg-node.hero{ background:var(--accent-soft); border-color:#fecdd3; }
+.dg-node.soft{ background:var(--surface); }
+.dg-node.dark{ background:#0f172a; border-color:#0f172a; }
+.dg-node.dark .t{ color:#fff; } .dg-node.dark .d{ color:#94a3b8; }
+.dg-arrow{ align-self:center; color:var(--accent); font-size:15px; font-weight:800; flex-shrink:0; padding:0 2px; }
+.dg-arrow.dim{ color:#cbd5e1; }
+.dg-varrow{ text-align:center; color:var(--accent); font-size:15px; font-weight:800; margin:2px 0; line-height:1; }
+.dg-varrow span{ font-size:10px; font-weight:600; color:var(--muted); display:block; margin-top:1px; font-family:'Vazirmatn',sans-serif; }
+.dg-band{ background:var(--surface); border:1.5px dashed #cbd5e1; border-radius:12px; padding:11px 13px; margin:8px 0; }
+.dg-band .bt2{ font-weight:700; font-size:11.5px; color:var(--muted); margin-bottom:7px; text-align:center; letter-spacing:.3px; }
+.jwt-bar{ direction:ltr; display:flex; width:100%; border-radius:9px; overflow:hidden; border:1.5px solid var(--border); }
+.jwt-seg{ padding:9px 6px; text-align:center; flex:1; }
+.jwt-seg .h{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:10.5px; direction:ltr; }
+.jwt-seg .b{ font-size:9px; color:#64748b; line-height:1.6; margin-top:3px; direction:rtl; }
+.jwt-dot{ display:flex; align-items:center; justify-content:center; background:#0f172a; color:#fff;
+  font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; padding:0 5px; }
+.pill{ display:inline-block; background:var(--accent-soft); color:var(--accent-deep); border:1px solid #fecdd3;
+  border-radius:999px; padding:2px 10px; font-size:10px; font-weight:700; margin:2px; }
+.pill.gray{ background:var(--surface); color:var(--muted); border-color:var(--border); }
+.pill.dark{ background:#0f172a; color:#a5b4fc; border-color:#334155; }
+.compare2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+.cmp{ border:1.5px solid var(--border); border-radius:12px; padding:12px 14px; background:#fff; }
+.cmp.bad{ background:#fff7f7; border-color:#fecaca; }
+.cmp.good{ background:#f7fef9; border-color:#bbf7d0; }
+.cmp .ct2{ font-weight:800; font-size:13px; margin-bottom:3px; text-align:center; }
+.cmp .cs2{ font-size:10px; color:var(--muted); text-align:center; margin-bottom:9px; }
+.cmp .line{ display:flex; align-items:center; gap:7px; font-size:10.5px; margin-bottom:5px; color:#334155; }
+.cmp .line .icn{ width:20px; text-align:center; flex-shrink:0; font-size:12px; }
+.journey{ position:relative; margin:12px 0 4px; }
+.j-step{ display:flex; gap:12px; padding:0 40px 13px 0; position:relative; }
+.j-step::before{ content:attr(data-n); position:absolute; right:0; top:0; width:28px; height:28px; border-radius:50%;
+  background:#0f172a; color:#fff; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; }
+.j-step::after{ content:''; position:absolute; right:13.5px; top:32px; bottom:0; width:1.5px; background:var(--border); }
+.j-step:last-child::after{ display:none; }
+.j-step .jb{ flex:1; }
+.j-step .jt{ font-weight:700; font-size:12.5px; margin-bottom:3px; }
+.j-step .jd{ font-size:10.5px; color:#475569; line-height:1.75; text-align:justify; }
+.j-step .jp{ margin-top:5px; }
+</style>
+</head>
+<body>
+<!-- ================= جلد ================= -->
+<div class="cover">
+  <div class="cover-bg">
+    <div class="grid-deco"></div>
+    <div class="glow"></div>
+    <div class="glow2"></div>
+  </div>
+  <div class="bar"></div>
+  <div class="cover-inner">
+    <div class="series">مستندات دیجی‌استور <b>·</b> جزوه ۳ از ۳ — فناوری‌ها</div>
+    <div class="doc-no">DIGISTORE-CMS / TECHNOLOGY-DEEP-DIVE / v1.0</div>
+    <h1>آموزش کامل فناوری‌های<br><span class="accent">پشت دیجی‌استور CMS</span></h1>
+    <div class="subtitle">سفری عمیق به دنیای پنج فناوری کلیدی وب: REST API، OAuth2/JWT، Webhook، صف پیام (Redis/BullMQ) و WebSocket — با تاریخچه کامل، دیاگرام‌های گام‌به‌گام و آموزش عملی اتصال به هرکدام در این CMS.</div>
+    <div class="chips">
+      <div class="chip">REST API</div>
+      <div class="chip">OAuth2 / JWT</div>
+      <div class="chip">Webhook</div>
+      <div class="chip">Message Queue</div>
+      <div class="chip">WebSocket</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="brand">دیجی<span>‌استور</span></div>
+    <div class="meta">سری مستندات آموزشی<br>جلد سوم — فناوری‌ها</div>
+  </div>
+</div>
+
+<!-- ================= بدنه ================= -->
+<div class="main-content">
+
+  <!-- فصل ۱ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل اول</div>
+    <div class="chapter-title">معماری کلی و نقشه فناوری</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt lead">هر فروشگاه موفق، پشت صحنه‌ای از فناوری‌ها دارد که با هم مثل ارکستری هماهنگ کار می‌کنند. دیجی‌استور روی معماری <b>API-First</b> بنا شده است؛ یعنی «قرارداد» بین همه اجزای سیستم، API استاندارد است و هر قابلیتی — از اعلان زنده تا تسویه فروشنده — روی همین بستر حرکت می‌کند. در این جزوه، پنج ستون این معماری را نه فقط «چطور در دیجی‌استور کار می‌کنند» بلکه «اصلاً چیستند و از کجا آمده‌اند» یاد می‌گیرید؛ به‌گونه‌ای که بعد از مطالعه، بتوانید خودتان به آن‌ها وصل شوید و ایده‌های جدید بسازید.</p>
+
+  <h3 class="sub"><span class="n">۱-۱</span> نقشه کلی: چه چیزی به چه چیزی وصل است؟</h3>
+  <p class="bt">قبل از شروع آموزش تک‌تک فناوری‌ها، تصویر بزرگ را ببینیم. سه نوع بازیگر روی صحنه است: <b>کلاینت‌ها</b> (مرورگر مشتری، داشبورد مدیریت، پنل فروشنده و هر نرم‌افزار بیرونی)، <b>سرور اصلی</b> (Next.js که منطق کسب‌وکار و REST API را اجرا می‌کند) و <b>سرویس Realtime</b> (موتور WebSocket). پایگاه‌داده SQLite قلب داده است و دو مکانیزم پس‌زمینه — صف پردازش و وب‌هوک — کارهای سنگین را از مسیر کاربر جدا می‌کنند:</p>
+
+  <div class="fig">
+    <div class="fig-title">نقشه معماری دیجی‌استور در یک نگاه</div>
+    <div class="dg-row">
+      <div class="dg-node"><div class="t">🛒 مرورگر مشتری</div><div class="d">فروشگاه، سبد، چت، اعلان‌ها</div></div>
+      <div class="dg-node"><div class="t">📊 داشبورد ادمین</div><div class="d">۲۳ ماژول مدیریت</div></div>
+      <div class="dg-node"><div class="t">🏪 پنل فروشنده</div><div class="d">کالا، سفارش، تسویه</div></div>
+      <div class="dg-node soft"><div class="t">🔌 نرم‌افزار بیرونی</div><div class="d">با API Key یا Webhook</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>REST API (HTTPS) + احراز هویت OAuth2/JWT — دوطرفه</span></div>
+    <div class="dg-row">
+      <div class="dg-node hero" style="flex:3;"><div class="t">سرور اصلی Next.js <span class="mono">:3000</span></div>
+        <div class="d">REST API + OAuth2/JWT + قواعد کسب‌وکار + Prisma ORM</div></div>
+    </div>
+    <div class="dg-row">
+      <div class="dg-node"><div class="t">🗄️ پایگاه‌داده SQLite</div><div class="d">۳۱ مدل داده — فایل واحد</div></div>
+      <div class="dg-node dark"><div class="t">⏳ صف پردازش</div><div class="d">پیامک، ایمیل، وب‌هوک، پوش، نشان‌ها</div></div>
+      <div class="dg-node dark"><div class="t">📤 وب‌هوک</div><div class="d">۱۸ رویداد با امضای HMAC</div></div>
+      <div class="dg-node dark"><div class="t">⚡ Realtime <span class="mono">:3003</span></div><div class="d">WebSocket برای اعلان و چت</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>خروجی نهایی به دنیای بیرون</span></div>
+    <div class="dg-row">
+      <div class="dg-node soft"><div class="t">📱 پنل پیامک ایرانی</div><div class="d">۵ سرویس قابل اتصال</div></div>
+      <div class="dg-node soft"><div class="t">✉️ سرور ایمیل SMTP</div><div class="d">قالب‌های آماده</div></div>
+      <div class="dg-node soft"><div class="t">🌐 سیستم‌های شما</div><div class="d">ERP، CRM، ربات و…</div></div>
+    </div>
+    <div class="fig-cap">شکل ۱ — سه لایه کلاینت، سرور و سرویس‌های پس‌زمینه؛ همه از طریق REST API و با احراز هویت JWT با هم حرف می‌زنند.</div>
+  </div>
+
+  <h3 class="sub"><span class="n">۱-۲</span> پنج فناوری، پنج مسئولیت</h3>
+  <p class="bt">برای اینکه ذهنتان مرتب بماند، هر فناوری را با یک جمله و یک تشبیه معرفی می‌کنیم — در فصل‌های بعدی هرکدام را کامل باز می‌کنیم:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:17%">فناوری</th><th style="width:38%">مسئولیت در دیجی‌استور</th><th>تشبیه دنیای واقعی</th></tr></thead>
+    <tbody>
+      <tr><td><b>REST API</b></td><td>ستون فقرات؛ تمام خواندن و نوشتن داده از همین‌جا</td><td>منوی غذا در رستوران: سفارش استاندارد و مشخص</td></tr>
+      <tr><td><b>OAuth2 / JWT</b></td><td>کارت شناسایی امن؛ مشخص می‌کند شما کی هستید و چه اجازه‌ای دارید</td><td>برچسب مچ هتل: تا زمان انقضا همه درها را باز می‌کند</td></tr>
+      <tr><td><b>Webhook</b></td><td>خبرنگار؛ رویدادها را به سیستم‌های بیرونی اطلاع می‌دهد</td><td>پیامک بسته رسیدن پست: بدون اینکه بپرسید، خبر می‌دهد</td></tr>
+      <tr><td><b>صف پیام</b></td><td>کارخانه دوم؛ کارهای سنگین را بدون معطل‌کردن کاربر انجام می‌دهد</td><td>صف بانک: نوبت می‌گیرید و کارگر پشت‌صحنه انجام می‌دهد</td></tr>
+      <tr><td><b>WebSocket</b></td><td>خط تلفن باز؛ اعلان و چت را در کسری از ثانیه می‌رساند</td><td>بی‌سیم راننده تاکسی: خط همیشه باز، بدون شماره‌گیری مجدد</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>روش خواندن این جزوه:</b> هر فصل فناوری، چهار بخش ثابت دارد: ۱) تاریخچه و فلسفه پیدایش، ۲) مفاهیم پایه با دیاگرام، ۳) نقش همان فناوری در دیجی‌استور و ۴) آموزش عملی اتصال با کد واقعی. اگر تازه‌کار هستید فصل‌ها را به‌ترتیب بخوانید؛ اگر تجربه دارید، مستقیم سراغ بخش «اتصال» هر فصل بروید.</div>
+
+  <!-- فصل ۲ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل دوم</div>
+    <div class="chapter-title">REST API — زبان مشترک وب</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۲-۱</span> تاریخچه: از پایان قرن بیستم تا امروز</h3>
+  <p class="bt">سال ۲۰۰۰، دانشجوی دکتری دانشگاه کالیفرنیا در ارواین به نام <b>راجر فیلدینگ</b> (Roy Fielding) — که خودش از بنیان‌گذاران پروتکل HTTP بود — در رساله دکتری‌اش سبکی معماری برای طراحی سرویس‌های تحت شبکه معرفی کرد به نام <b>REST</b> (Representational State Transfer). ایده مرکزی او ساده اما انقلابی بود: به‌جای اختراع پروتکل‌های پیچیده جدید، از همان HTTP که کل وب روی آن کار می‌کند، به‌شکل منظم و حساب‌شده استفاده کنیم.</p>
+
+  <p class="bt">این ایده آرام‌آرام فراگیر شد: سرویس‌های ابری اولیه مثل AWS S3 (۲۰۰۶) و APIهای توییتر و فیسبوک مدل REST را به استاندارد عملی صنعت تبدیل کردند و ظهور فرمت <b>JSON</b> (توسط داگلاس کراکفورد، اوایل دهه ۲۰۰۰) به‌عنوان قالب سبک و خوانای داده، راه را کاملاً هموار کرد. امروز تقریباً هر سرویسی که در گوشی یا مرورگر شما کار می‌کند — از بانکداری تا دیجی‌کالا — پشت صحنه با REST API حرف می‌زند.</p>
+
+  <h3 class="sub"><span class="n">۲-۲</span> مفاهیم پایه</h3>
+  <p class="bt">در REST، همه‌چیز حول <b>منابع</b> (Resource) می‌چرخد. محصول، سفارش، کاربر و کوپن هرکدام یک منبع هستند و هر منبع یک <b>آدرس (URL/Endpoint)</b> دارد. روی این منابع با <b>افعال HTTP</b> عمل می‌کنیم و سرور با <b>کد وضعیت</b> جواب می‌دهد. چرخه کامل یک درخواست را ببینید:</p>
+
+  <div class="fig">
+    <div class="fig-title">چرخه یک درخواست REST</div>
+    <div class="dg-row">
+      <div class="dg-node hero"><div class="t">کلاینت</div><div class="d">مرورگر / اپ / curl</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node" style="flex:1.6;"><div class="t">درخواست (Request)</div>
+        <div class="d" style="text-align:right; direction:ltr; font-family:'JetBrains Mono',monospace; font-size:9px;">GET /api/products?search=گوشی<br>Authorization: Bearer eyJ...</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">سرور Next.js</div><div class="d">اعتبارسنجی ← منطق ← دیتابیس</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>پاسخ در همان ثانیه</span></div>
+    <div class="dg-row">
+      <div class="dg-node" style="flex:1.6;"><div class="t">پاسخ (Response)</div>
+        <div class="d" style="direction:ltr; font-family:'JetBrains Mono',monospace; font-size:9px;">200 OK<br>{"items":[...], "total":45}</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">کلاینت داده را رندر می‌کند</div><div class="d">نمایش در فروشگاه یا داشبورد</div></div>
+    </div>
+    <div class="fig-cap">شکل ۲ — کلاینت درخواست می‌فرستد، سرور بعد از اعتبارسنجی و پردازش، داده را با کد وضعیت برمی‌گرداند.</div>
+  </div>
+
+  <p class="bt">افعال اصلی HTTP فقط پنج تایند و هرکدام معنای دقیقی دارند. رعایت این معناها همان چیزی است که یک API را «RESTful» می‌کند — یعنی قابل پیش‌بینی برای هر برنامه‌نویسی که بار اول هم دارد با آن کار می‌کند:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:14%">فعل</th><th style="width:24%">معنا</th><th>مثال در دیجی‌استور</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">GET</span></td><td>خواندن داده — هیچ چیزی تغییر نمی‌کند</td><td>گرفتن لیست محصولات: <span class="mono">GET /api/products</span></td></tr>
+      <tr><td><span class="mono">POST</span></td><td>ساخت منبع جدید یا اجرای عمل</td><td>ثبت سفارش: <span class="mono">POST /api/orders</span></td></tr>
+      <tr><td><span class="mono">PATCH</span></td><td>ویرایش بخشی از منبع</td><td>تغییر وضعیت سفارش: <span class="mono">PATCH /api/admin/orders</span></td></tr>
+      <tr><td><span class="mono">PUT</span></td><td>جایگزینی کامل منبع</td><td>ذخیره قواعد باشگاه: <span class="mono">PUT /api/admin/loyalty</span></td></tr>
+      <tr><td><span class="mono">DELETE</span></td><td>حذف منبع</td><td>حذف کوپن: <span class="mono">DELETE /api/admin/coupons</span></td></tr>
+    </tbody>
+  </table>
+
+  <p class="bt">کدهای وضعیت پاسخ هم زبان مشترک وب‌اند: <b>2xx</b> یعنی موفق (200 خواندن موفق، 201 ساخته شد)، <b>4xx</b> یعنی خطا از سمت کلاینت (400 داده نامعتبر، 401 احراز هویت لازم، 403 دسترسی ندارید، 404 پیدا نشد، 429 زیادی تلاش کردید) و <b>5xx</b> یعنی خطای سرور. دیجی‌استور در همه پاسخ‌های خطا، علاوه بر کد، یک فیلد <code>error</code> فارسی هم برمی‌گرداند تا عیب‌یابی ساده باشد.</p>
+
+  <h3 class="sub"><span class="n">۲-۳</span> REST در دیجی‌استور</h3>
+  <p class="bt">بیش از ۳۰ endpoint در شش گروه منطقی سازماندهی شده‌اند و خوشبختانه لازم نیست حفظشان کنید: آدرس <code>/api/v1</code> فهرست زنده همه را با راهنمای احراز هویت نشان می‌دهد و <code>/api/openapi</code> کاتالوگ کامل با پارامترهای هر endpoint را برمی‌گرداند. مهم‌ترین گروه‌ها:</p>
+
+  <table class="dt long">
+    <thead><tr><th style="width:30%">گروه</th><th style="width:36%">نمونه endpointها</th><th>دسترسی</th></tr></thead>
+    <tbody>
+      <tr><td>فروشگاه (عمومی)</td><td><span class="mono">/api/categories</span> · <span class="mono">/api/products</span> · <span class="mono">/api/products/{id}</span> · <span class="mono">/api/coupons</span> · <span class="mono">/api/menus</span> · <span class="mono">/api/sellers</span></td><td>بدون توکن (یا با API Key)</td></tr>
+      <tr><td>حساب کاربری</td><td><span class="mono">/api/auth</span> (ورود/ثبت‌نام) · <span class="mono">/api/auth/refresh</span> (تمدید)</td><td>عمومی + محدودیت نرخ</td></tr>
+      <tr><td>پنل کاربر</td><td><span class="mono">/api/orders</span> · <span class="mono">/api/wallet</span> · <span class="mono">/api/loyalty</span> · <span class="mono">/api/gamification</span> · <span class="mono">/api/returns</span> · <span class="mono">/api/chat</span> · <span class="mono">/api/notifications</span></td><td>JWT کاربر</td></tr>
+      <tr><td>پنل فروشنده</td><td><span class="mono">/api/seller-panel/products</span> · <span class="mono">/orders</span> · <span class="mono">/settlements</span> · <span class="mono">/chat</span></td><td>JWT مالک فروشگاه</td></tr>
+      <tr><td>مدیریت</td><td><span class="mono">/api/admin/stats</span> · <span class="mono">/products</span> · <span class="mono">/orders</span> · <span class="mono">/marketplace</span> · <span class="mono">/webhooks</span> · <span class="mono">/queue</span> · <span class="mono">/apikeys</span></td><td>JWT مدیر</td></tr>
+      <tr><td>مستندات</td><td><span class="mono">/api/v1</span> (فهرست) · <span class="mono">/api/openapi</span> (کاتالوگ کامل)</td><td>عمومی</td></tr>
+    </tbody>
+  </table>
+
+  <p class="bt">یک نکته طراحی مهم: endpointهای لیست دیجی‌استور همگی <b>صفحه‌بندی و فیلتر پارامتری</b> دارند؛ مثلاً <code>/api/products?category=mobil&brand=apple&min=10000000&sort=newest&page=2</code>. این یعنی همان endpoint هم برای گرید فروشگاه استفاده می‌شود هم برای جست‌وجوی داشبورد — اصل DRY (خودت را تکرار نکن) در عمل. همین طراحی باعث می‌شود مستندات کوتاه و اتصال نرم‌افزارهای بیرونی ساده بماند.</p>
+
+  <h3 class="sub"><span class="n">۲-۴</span> آموزش اتصال: چهار درخواست واقعی</h3>
+  <p class="bt">ابزار <code>curl</code> که در همه سیستم‌عامل‌ها موجود است بهترین همراه یادگیری شماست. چهار درخواست زیر را به‌ترتیب اجرا کنید تا کل چرخه را لمس کنید (سرور باید روی پورت ۳۰۰۰ روشن باشد):</p>
+
+  <span class="code-title"><span class="dot"></span>درخواست‌های GET — بدون احراز هویت</span>
+  <div class="code-block"><span class="cm"># ۱) لیست ۱۰ محصول اول با جست‌وجوی فارسی</span>
+curl "http://localhost:3000/api/products?search=گوشی&page=1"
+
+<span class="cm"># ۲) جزئیات یک محصول خاص (شناسه را از پاسخ بالا بردارید)</span>
+curl http://localhost:3000/api/products/1
+
+<span class="cm"># ۳) فهرست دسته‌بندی‌ها با شمارش محصولات</span>
+curl http://localhost:3000/api/categories
+
+<span class="cm"># ۴) کاتالوگ زنده همه endpointها</span>
+curl http://localhost:3000/api/v1</div>
+
+  <span class="code-title"><span class="dot"></span>درخواست POST — اعتبارسنجی یک کد تخفیف</span>
+  <div class="code-block">curl -X POST http://localhost:3000/api/coupons \
+  -H "Content-Type: application/json" \
+  -d '{"code":"DIGI15","amount":1000000}'
+
+<span class="cm"># پاسخ موفق:</span>
+<span class="cm"># {"valid":true,"code":"DIGI15","type":"percent",</span>
+<span class="cm">#  "discount":150000,"finalAmount":850000}</span></div>
+
+  <div class="tip"><b>از مرورگر هم می‌توانید!</b> endpointهای GET را مستقیم در نوار آدرس مرورگر باز کنید (مثلاً <code>localhost:3000/api/v1</code>) و JSON را ببینید. برای درخواست‌های POST و افزودن هدر، افزونه‌ای مثل Thunder Client (در VS Code) یا Postman کار را راحت می‌کند.</div>
+
+  <!-- فصل ۳ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل سوم</div>
+    <div class="chapter-title">OAuth2 و JWT — پاسپورت امن API</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۳-۱</span> تاریخچه: چرا اصلاً به توکن نیاز پیدا کردیم؟</h3>
+  <p class="bt">سال‌ها قبل از OAuth، اگر می‌خواستید یک برنامه به حساب دیگری شما (مثلاً ایمیل‌تان) دسترسی داشته باشد، فقط یک راه بود: <b>رمز عبور خودتان را به آن برنامه بدهید!</b> این یعنی دادن کلید کامل خانه به یک غریبه فقط برای اینکه بتواند نامه‌هایتان را بخواند. این مدل، هم خطرناک بود (برنامه می‌توانست هر کاری کند) هم غیرقابل لغو (رمز را که عوض کنید، همه‌جا از دستتان می‌رفت).</p>
+
+  <p class="bt">جنبش OAuth برای حل همین مشکل آغاز شد: نسخه اول در سال ۲۰۰۷ با مشارکت جامعه و شرکت‌هایی مثل گوگل و توییتر ساخته شد و سپس <b>OAuth 2.0</b> در اکتبر ۲۰۱۲ به‌صورت استاندارد رسمی اینترنت درآمد (سند RFC 6749 از نهاد IETF). ایده مرکزی: به‌جای رمز، یک <b>توکن دسترسی محدود و موقت</b> بدهید که هم قابل لغو باشد، هم دامنه مشخصی داشته باشد. چند سال بعد، فرمت <b>JWT</b> (JSON Web Token — استاندارد RFC 7519 در سال ۲۰۱۵) پاسخ به این سؤال شد: «خودِ توکن را چطور امن و خودتوصیف بسازیم؟» ترکیب این دو — چارچوب OAuth2 برای «چگونگی گرفتن توکن» و فرمت JWT برای «شکل خود توکن» — امروز پرکاربردترین راه احراز هویت APIهای مدرن است.</p>
+
+  <h3 class="sub"><span class="n">۳-۲</span> آناتومی یک JWT</h3>
+  <p class="bt">یک JWT رشته‌ای متشکل از سه بخش است که با نقطه از هم جدا شده‌اند. زیبایی کار اینجاست که هرکسی می‌تواند دو بخش اول را بخواند (چون فقط Base64 هستند) اما <b>هیچ‌کس جز سرور نمی‌تواند بخش سوم را بسازد</b> — چون آن امضای رمزنگاری‌شده با کلید مخفی سرور است:</p>
+
+  <div class="fig">
+    <div class="fig-title">سه بخش یک توکن JWT</div>
+    <div class="jwt-bar">
+      <div class="jwt-seg" style="background:#eff6ff;"><div class="h">HEADER</div><div class="b">نوع توکن و الگوریتم امضا<br>{alg: HS256, typ: JWT}</div></div>
+      <div class="jwt-dot">.</div>
+      <div class="jwt-seg" style="background:#f0fdf4;"><div class="h">PAYLOAD</div><div class="b">شناسه کاربر، نقش، زمان صدور و انقضا<br>{sub, role, iat, exp}</div></div>
+      <div class="jwt-dot">.</div>
+      <div class="jwt-seg" style="background:#fef2f3;"><div class="h">SIGNATURE</div><div class="b">امضای HMAC-SHA256 با کلید مخفی سرور — ضمانت اصالت</div></div>
+    </div>
+    <div class="fig-cap" style="direction:ltr; font-family:'JetBrains Mono',monospace; font-size:9.5px;">eyJhbGciOiJIUzI1NiJ9 . eyJzdWIiOiIxMiIsInJvbGUiOiJhZG1pbiJ9 . 4fJx9m...</div>
+    <div class="fig-cap">شکل ۳ — بخش سرخ تنها با کلید مخفی سرور قابل ساخت است؛ جعل آن عملاً ناممکن است.</div>
+  </div>
+
+  <p class="bt">مزیت این ساختار «خودتوصیف» بودن است: وقتی سرور توکن را دریافت می‌کند، فقط با یک محاسبهٔ امضا (چند میکروثانیه) می‌فهمد توکن معتبر است و همه اطلاعات هویتی (کاربر کیست؟ چه نقشی دارد؟ کی منقضی می‌شود؟) داخل خودش هست. نیازی به جست‌وجو در دیتابیس برای هر درخواست نیست — همین یعنی سرعت بالا حتی زیر بار سنگین.</p>
+
+  <h3 class="sub"><span class="n">۳-۳</span> چرخه دو توکنه در دیجی‌استور</h3>
+  <p class="bt">دیجی‌استور الگوی استاندارد و مدرن <b>توکن دوتایی</b> را پیاده کرده است: <b>توکن دسترسی</b> (Access Token) که عمر کوتاه ۱۵ دقیقه‌ای دارد و در هر درخواست فرستاده می‌شود، و <b>توکن تمدید</b> (Refresh Token) با عمر ۳۰ روزه که فقط برای گرفتن توکن دسترسی جدید استفاده می‌شود و در دیتابیس به‌صورت هش‌شده نگهداری می‌گردد. جریان کامل را دنبال کنید:</p>
+
+  <div class="fig">
+    <div class="fig-title">چرخه کامل احراز هویت و تمدید چرخشی توکن</div>
+    <div class="dg-row">
+      <div class="dg-node hero"><div class="t">۱) ورود</div><div class="d">موبایل + رمز عبور به <span class="mono">POST /api/auth</span></div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۲) صدور جفت‌توکن</div><div class="d">Access (۱۵ دقیقه) + Refresh (۳۰ روز، پیشوند <span class="mono">dgr_</span>)</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۳) استفاده روزمره</div><div class="d">هر درخواست با هدر <span class="mono">Authorization: Bearer</span></div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>پس از ۱۵ دقیقه توکن دسترسی منقضی می‌شود</span></div>
+    <div class="dg-row">
+      <div class="dg-node"><div class="t">۴) خطای 401</div><div class="d">سرور اعلام می‌کند توکن تمام شده</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node hero"><div class="t">۵) تمدید چرخشی</div><div class="d"><span class="mono">POST /api/auth/refresh</span> — توکن قدیمی باطل، جفت جدید صادر</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۶) ادامه بدونlogout</div><div class="d">کاربر اصلاً متوجه نمی‌شود!</div></div>
+    </div>
+    <div class="fig-cap">شکل ۴ — چرخش توکن تمدید (Refresh Rotation): هر بار تمدید، توکن قبلی باطل می‌شود؛ استفاده مجدد از توکن باطل‌شده، کل زنجیره را برای امنیت مختل می‌کند.</div>
+  </div>
+
+  <p class="bt">چرا این‌قدر سخت‌گیری؟ چون سناریوی بدترین حالت را مهار می‌کند: اگر توکن دسترسی ۱۵ دقیقه‌ای کسی لو برود، حداکثر ۱۵ دقیقه خطر است؛ و اگر توکن تمدید سرقت شود و مهاجم آن را استفاده کند، سرور «استفاده مجدد از توکن باطل‌شده» را تشخیص می‌دهد و <b>کل زنجیره توکن‌های آن کاربر را باطل می‌کند</b> (خطای TOKEN_REUSE_DETECTED). این دقیقاً همان سطح امنیتی است که بانک‌ها و پرداخت‌های آنلاین به‌کار می‌برند.</p>
+
+  <p class="bt">لایه محافظتی دیگر، <b>محدودیت نرخ درخواست</b> (Rate Limiting) است: endpoint ورود فقط ۱۰ تلاش در دقیقه و تمدید ۳۰ تلاش در دقیقه را می‌پذیرد؛ بیشتر از آن خطای 429 با هدر <code>Retry-After</code> برمی‌گرداند. یعنی حملات حدس رمز (Brute Force) عملاً بی‌اثر می‌شوند. نکته تکمیلی: نرم‌افزارهای بیرونی (بدون کاربر انسانی) می‌توانند به‌جای JWT از <b>API Key</b> (با پیشوند <code>dk_</code> و هدر <code>X-API-Key</code>) استفاده کنند که از ماژول «API و توسعه‌دهندگان» داشبورد ساخته و مدیریت می‌شود.</p>
+
+  <h3 class="sub"><span class="n">۳-۴</span> آموزش اتصال: از ورود تا درخواست محافظت‌شده</h3>
+
+  <span class="code-title"><span class="dot"></span>گام ۱ — ورود و دریافت توکن‌ها</span>
+  <div class="code-block">curl -X POST http://localhost:3000/api/auth \
+  -H "Content-Type: application/json" \
+  -d '{"action":"login","phone":"09129999999","password":"admin1234"}'
+
+<span class="cm"># پاسخ:</span>
+<span class="cm"># {</span>
+<span class="cm">#   "user": {"id":"1","name":"مدیر","role":"admin", ...},</span>
+<span class="cm">#   "accessToken": "eyJhbGciOiJIUzI1NiJ9...",   <span class="kw">← ۱۵ دقیقه</span></span>
+<span class="cm">#   "refreshToken": "dgr_a3f8c92e1b7d...",      <span class="kw">← ۳۰ روز</span></span>
+<span class="cm"># }</span></div>
+
+  <span class="code-title"><span class="dot"></span>گام ۲ — فراخوانی API محافظت‌شده با Bearer</span>
+  <div class="code-block"><span class="cm"># TOKEN را از پاسخ بالا جایگذاری کنید</span>
+curl http://localhost:3000/api/orders \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
+
+<span class="cm"># بدون توکن یا با توکن منقضی:</span>
+<span class="cm"># 401 {"error":"ابتدا وارد حساب خود شوید"}</span></div>
+
+  <span class="code-title"><span class="dot"></span>گام ۳ — تمدید چرخشی وقتی توکن تمام شد</span>
+  <div class="code-block">curl -X POST http://localhost:3000/api/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken":"dgr_a3f8c92e1b7d..."}'
+
+<span class="cm"># جفت توکن کاملاً جدید برمی‌گردد؛ توکن قدیمی دیگر کار نمی‌کند.</span></div>
+
+  <div class="warn"><b>قانون طلایی توکن:</b> توکن دسترسی را مثل «بلیت سینما» رفتار کنید (کوتاه‌عمر، بی‌دردسر) و توکن تمدید را مثل «کارت عضویت ویژه» (باید محفوظ بماند). هرگز هیچ‌کدام را در کد، لاگ یا git کامیت نکنید و در مرورگر فقط در localStorage/حافظه امن نگه دارید.</div>
+
+  <!-- فصل ۴ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل چهارم</div>
+    <div class="chapter-title">Webhook — خبرنامه معکوس</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <h3 class="sub"><span class="n">۴-۱</span> تاریخچه: از IPN پی‌پال تا استاندارد صنعتی</h3>
+  <p class="bt">برای فهم وب‌هوک، اول دو مدل ارتباط را جدا کنیم: در <b>Polling</b> (نظرسنجی) شما هر چند ثانیه از سرور می‌پرسید «چیزی جدید هست؟» — مثل اینکه مدام پشت در بمانید و بزنید. در <b>Webhook</b> سرور خودش به محض اتفاق، به سمت شما تماس می‌گیرد. این ایده قدیمی است (پی‌پال از سال ۲۰۰۴ با سرویس IPN فروشندگان را از پرداخت‌ها مطلع می‌کرد) اما اصطلاح «Webhook» را <b>جف لیندسی</b> در سال ۲۰۰۷ ابداع کرد و سپس دو شرکت آن را به استاندارد طلایی صنعت تبدیل کردند: <b>GitHub</b> برای رویدادهای مخازن کد و <b>Stripe</b> برای رویدادهای پرداخت — با یک نوآوری مهم: <b>امضای رمزنگاری‌شده</b> تا گیرنده مطمئن باشد پیام واقعاً از همان سرور آمده، نه از یک مهاجم.</p>
+
+  <p class="bt">امروزه هر سرویس جدی (از Shopify تا تلگرام) وب‌هوک دارد و دیجی‌استور دقیقاً همان الگوی Stripe/GitHub را پیاده کرده است: رویدادها با امضای HMAC-SHA256 ارسال می‌شوند، در صورت خطا به‌صورت هوشمند دوباره تلاش می‌شوند و همه تحویل‌ها در داشبورد قابل رؤیت‌اند.</p>
+
+  <h3 class="sub"><span class="n">۴-۲</span> جریان کامل تحویل یک وب‌هوک</h3>
+
+  <div class="fig">
+    <div class="fig-title">از رویداد تا سیستم شما — گام‌به‌گام</div>
+    <div class="dg-row">
+      <div class="dg-node hero"><div class="t">۱) رویداد</div><div class="d">مشتری سفارش ثبت می‌کند</div><div class="jp"><span class="pill">order.placed</span></div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۲) ساخت امضا</div><div class="d">HMAC-SHA256 روی «زمان.بدنه» با راز اختصاصی</div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۳) ارسال POST</div><div class="d">به آدرس شما + ۴ هدر اختصاصی</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>سیستم شما پاسخ می‌دهد</span></div>
+    <div class="dg-row">
+      <div class="dg-node" style="background:#f0fdf4; border-color:#bbf7d0;"><div class="t">✓ پاسخ 2xx</div><div class="d">تحویل موفق — ثبت «success» در لاگ</div></div>
+      <div class="dg-arrow dim">یا</div>
+      <div class="dg-node" style="background:#fffbeb; border-color:#fde68a;"><div class="t">✗ خطا / Timeout</div><div class="d">ورود به چرخه تلاش مجدد هوشمند</div></div>
+    </div>
+    <div class="fig-cap">شکل ۵ — وب‌هوک یک POST ساده HTTP است؛ امنیت و اطمینان آن با امضا و چرخه retry تضمین می‌شود.</div>
+  </div>
+
+  <p class="bt">هدرهای همراه هر وب‌هوک، «شناسنامه» آن هستند و برای اعتبارسنجی به آن‌ها نیاز دارید: <code>X-DigiStore-Event</code> (نام رویداد)، <code>X-DigiStore-Delivery</code> (شناسه یکتای این تحویل — برای جلوگیری از پردازش تکراری)، <code>X-DigiStore-Timestamp</code> (زمان ارسال) و مهم‌تر از همه <code>X-DigiStore-Signature</code> با قالب <code>t=زمان,v1=امضا</code>. اگر تحویل ناموفق باشد، سیستم به‌ترتیب پس از <b>۱ دقیقه، ۵ دقیقه، ۳۰ دقیقه، ۲ ساعت و ۶ ساعت</b> دوباره تلاش می‌کند (مجموعاً ۵ بار) و بعد از آن وضعیت نهایی را در لاگ ثبت می‌کند — پس حتی اگر سرور شما چند دقیقه‌ای از دسترس خارج شود، هیچ رویدادی گم نمی‌شود.</p>
+
+  <h3 class="sub"><span class="n">۴-۳</span> هجده رویداد دیجی‌استور</h3>
+  <p class="bt">رویدادها در پنج گروه منطقی دسته‌بندی می‌شوند و هنگام ساخت endpoint در داشبورد، فقط گروه‌های موردنیاز را فعال می‌کنید تا سیستم‌تان رویداد بی‌ربط نگیرد:</p>
+
+  <table class="dt long">
+    <thead><tr><th style="width:22%">گروه</th><th>رویدادها</th></tr></thead>
+    <tbody>
+      <tr><td>سفارش‌ها</td><td><span class="mono">order.placed</span> · <span class="mono">order.status_changed</span> · <span class="mono">order.cancelled</span></td></tr>
+      <tr><td>مرجوعی</td><td><span class="mono">return.requested</span> · <span class="mono">return.status_changed</span> · <span class="mono">return.refunded</span></td></tr>
+      <tr><td>حمل‌ونقل</td><td><span class="mono">shipment.created</span> · <span class="mono">shipment.status_changed</span></td></tr>
+      <tr><td>مالی و مشتری</td><td><span class="mono">wallet.credited</span> · <span class="mono">loyalty.earned</span> · <span class="mono">settlement.paid</span> · <span class="mono">user.registered</span></td></tr>
+      <tr><td>فروشندگان و محتوا</td><td><span class="mono">seller.requested</span> · <span class="mono">seller.approved</span> · <span class="mono">seller.rejected</span> · <span class="mono">seller.suspended</span> · <span class="mono">comment.created</span> · <span class="mono">question.created</span></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub"><span class="n">۴-۴</span> آموزش اتصال: ساخت گیرنده امن</h3>
+  <p class="bt">از ماژول «وب‌هوک‌ها» در داشبورد، یک endpoint بسازید (آدرس HTTPS سیستم خودتان + انتخاب رویدادها)؛ راز اختصاصی (Secret) را یک‌بار نمایش داده می‌شود و می‌توانید هر زمان بچرخانید. دکمه Ping برای تست سلامت فوری است. حالا یک گیرنده امن با Node.js و Express بنویسید:</p>
+
+  <span class="code-title"><span class="dot"></span>گیرنده وب‌هوک با اعتبارسنجی امضا — Node.js / Express</span>
+  <div class="code-block">const crypto = require("crypto");
+const express = require("express");
+const app = express();
+
+<span class="cm">// رازی که هنگام ساخت endpoint در داشبورد دیدید</span>
+const SECRET = process.env.WEBHOOK_SECRET;
+
+<span class="cm">// ⚠️ بدنه خام لازم است؛ express.json() را بعد از این خط بگذارید</span>
+app.use(express.raw({ type: "application/json" }));
+
+app.post("/webhooks/digistore", (req, res) => {
+  const sig = req.headers["x-digistore-signature"] || "";   <span class="cm">// t=...,v1=...</span>
+  const [tPart, v1Part] = sig.split(",");
+  const timestamp = tPart.split("=")[1];
+  const received  = v1Part.split("=")[1];
+
+  <span class="cm">// بازسازی امضا: HMAC روی «timestamp.body» با راز اختصاصی</span>
+  const expected = crypto
+    .createHmac("sha256", SECRET)
+    .update(`${timestamp}.${req.body.toString()}`)
+    .digest("hex");
+
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "invalid signature" });
+  }
+
+  <span class="cm">// معتبر ✅ — پردازش رویداد</span>
+  const event = req.headers["x-digistore-event"];
+  const data  = JSON.parse(req.body.toString());
+  console.log(`رویداد ${event} رسید:`, data);
+
+  <span class="cm">// سریع جواب 200 بدهید؛ کار سنگین را بعداً انجام دهید</span>
+  res.sendStatus(200);
+});
+
+app.listen(9000, () => console.log("گیرنده آماده روی پورت ۹۰۰۰"));</div>
+
+  <div class="tip"><b>سه قانون حرفه‌ای:</b> ۱) همیشه امضا را بررسی کنید — در غیر این صورت هر کسی می‌تواند به آدرس شما رویداد جعلی بفرستد. ۲) در ۱۰ ثانیه اول جواب 200 بدهید و کار سنگین (مثل ارسال ایمیل) را به بعد موکول کنید تا در چرخه retry نیفتید. ۳) با شناسه <code>X-DigiStore-Delivery</code> رویدادهای تکراری را idempotent مدیریت کنید. برای تست محلی بدون سرور عمومی، آدرس داخلی خود دیجی‌استور <code>/api/dev/webhook-receiver</code> نمونه کامل با امکان شبیه‌سازی خطا (پارامتر <code>fail=1</code> برای دیدن رفتار retry) است.</div>
+
+  <!-- فصل ۵ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل پنجم</div>
+    <div class="chapter-title">صف پیام (Message Queue) — کارخانه پشت صحنه</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt lead">فرض کنید مشتری‌ای دکمه «ثبت سفارش» را می‌زند و سیستم باید هم‌زمان چهار کار انجام دهد: پیامک بفرستد، ایمیل بفرستد، به فروشنده اطلاع بدهد و وب‌هوک شریک تجاری را صدا بزند. اگر همه این‌ها را داخل همان درخواست انجام دهیم، مشتری ۵ تا ۱۰ ثانیه منتظر «در حال ثبت...» می‌ماند و اگر مثلاً سرور پیامک قطع باشد، سفارشش کلاً با خطا مواجه می‌شود! صف پیام این معما را حل می‌کند: <b>درخواست را از انجام کار جدا کنید.</b> درخواست فوراً ثبت می‌شود و کارهای سنگین، با نظم و آرامش در پشت صحنه اجرا می‌گردند.</p>
+
+  <h3 class="sub"><span class="n">۵-۱</span> تاریخچه: از صف بانک تا Redis و BullMQ</h3>
+  <p class="bt">ایده صف، مثل بسیاری از ایده‌های نرم‌افزار، از دنیای واقعی کپی شده است: وقتی به بانک می‌روید نوبت می‌گیرید و به‌جای اینکه همه هم‌زمان جلوی کارمند هجوم بیاورند، کارها یکی‌یکی و منصفانه انجام می‌شوند. اولین پیاده‌سازی‌های نرم‌افزاری این ایده به دهه ۹۰ برمی‌گردد: <b>IBM MQSeries</b> (۱۹۹۳) و <b>MSMQ</b> مایکروسافت (۱۹۹۷) که سیستم‌های بانکی و سازمانی بزرگ را به هم وصل می‌کردند. انقلاب بعدی با <b>RabbitMQ</b> (۲۰۰۷) بر پایه پروتکل استاندارد AMQP آمد که صف‌ها را برای همه شرکت‌ها قابل استفاده کرد.</p>
+
+  <p class="bt">اما ماجرای ما از سال <b>۲۰۰۹</b> جالب می‌شود: سالواتوره سانفیلیپو، دیتابیس فوق‌سریع درون‌حافظه‌ای <b>Redis</b> را ساخت. Redis در اصل «کلید-مقدار» بود اما ساختار لیست (List) آن به‌قدری برای صف مناسب بود که شرکت GitHub کتابخانه <b>Resque</b> را ساخت و Ruby on Rails با آن به استاندارد صف‌کاری وب تبدیل شد؛ سپس <b>Sidekiq</b> (۲۰۱۲) سرعت را چند برابر کرد و در جهان Node.js کتابخانه <b>Bull</b> (۲۰۱۳) و نسل جدیدش <b>BullMQ</b> همین الگو را کامل کردند. امروزه وقتی می‌گویند «صف کار با Redis»، منظور همین خانواده است: کارها در Redis می‌نشینند و کارگرها (Workerها) یکی‌یکی برداشته و اجرا می‌کنند.</p>
+
+  <div class="note"><b>نکته معماری دیجی‌استور:</b> این CMS پیاده‌سازی صف را با <b>همان semantics الگوی Redis/BullMQ</b> انجام داده اما روی مدل Job در دیتابیس خودش — یعنی بدون نیاز به سرویس اضافه نصب می‌شود (اولویت، تأخیر، backoff نمایی و سکوی مرگ همه پشتیبانی می‌شوند). اگر فردا ترافیک شما چند برابر شد، همین صف بدون تغییر منطق به Redis/BullMQ واقعی منتقل می‌شود؛ چون رابط کار با صف (enqueue و انواع کار) از همیشه یکی است.</div>
+
+  <h3 class="sub"><span class="n">۵-۲</span> مفاهیم پایه: بازیگران و چرخه عمر یک کار</h3>
+  <p class="bt">در هر صف پیام چهار بازیگر وجود دارد: <b>تولیدکننده</b> (Producer) که کار را در صف می‌گذارد — مثلاً API ثبت سفارش؛ خود <b>صف</b> (Queue) که لیست اولویت‌دار کارهاست؛ <b>کارگر</b> (Worker) که کارها را یکی‌یکی برداشته و اجرا می‌کند؛ و <b>نتیجه</b> که یا موفق است یا باید دوباره تلاش شود. چرخه کامل یک کار را دنبال کنید:</p>
+
+  <div class="fig">
+    <div class="fig-title">چرخه عمر یک کار از تولد تا پایان</div>
+    <div class="dg-row">
+      <div class="dg-node hero"><div class="t">۱) تولیدکننده</div><div class="d">API ثبت سفارش</div><div class="jp"><span class="pill">enqueue</span></div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node dark"><div class="t">۲) صف</div><div class="d">لیست اولویت‌دار + کارهای تأخیری</div><div class="jp"><span class="pill dark">priority 1..9</span></div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node"><div class="t">۳) کارگر</div><div class="d">برداشت اتمیک + اجرا (حداکثر ۳۰ ثانیه)</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>سه سرنوشت ممکن</span></div>
+    <div class="dg-row">
+      <div class="dg-node" style="background:#f0fdf4; border-color:#bbf7d0;"><div class="t">✓ موفق</div><div class="d">ثبت وضعیت done + مدت اجرا</div></div>
+      <div class="dg-node" style="background:#fffbeb; border-color:#fde68a;"><div class="t">↻ خطای موقت</div><div class="d">تلاش مجدد با فاصله: ۳۰ث ← ۲د ← ۱۰د ← ۳۰د</div></div>
+      <div class="dg-node" style="background:#fef2f3; border-color:#fecdd3;"><div class="t">✗ سکوی مرگ</div><div class="d">پس از اتمام تلاش‌ها → dead برای بررسی دستی</div></div>
+    </div>
+    <div class="fig-cap">شکل ۶ — کارگر هر بار فقط یک کار را به‌صورت اتمیک «تحویل می‌گیرد»؛ اگر کرش کند، کار معلق پس از ۵ دقیقه خودکار به صف برمی‌گردد.</div>
+  </div>
+
+  <p class="bt">چهار اصطلاح این دیاگرام را که حفظ باشید، هر سیستم صفی در دنیا برایتان خوانا می‌شود: <b>اولویت</b> یعنی کار فوری (مثل پوش اعلان) از کار عادی (مثل بررسی نشان‌ها) جلو می‌افتد؛ <b>تأخیر</b> (Delayed Job) یعنی کاری که بگویید «مثلاً ۲ ساعت بعد اجرا شو» — دقیقاً همان چیزی که برای «یادآوری پرداخت» یا «تلاش مجدد وب‌هوک» لازم است؛ <b>Backoff نمایی</b> یعنی بین تلاش‌های مجدد فاصله را هر بار بیشتر می‌کنیم تا سروری که مشکل دارد خفه نشود؛ و <b>سکوی مرگ</b> (Dead-Letter Queue) محل نشستن کارهایی است که با همه تلاش‌ها نشدند — تا مدیر ببیند، علت را بفهمد و دستی دوباره اجرا کند.</p>
+
+  <h3 class="sub"><span class="n">۵-۳</span> صف در دیجی‌استور: شش نوع کار و یک کارگر همیشه‌بیدار</h3>
+  <p class="bt">پیاده‌سازی صف در فایل <code>lib/queue.ts</code> قرار دارد و شش نوع کار مشخص تعریف کرده است. کارگر به‌صورت درون‌پروسه‌ای در خود سرور Next.js اجرا می‌شود (با محافظ hot-reload)، هر ۲.۵ ثانیه صف را چک می‌کند و به‌محض رسیدن کار جدید بلافاصله بیدار می‌شود — یعنی تأخیر ادراکی تقریباً صفر است:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:26%">نوع کار</th><th>وظیفه</th><th style="width:30%">چه زمانی تولید می‌شود</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">sms.send</span></td><td>ارسال پیامک از پنل ایرانی</td><td>ثبت سفارش، تغییر وضعیت، مرجوعی</td></tr>
+      <tr><td><span class="mono">email.send</span></td><td>ارسال ایمیل با قالب آماده</td><td>همان رویدادها (اگر ایمیل فعال باشد)</td></tr>
+      <tr><td><span class="mono">webhook.deliver</span></td><td>تحویل رویداد به سیستم بیرونی</td><td>هر ۱۸ رویداد فصل چهارم</td></tr>
+      <tr><td><span class="mono">webhook.ping</span></td><td>تست سلامت endpoint</td><td>دکمه Ping در داشبورد</td></tr>
+      <tr><td><span class="mono">notify.push</span></td><td>پوش اعلان زنده به کاربر</td><td>هر رویداد درون‌برنامه‌ای</td></tr>
+      <tr><td><span class="mono">gamify.badges</span></td><td>بررسی و اعطای نشان‌ها</td><td>فعالیت‌های گیمیفیکیشن</td></tr>
+    </tbody>
+  </table>
+
+  <p class="bt">مثال واقعی را ببینید: مشتری دکمه پرداخت را می‌زند؛ API سفارش را در دیتابیس ثبت می‌کند، بلافاصله چهار کار به صف می‌سپارد (پیامک + ایمیل + وب‌هوک + پوش اعلان) و در همان لحظه پاسخ موفق را به مرورگر برمی‌گرداند. کل درخواست از دید مشتری چند میلی‌ثانیه طول می‌کشد؛ اما اگر پنل پیامک دقیقاً همان لحظه قطع بود، کار در صف می‌ماند و با فاصله‌های هوشمند (۳۰ ثانیه، ۲ دقیقه، ۱۰ دقیقه، ۳۰ دقیقه) دوباره تلاش می‌شود — مشتری هیچ‌وقت متوجه نمی‌شود و سفارشش هرگز به‌خاطر قطعی پیامک لغو نمی‌شود.</p>
+
+  <p class="bt">نظارت بر همه این‌ها از ماژول <b>«صف پردازش»</b> در داشبورد (گروه سیستم و پلتفرم) انجام می‌شود: ۵ شاخص کلیدی بالای صفحه، نمودار نوع کارهای ۷ روز اخیر، جدول کامل کارها با وضعیت/اولویت/تعداد تلاش، و دکمه‌های عملیاتی. جالب‌ترین بخش، <b>پایش زنده</b> است که هر ۳ ثانیه بدون رفرش به‌روز می‌شود — و خودش از WebSocket فصل بعدی استفاده می‌کند؛ یعنی وقتی کار جدیدی وارد صف می‌شود، ردیفش را همان لحظه در جدول می‌بینید.</p>
+
+  <h3 class="sub"><span class="n">۵-۴</span> آموزش اتصال: مدیریت صف و نوشتن کار جدید</h3>
+  <p class="bt">اگر توسعه‌دهنده بیرونی هستید، خوب بدانید شما مستقیم با صف کاری ندارید — درخواست‌های REST شما (ثبت سفارش، درخواست مرجوعی و…) خودشان کارهای صف تولید می‌کنند و نتیجه نهایی از مسیر وب‌هوک به شما برمی‌گردد. این ترکیب «صف + وب‌هوک» یعنی جداسازی کامل زمانی: شما درخواست را می‌دهید، سیستم بی‌درنگ تأیید می‌گیرد و در زمان مناسب نتیجه را تحویل می‌دهد. اما اگر مدیر سیستم هستید یا می‌خواهید دیجی‌استور را توسعه دهید:</p>
+
+  <span class="code-title"><span class="dot"></span>گام ۱ — وضعیت صف از API (نیازمند JWT مدیر)</span>
+  <div class="code-block"><span class="cm"># آمار کامل: کارهای در انتظار، در اجرا، موفق، dead و میانگین مدت</span>
+curl http://localhost:3000/api/admin/queue \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
+
+<span class="cm"># پاسخ نمونه:</span>
+<span class="cm"># {"stats":{"waiting":3,"active":1,"done":184,"dead":0,"avgMs":412},</span>
+<span class="cm">#  "recent":[...], "byType":{"sms.send":41,"email.send":38,...}}</span></div>
+
+  <span class="code-title"><span class="dot"></span>گام ۲ — عملیات مدیریتی روی کارها</span>
+  <div class="code-block"><span class="cm"># اجرای دوباره یک کار شکست‌خورده (id را از پاسخ بالا بردارید)</span>
+curl -X POST http://localhost:3000/api/admin/queue \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{"action":"retry","id":"142"}'
+
+<span class="cm"># بیدار کردن فوری کارگر (بعد از ری‌استارت سرور)</span>
+curl -X POST http://localhost:3000/api/admin/queue \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{"action":"wake-worker"}'
+
+<span class="cm"># اکشن‌های دیگر: "run-now" (اجرای فوری یک کار) و "purge-done" (پاکسازی موفق‌ها)</span></div>
+
+  <span class="code-title"><span class="dot"></span>گام ۳ — برای توسعه‌دهندگان: افزودن نوع کار جدید (داخل پروژه)</span>
+  <div class="code-block"><span class="cm">// src/lib/queue.ts — اول نوع جدید را به JobType اضافه کنید</span>
+export type JobType = ... | "reports.weekly";
+
+<span class="cm">// سپس در تابع اجرای کارگر، رفتارش را تعریف کنید:</span>
+if (job.type === "reports.weekly") {
+  const stats = await buildWeeklyReport();
+  await emailReport(job.payload.to, stats);
+  return { ok: true };
+}
+
+<span class="cm">// حالا از هر جای برنامه، با اولویت و تأخیر دلخواه صفش کنید:</span>
+await enqueue("reports.weekly", { to: "ceo@store.ir" }, {
+  priority: 8,          <span class="cm">// ۱ = فوری‌ترین</span>
+  delayMs: 3600_000,    <span class="cm">// یک ساعت بعد اجرا شود</span>
+  maxAttempts: 5,
+});</div>
+
+  <div class="warn"><b>سه خطای رایج:</b> ۱) داخل کارگر هرگز روی دیتابیس سنگین قفل نگذارید — کارها یکی‌یکی اجرا می‌شوند و کار کند، کل صف را عقب می‌اندازد. ۲) کارها باید idempotent باشند؛ چون پس از کرش سرور ممکن است یک کار دوبار اجرا شود (ایمیل دوبار ارسال شود). ۳) کارهای dead را نادیده نگیرید — در ماژول صف پردازش، تب وضعیت dead را هر چند روز یک‌بار چک کنید؛ انباشت آن یعنی یکی از سرویس‌های بیرونی شما (مثل پنل پیامک) تنظیماتش خراب است.</div>
+
+  <!-- فصل ۶ -->
+  <div class="chapter-header">
+    <div class="chapter-tag">فصل ششم</div>
+    <div class="chapter-title">WebSocket — خط تلفن همیشه‌باز</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt lead">همه فناوری‌های این جزوه تا اینجا «سؤال و جوابی» بودند: کلاینت می‌پرسد، سرور جواب می‌دهد. اما چت زنده، اعلان لحظه‌ای و داشبوردی که سفارش جدید را بدون رفرش نشان می‌دهد، یک نیاز متفاوت دارند: <b>سرور باید بتواند خودش شروع به حرف‌زدن کند.</b> اینجا است که وارد قلمرو WebSocket می‌شویم — پروتکلی که یک بار باز شود، مثل خط تلفن تا مدت‌ها باز می‌ماند و هر دو طرف هر لحظه، بدون درخواست جدید، می‌توانند پیام بفرستند.</p>
+
+  <h3 class="sub"><span class="n">۶-۱</span> تاریخچه: از Polling خسته‌کننده تا RFC 6455</h3>
+  <p class="bt">در سال‌های اول وب، تنها راه «به‌روز بودن» این بود که مرورگر هر چند ثانیه یک‌بار به سرور زنگ بزند و بپرسد «چیزی جدید هست؟» — تکنیکی به نام <b>Polling</b> که هم تأخیر داشت (بین دو زنگ هیچ خبری نمی‌رسید) هم سرور را با درخواست‌های بی‌جواب خسته می‌کرد. نسل بعد، <b>Long-Polling</b> بود (که جامعه آن را با نام Comet می‌شناخت): سرور زنگ را نگه می‌داشت تا وقتی خبر تازه بیاید؛ اما هر پیام هنوز به یک اتصال HTTP جدید نیاز داشت. راه‌حل نهایی را <b>ایان هیکسون</b> (مهندس گوگل و پدر استانداردهایی مثل CSS) در سال ۲۰۰۸ با پیش‌نویس پروتکل WebSocket پیشنهاد کرد و در دسامبر ۲۰۱۱، این پروتکل با سند <b>RFC 6455</b> به استاندارد رسمی اینترنت تبدیل شد.</p>
+
+  <p class="bt">یک سال قبل‌تر از استاندارد نهایی، <b>گیرمو راوش</b> کتابخانه <b>Socket.IO</b> را منتشر کرده بود (۲۰۱۰) که به‌خاطر هوشمندی‌اش شهرت جهانی پیدا کرد: اولاً اگر مرورگر قدیمی WebSocket نداشت، خودش پشت‌صحنه به Long-Polling عقب‌نشینی می‌کرد؛ ثانیاً مفاهیم کاربردی مثل «اتاق» (Room) و «رویداد» را به‌جای پیام خام به آن اضافه می‌کرد. امروز WebSocket پشت صحنه WhatsApp Web، داشبوردهای بورس، بازی‌های آنلاین و همین اعلان‌های زنده دیجی‌استور کار می‌کند — و دیجی‌استور دقیقاً با همان Socket.IO پیاده شده است.</p>
+
+  <h3 class="sub"><span class="n">۶-۲</span> مفاهیم پایه: دست دادن HTTP و مکالمه دوتایی</h3>
+  <p class="bt">شروع کار WebSocket با یک درخواست HTTP معمولی شکل می‌گیرد — اما با یک هدر خاص که می‌گوید «من دیگر HTTP نمی‌خواهم، ارتقایم بده!» و سرور هم اگر قبول کند، با کد <b>101 Switching Protocols</b> جواب می‌دهد. از همان لحظه، اتصال دیگر HTTP نیست؛ یک کانال دوتایی باز است که تا وقتی یکی از طرف‌ها آن را نبندده، زنده می‌ماند:</p>
+
+  <div class="fig">
+    <div class="fig-title">دست دادن (Handshake) و مکالمه پس از آن</div>
+    <div class="dg-row">
+      <div class="dg-node hero"><div class="t">مرورگر</div><div class="d">درخواست HTTP معمولی</div>
+        <div class="jp"><span class="pill dark">Upgrade: websocket</span></div></div>
+      <div class="dg-arrow">←</div>
+      <div class="dg-node dark" style="flex:1.4;"><div class="t">سرور</div>
+        <div class="d">پاسخ <span class="mono">101 Switching Protocols</span><br>«قبول کردم؛ از حالا پروتکل عوض شد»</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>اتصال دوتایی باز می‌شود — بدون درخواست جدید</span></div>
+    <div class="dg-row">
+      <div class="dg-node" style="background:#eff6ff; border-color:#bfdbfe;"><div class="t">← پیام سرور</div><div class="d">اعلان جدید، پیام چت، سفارش تازه</div></div>
+      <div class="dg-node" style="background:#f0fdf4; border-color:#bbf7d0;"><div class="t">پیام کلاینت →</div><div class="d">در حال تایپ، حضور، تأیید دریافت</div></div>
+      <div class="dg-node soft"><div class="t">💓 ضربان</div><div class="d">ping/pong هر ۲۵ ثانیه — سنجش زنده بودن</div></div>
+    </div>
+    <div class="fig-cap">شکل ۷ — یک بار Upgrade می‌کنید و بعدش هر دو طرف آزادانه پیام می‌فرستند؛ برخلاف REST که هر پیام یک درخواست کامل بود.</div>
+  </div>
+
+  <p class="bt">چهار راه رسیدن به «لحظه‌ای بودن» را مقایسه کنید تا انتخاب WebSocket برای اعلان و چت توجیه‌پذیر شود:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:19%">روش</th><th style="width:27%">نحوه کار</th><th style="width:15%">تأخیر</th><th>محدودیت اصلی</th></tr></thead>
+    <tbody>
+      <tr><td><b>Polling</b></td><td>هر ۳۰ ثانیه یک درخواست جدید</td><td>تا ۳۰ ثانیه</td><td>سرور زیر بار درخواست‌های بی‌جواب</td></tr>
+      <tr><td><b>Long-Polling</b></td><td>درخواست معلق تا رسیدن خبر</td><td>کم</td><td>هر پیام = اتصال HTTP تازه؛ سرور و پروکسی خسته می‌شوند</td></tr>
+      <tr><td><b>SSE</b></td><td>جریان یک‌طرفه از سرور</td><td>کم</td><td>فقط سرور حرف می‌زند؛ محدودیت تعداد اتصال مرورگر</td></tr>
+      <tr><td><b>WebSocket</b></td><td>کانال دوتایی دائمی</td><td>میلی‌ثانیه</td><td>نیاز به سرور/پروکسی سازگار و مدیریت اتصال</td></tr>
+    </tbody>
+  </table>
+
+  <p class="bt">دو مفهوم کاربردی Socket.IO هم که در دیجی‌استور زیاد خواهید دید: <b>اتاق</b> (Room) یعنی گروهی از اتصال‌ها که با یک نام مشترک پیام دریافت می‌کنند — مثلاً اتاق <code>user:12</code> یعنی «همه زبانه‌های بازِ کاربر ۱۲» و اتاق <code>admins</code> یعنی «همه مدیرانِ آنلاین». و <b>رویداد</b> (Event) یعنی هر پیام یک نام دارد (<code>chat:message</code>، <code>notification:new</code> و…) تا کلاینت فقط همان‌هایی را که می‌خواهد گوش بدهد — دقیقاً مثل کانال‌های رادیو.</p>
+
+  <h3 class="sub"><span class="n">۶-۳</span> WebSocket در دیجی‌استور: سرویس Realtime سه‌پایه</h3>
+  <p class="bt">برخلاف بقیه فناوری‌های این جزوه که داخل خود Next.js زندگی می‌کنند، WebSocket در یک سرویس مستقل به آدرس <code>mini-services/realtime</code> اجرا می‌شود (با Bun). دلیل جدایی ساده است: اتصال‌های باز، عمر طولانی و رفتار متفاوتی از درخواست‌های معمولی API دارند؛ سرویس جدا یعنی کرش یا ری‌استارت هرکدام، اون یکی را سالم نگه می‌دارد. معماری کامل:</p>
+
+  <div class="fig">
+    <div class="fig-title">معماری Realtime دیجی‌استور</div>
+    <div class="dg-row">
+      <div class="dg-node"><div class="t">🛒 مرورگر مشتری</div><div class="d">زنگ اعلان + چت</div></div>
+      <div class="dg-node"><div class="t">📊 داشبورد ادمین</div><div class="d">سفارش زنده + پایش صف</div></div>
+      <div class="dg-node"><div class="t">🏪 پنل فروشنده</div><div class="d">صندوق چت</div></div>
+    </div>
+    <div class="dg-varrow">↓ <span>اتصال socket.io با JWT در handshake — پورت ۳۰۰۳</span></div>
+    <div class="dg-row">
+      <div class="dg-node hero" style="flex:3;"><div class="t">سرویس Realtime <span class="mono">:3003</span></div>
+        <div class="d">Socket.IO · احراز هویت JWT · اتاق‌های <span class="mono">user:{id}</span> و <span class="mono">admins</span> · حضور آنلاین · ضربان ۲۵ ثانیه</div></div>
+    </div>
+    <div class="dg-varrow">↑ <span>Next.js رویدادها را از API داخلی می‌فرستد — پورت ۳۰۰۴ (با راز مشترک)</span></div>
+    <div class="dg-row">
+      <div class="dg-node dark" style="flex:3;"><div class="t">سرور اصلی Next.js <span class="mono">:3000</span></div>
+        <div class="d">هر رویداد کسب‌وکار → <span class="mono">emitToUser / emitToAdmins</span> → POST <span class="mono">/emit</span> به سرویس Realtime</div></div>
+    </div>
+    <div class="fig-cap">شکل ۸ — کلاینت‌ها به پورت ۳۰۰۳ وصل می‌شوند؛ سرور اصلی از پورت ۳۰۰۴ رویداد داخلشان می‌ریزد. دو پورت، دو مسئولیت، یک راز مشترک.</div>
+  </div>
+
+  <p class="bt">امنیت اتصال همان‌جایی تضمین می‌شود که اتصال باز می‌شود: در <b>handshake</b>، کلاینت باید توکن JWT دسترسی را ارائه کند و سرویس Realtime با همان راز امضای سرور اصلی آن را تأیید می‌کند (توکن بی‌اعتبار = اتصال رد می‌شود)؛ سپس به‌طور خودکار در اتاق شخصی کاربر قرار می‌گیرد و اگر نقش او مدیر باشد، در اتاق مدیران هم عضو می‌شود — یعنی <b>هیچ‌کس نمی‌تواند اعلان دیگری را گوش کند</b>، حتی اگر آدرس سرور را بداند. پنج رویداد رسمی سیستم:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:28%">رویداد</th><th>معنی</th><th style="width:26%">گیرنده</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">notification:new</span></td><td>اعلان جدید — زنگ بالای صفحه + توست</td><td>کاربر مشخص</td></tr>
+      <tr><td><span class="mono">chat:message</span></td><td>پیام جدید چت خریدار ↔ فروشنده</td><td>طرف مقابل گفتگو</td></tr>
+      <tr><td><span class="mono">order:created</span></td><td>سفارش تازه — توست + رفرش خودکار داشبورد</td><td>همه مدیران</td></tr>
+      <tr><td><span class="mono">order:status</span></td><td>تغییر وضعیت سفارش</td><td>کاربر صاحب سفارش</td></tr>
+      <tr><td><span class="mono">queue:job</span></td><td>کار جدید در صف پردازش (پایش زنده)</td><td>همه مدیران</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>پل نجات سه‌لایه:</b> اگر سرویس WebSocket خاموش شود چیزی از دست نمی‌رود — کلاینت‌ها به‌ترتیب عقب‌نشینی می‌کنند: اول <b>SSE</b> (جریان زنده اعلان‌ها از <code>/api/notifications/stream</code>)، بعد <b>Polling</b> هر ۳۰ ثانیه. تجربه اندازه‌گیری‌شده در تست‌های واقعی: تحویل پیام چت <b>۵۶۷ میلی‌ثانیه</b> و ظاهر شدن توست سفارش جدید در داشبورد مدیر <b>۵۸۴ میلی‌ثانیه</b> بعد از ثبت — و تا وقتی سوکت زنده است، حتی این هم؛ همان لحظه.</div>
+
+  <h3 class="sub"><span class="n">۶-۴</span> آموزش اتصال: اولین کلاینت Realtime شما</h3>
+  <p class="bt">هر زبانی که Socket.IO یا WebSocket خام پشتیبانی کند وصل می‌شود؛ ساده‌ترین راه، کتابخانه رسمی <code>socket.io-client</code> است. کد کامل یک کلاینت اعلان‌گیر را ببینید — دقیقاً همان کاری که خود فروشگاه می‌کند:</p>
+
+  <span class="code-title"><span class="dot"></span>کلاینت جاوااسکریپت — دریافت زنده اعلان و چت</span>
+  <div class="code-block"><span class="cm">// نصب: npm install socket.io-client</span>
+import { io } from "socket.io-client";
+
+<span class="cm">// ۱) اول با REST لاگین کنید و accessToken بگیرید (فصل سوم)</span>
+const { accessToken } = await login("09121234567", "demo1234");
+
+<span class="cm">// ۲) اتصال با توکن در handshake — پورت ۳۰۰۳</span>
+const socket = io("http://localhost:3003", {
+  auth: { token: accessToken },      <span class="cm">// ← همین‌جا احراز هویت می‌شود</span>
+  reconnectionDelayMax: 10_000,      <span class="cm">// تلاش مجدد هوشمند خودکار</span>
+});
+
+<span class="cm">// ۳) گوش دادن به رویدادها — شما در اتاق user:{id} خودتان هستید</span>
+socket.on("notification:new", (n) =>
+  console.log("🔔 اعلان جدید:", n.title));
+
+socket.on("chat:message", (m) =>
+  console.log(`💬 ${m.senderName}: ${m.body}`));
+
+socket.on("order:status", (o) =>
+  console.log("📦 سفارش شما:", o.status));
+
+<span class="cm">// ۴) وضعیت اتصال را جدی بگیرید</span>
+socket.on("connect",    () => console.log("متصل ✅"));
+socket.on("disconnect", () => console.log("قطع شد — تلاش مجدد خودکار..."));</div>
+
+  <span class="code-title"><span class="dot"></span>تست ۳۰ ثانیه‌ای بدون کدنویسی — کنسول مرورگر</span>
+  <div class="code-block"><span class="cm">// در صفحه فروشگاه لاگین کنید، سپس F12 بزنید و در Console:</span>
+
+<span class="cm">// ۱) سوکت از پیش ساخته‌شده فروشگاه را بردارید</span>
+const s = window.__digistore_realtime;   <span class="cm">// (در حالت توسعه در دسترس است)</span>
+
+<span class="cm">// ۲) گوش بدهید و از ادمین بخواهید وضعیت سفارشی را عوض کند</span>
+s.on("notification:new", (n) => console.log("رسید!", n));
+
+<span class="cm">// ۳) یا از پنل ادمین، درخواستی را تغییر وضعیت دهید —</span>
+<span class="cm">//    زنگ اعلان همان لحظه در تب دیگر بلند می‌شود ⚡</span></div>
+
+  <div class="tip"><b>نکته‌های پرو:</b> ۱) توکن دسترسی ۱۵ دقیقه‌ای است؛ کلاینت رسمی فروشگاه هنگام خطای انقضای اتصال، خودش توکن را تمدید و دوباره وصل می‌شود — در کد خودتان هم همین منطق را بگذارید. ۲) هرگز توکن را در URL نگذارید (query string در لاگ‌ها می‌نشیند)؛ همان فیلد auth امن است. ۳) در پشت پروکسی/CDN، مطمئن شوید ارتقای WebSocket (هدر Upgrade) مسدود نشده — Caddy تنظیم‌شده این پروژه به‌صورت پیش‌فرض پورت ۳۰۰۳ را پاس می‌دهد.</div>
+
+  <!-- جمع‌بندی -->
+  <div class="chapter-header">
+    <div class="chapter-tag">جمع‌بندی</div>
+    <div class="chapter-title">پنج فناوری، یک ارکستر</div>
+    <div class="chapter-divider"></div>
+  </div>
+
+  <p class="bt">اگر خواسته باشید کل این جزوه را در یک جدول خلاصه کنید، همین کافی است — پنج فناوری، پنج نیاز متفاوت که با هم سیستم کاملی می‌سازند؛ مثل رستورانی با «منوی غذا» (REST)، «برچسب مچ» (JWT)، «پیامک خبر پست» (Webhook)، «آشپزخانه پشت صحنه» (صف) و «بی‌سیم راننده» (WebSocket) که هرکدام نقش جدا و مکملی دارند:</p>
+
+  <table class="dt">
+    <thead><tr><th style="width:20%">فناوری</th><th style="width:22%">بهترین زمان استفاده</th><th>در دیجی‌استور</th></tr></thead>
+    <tbody>
+      <tr><td><b>REST API</b></td><td>هر خواندن و نوشتن داده</td><td>تمام فرانت‌ها و نرم‌افزارهای بیرونی</td></tr>
+      <tr><td><b>OAuth2 / JWT</b></td><td>هر درخواست نیازمند هویت</td><td>ورود، پنل‌ها، API Key برای ماشین‌ها</td></tr>
+      <tr><td><b>Webhook</b></td><td>اطلاع‌رسانی رویداد به سیستم‌های دیگر</td><td>۱۸ رویداد با امضای HMAC به بیرون</td></tr>
+      <tr><td><b>صف پیام</b></td><td>کار سنگین یا نامطمئن، بدون معطل‌کردن کاربر</td><td>پیامک، ایمیل، تحویل وب‌هوک، پوش، نشان‌ها</td></tr>
+      <tr><td><b>WebSocket</b></td><td>پیام لحظه‌ای، دوطرفه</td><td>اعلان زنده، چت، داشبورد مدیر، پایش صف</td></tr>
+    </tbody>
+  </table>
+
+  <p class="bt">و یک الگوی طلایی: وقتی مشتری سفارش ثبت می‌کند، <b>REST</b> درخواست را می‌گیرد، <b>JWT</b> هویتش را تأیید می‌کند، <b>صف</b> کارها را پشت صحنه می‌برد، <b>وب‌هوک</b> شریک تجاری را مطلع می‌کند و <b>WebSocket</b> همان لحظه زنگ فروشنده و مدیر را به صدا درمی‌آورد — پنج فناوری، یک ارکستر.</p>
+
+  <p class="bt">قدم بعدی شما: سرور را روشن کنید، با ماژول‌های داشبورد بازی کنید و همین کدهای اتصال را اجرا کنید — فهرست کامل endpointها همیشه در <code>/api/v1</code> در دسترس شماست.</p>
+
+</div>
+
+<!-- ================= پایان ================= -->
+<div class="ending">
+  <div class="ending-bg">
+    <div class="grid-deco"></div>
+  </div>
+  <div class="ending-inner">
+    <div class="series" style="display:inline-flex;align-items:center;gap:10px;background:rgba(239,64,86,.16);border:1px solid rgba(239,64,86,.45);color:#ffb3bd;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:600;">پایان جزوه سوم · فناوری‌ها — تکمیل مجموعه مستندات</div>
+    <h2>شما حالا معماری را می‌شناسید 🎓</h2>
+    <p>با این جزوه، مجموعه سه‌جلدی مستندات دیجی‌استور کامل شد: نصب و راه‌اندازی، قابلیت‌ها و ماژول‌ها، و حالا فناوری‌های زیرساخت. از این نقطه به بعد، مرز شما فقط ایده‌تان است — از اتصال نرم‌افزار حسابداری با REST و وب‌هوک، تا ربات اعلان لحظه‌ای با WebSocket. معماری جلوی شما باز است.</p>
+    <div class="next">
+      <div class="nt">سری مستندات آموزشی دیجی‌استور</div>
+      <div class="nn">جزوه ۱: نصب و راه‌اندازی · جزوه ۲: قابلیت‌ها · جزوه ۳: فناوری‌ها</div>
+    </div>
+  </div>
+  <div class="foot">
+    <div>دیجی‌استور CMS — مستندات آموزشی</div>
+    <div>جزوه ۳ از ۳ · فناوری‌ها</div>
+  </div>
+</div>
+
+</body>
+</html>

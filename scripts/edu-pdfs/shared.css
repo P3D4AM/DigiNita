@@ -1,0 +1,189 @@
+
+/* ---------- فونت‌ها (لوکال) ---------- */
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight:900; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('fonts/JetBrainsMono-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+/* ---------- صفحه ---------- */
+@page { size: 720px 1020px; margin: 0; }
+:root{
+  --bg:#ffffff;
+  --ink:#1e293b;
+  --muted:#64748b;
+  --accent:#ef4056;
+  --accent-deep:#c22839;
+  --accent-soft:#fef2f3;
+  --surface:#f8fafc;
+  --border:#e2e8f0;
+  --code-bg:#0f172a;
+  --code-ink:#e2e8f0;
+  --ok:#059669;
+}
+html,body{ margin:0; padding:0; width:720px; background:var(--bg); color:var(--ink);
+  font-family:'Vazirmatn',sans-serif; font-size:15px; direction:rtl; }
+*{ box-sizing:border-box; }
+@media screen{
+  html{ height:auto; display:flex; justify-content:center; background:#e2e8f0; }
+  body{ margin:20px auto; box-shadow:0 4px 30px rgba(15,23,42,.15); }
+}
+body{ line-break:strict; word-break:normal; overflow-wrap:break-word; }
+
+/* ---------- جلد ---------- */
+.cover{
+  width:720px; height:1020px; break-after:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:64px 60px;
+}
+.cover-bg{ position:absolute; inset:0; overflow:hidden; }
+.cover .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.07) 1px,transparent 1px);
+  background-size:60px 60px; }
+.cover .glow{ position:absolute; width:420px; height:420px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.28),transparent 65%);
+  top:80px; left:0; }
+.cover .glow2{ position:absolute; width:360px; height:360px; border-radius:50%;
+  background:radial-gradient(circle,rgba(239,64,86,.14),transparent 70%);
+  bottom:0; right:0; }
+.cover-inner{ position:relative; z-index:2; }
+.cover .series{ display:inline-flex; align-items:center; gap:10px;
+  background:rgba(239,64,86,.16); border:1px solid rgba(239,64,86,.45); color:#ffb3bd;
+  padding:8px 18px; border-radius:999px; font-size:13px; font-weight:600; letter-spacing:.3px; }
+.cover .series b{ color:#fff; font-weight:700; }
+.cover .doc-no{ margin-top:22px; font-family:'JetBrains Mono',monospace; direction:ltr; text-align:right;
+  color:#8b93a5; font-size:12px; letter-spacing:2px; }
+.cover h1{ margin:14px 0 0; font-size:52px; font-weight:900; line-height:1.25; color:#fff; }
+.cover h1 .accent{ color:#ff5d70; }
+.cover .subtitle{ margin-top:20px; font-size:17px; line-height:2; color:#c6ccd8; max-width:520px; }
+.cover .chips{ display:flex; flex-wrap:wrap; gap:10px; margin-top:30px; }
+.cover .chip{ background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);
+  color:#e6e9f0; border-radius:8px; padding:7px 14px; font-size:12.5px; }
+.cover .foot{ position:absolute; z-index:2; bottom:56px; right:60px; left:60px;
+  display:flex; justify-content:space-between; align-items:flex-end;
+  border-top:1px solid rgba(255,255,255,.14); padding-top:18px; }
+.cover .foot .brand{ font-size:15px; font-weight:700; color:#fff; }
+.cover .foot .brand span{ color:#ff5d70; }
+.cover .foot .meta{ font-size:11.5px; color:#8b93a5; line-height:1.9; text-align:left; }
+.cover .bar{ position:absolute; z-index:2; top:0; right:0; width:10px; height:100%;
+  background:linear-gradient(180deg,#ef4056,#c22839); }
+
+/* ---------- بدنه ---------- */
+.main-content{ padding:56px 58px 44px; }
+.chapter-header{ break-after:avoid; break-inside:avoid; margin-top:30px; }
+.chapter-header:first-child{ margin-top:0; }
+.chapter-tag{ display:inline-flex; align-items:center; gap:8px; color:var(--accent-deep);
+  font-weight:700; font-size:12.5px; letter-spacing:.4px; }
+.chapter-tag::before{ content:''; width:22px; height:3px; background:var(--accent); border-radius:2px; }
+.chapter-title{ font-size:25px; font-weight:800; margin:8px 0 4px; color:var(--ink); }
+.chapter-divider{ height:1px; background:var(--border); margin:14px 0 18px; }
+h3.sub{ font-size:17.5px; font-weight:700; margin:24px 0 10px; color:var(--ink);
+  break-after:avoid; display:flex; align-items:center; gap:8px; }
+h3.sub .n{ color:var(--accent); font-weight:800; }
+p.bt{ margin:0 0 13px; line-height:1.95; text-align:justify; font-size:14.5px; }
+p.bt b{ font-weight:700; }
+.lead{ font-size:15.5px; line-height:2; color:#334155; }
+
+/* ---------- بلوک کد ---------- */
+.code-block{ direction:ltr; text-align:left; background:var(--code-bg); color:var(--code-ink);
+  border-radius:10px; padding:14px 18px; margin:12px 0 16px; break-inside:avoid;
+  font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.75; overflow-wrap:break-word; white-space:pre-wrap; }
+.code-block .cm{ color:#7d8aa5; }
+.code-block .kw{ color:#ff8fa0; }
+.code-block .str{ color:#a5d6a7; }
+.code-title{ direction:rtl; display:flex; align-items:center; gap:8px; justify-content:space-between;
+  font-size:11.5px; color:var(--muted); margin:-6px 0 8px; font-weight:500; }
+.code-title .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.cmd{ direction:ltr; text-align:left; display:block; background:var(--code-bg); color:#e8eaf0;
+  font-family:'JetBrains Mono',monospace; font-size:12.5px; border-radius:8px;
+  padding:10px 16px; margin:10px 0 14px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.cmd .p{ color:#7d8aa5; }
+kbd{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  background:var(--surface); border:1px solid var(--border); border-bottom-width:2px;
+  border-radius:6px; padding:1px 7px; font-size:11.5px; color:var(--accent-deep); }
+
+/* ---------- کارت‌های راهنما ---------- */
+.card{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:15px 18px; margin:0 0 14px; break-inside:avoid; }
+.card .ct{ font-weight:700; font-size:14.5px; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+.card p{ margin:0; line-height:1.9; font-size:13.5px; text-align:justify; }
+.note{ border-right:4px solid var(--accent); background:var(--accent-soft); border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.note b{ color:var(--accent-deep); }
+.tip{ border-right:4px solid var(--ok); background:#f0fdf4; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.tip b{ color:#047857; }
+.warn{ border-right:4px solid #d97706; background:#fffbeb; border-radius:10px;
+  padding:13px 16px; margin:4px 0 14px; break-inside:avoid; font-size:13.5px; line-height:1.9; }
+.warn b{ color:#b45309; }
+
+/* ---------- جدول ---------- */
+table.dt{ width:100%; border-collapse:collapse; margin:10px 0 16px; break-inside:avoid;
+  font-size:12.5px; }
+table.dt thead{ display:table-header-group; }
+table.dt th{ background:#f1f4f8; color:#334155; font-weight:700; padding:9px 12px;
+  border:1px solid var(--border); text-align:right; font-size:12.5px; }
+table.dt td{ padding:8px 12px; border:1px solid var(--border); line-height:1.7;
+  vertical-align:top; text-align:right; }
+table.dt tr{ break-inside:avoid; }
+table.dt tr:nth-child(even) td{ background:#fafbfc; }
+table.dt td code, table.dt td .mono{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+table.dt.long{ break-inside:auto; }
+
+/* ---------- گام‌ها ---------- */
+.steps{ counter-reset:step; margin:6px 0 14px; }
+.step{ position:relative; padding:0 46px 18px 0; break-inside:avoid; }
+.step::before{ counter-increment:step; content:counter(step);
+  position:absolute; right:0; top:0; width:32px; height:32px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:800; font-size:15px;
+  display:flex; align-items:center; justify-content:center; }
+.step::after{ content:''; position:absolute; right:15.5px; top:36px; bottom:2px; width:1.5px;
+  background:var(--border); }
+.step:last-child::after{ display:none; }
+.step .st{ font-weight:700; font-size:15px; margin-bottom:5px; }
+.step .sd{ font-size:13.5px; line-height:1.9; color:#334155; text-align:justify; }
+.step .sd code{ font-family:'JetBrains Mono',monospace; direction:ltr; unicode-bidi:embed;
+  font-size:11.5px; color:var(--accent-deep); background:var(--accent-soft); padding:1px 6px; border-radius:5px; }
+
+/* ---------- درخت پوشه ---------- */
+.tree{ direction:ltr; text-align:left; font-family:'JetBrains Mono',monospace; font-size:12px;
+  background:var(--code-bg); color:#cdd5e0; border-radius:10px; padding:16px 20px;
+  line-height:1.85; margin:12px 0 16px; break-inside:avoid; overflow-wrap:break-word; white-space:pre-wrap; }
+.tree .dir{ color:#ff8fa0; font-weight:700; }
+.tree .fa{ color:#7dd3a8; }
+.tree .dim{ color:#64748b; }
+
+/* ---------- تصویر شماتیک ---------- */
+.fig{ break-inside:avoid; margin:16px 0 18px; background:var(--surface);
+  border:1px solid var(--border); border-radius:14px; padding:18px; }
+.fig .fig-title{ text-align:center; font-weight:700; font-size:14px; color:var(--ink); margin-bottom:14px; }
+.fig .fig-cap{ text-align:center; font-size:11.5px; color:var(--muted); margin-top:12px; }
+
+/* ---------- پایان‌نامه صفحه ---------- */
+.ending{ width:720px; height:1020px; break-before:page; position:relative;
+  background:#160b10; color:#fff; display:flex; flex-direction:column; justify-content:center;
+  padding:70px 64px; }
+.ending-bg{ position:absolute; inset:0; overflow:hidden; }
+.ending .grid-deco{ position:absolute; inset:0;
+  background-image:linear-gradient(rgba(239,64,86,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(239,64,86,.06) 1px,transparent 1px); background-size:60px 60px; }
+.ending-inner{ position:relative; z-index:2; }
+.ending h2{ font-size:34px; font-weight:900; margin:0 0 18px; }
+.ending p{ color:#c6ccd8; font-size:14.5px; line-height:2.1; max-width:540px; text-align:justify; }
+.ending .next{ margin-top:34px; background:rgba(239,64,86,.12); border:1px solid rgba(239,64,86,.4);
+  border-radius:14px; padding:20px 24px; }
+.ending .next .nt{ color:#ff8fa0; font-weight:700; font-size:13px; margin-bottom:6px; }
+.ending .next .nn{ font-size:18px; font-weight:800; color:#fff; }
+.ending .foot{ position:absolute; bottom:56px; right:64px; left:64px; display:flex;
+  justify-content:space-between; border-top:1px solid rgba(255,255,255,.14); padding-top:18px;
+  font-size:12px; color:#8b93a5; }
+
+/* شماره‌های فارسی در متن */
+.fa-num{ font-feature-settings:'ss01'; }
+ul.clean{ margin:0 0 14px; padding-right:22px; }
+ul.clean li{ margin-bottom:7px; line-height:1.9; font-size:13.5px; text-align:right; }
+ul.clean li::marker{ color:var(--accent); }

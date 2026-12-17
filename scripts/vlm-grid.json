@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، کارت‌های خبری با تصویر، عنوان و اطلاعات متا به درستی نمایش داده شده‌اند. بله، ستون کناری «پربازدیدهای مجله» با شماره‌های رتبه‌بندی شده (۱ تا ۴) به وضوح دیده می‌شود. بله، چیپ‌های دسته‌بندی (مانند #موبایل، #لپ‌تاپ) در بالای بخش مربوطه قرار دارند و ظاهراً مشکلی در ساختار کلی صفحه وجود ندارد.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177152,
+  "id": "20260923232549c6728abdd099483a",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260923232549c6728abdd099483a",
+  "usage": {
+    "completion_tokens": 125,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1763,
+    "prompt_tokens_details": {
+      "cached_tokens": 2
+    },
+    "total_tokens": 1888
+  }
+}

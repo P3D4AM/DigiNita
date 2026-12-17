@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Here is the detailed visual audit of the provided Persian RTL e-commerce mobile interface:\n\n### 1. Layout Balance & Structural Integrity\n*   **Overall Balance:** The layout is generally well-structured for a mobile viewport. The use of a card-based system for notifications provides clear visual separation.\n*   **Horizontal Overflow:** There is **no visible horizontal overflow**. All text and elements appear to be contained within the screen width.\n*   **Squashed Elements:** The notification items are not squashed; they have adequate padding. However, the bottom \"Flash Sale\" (فروش شگفت‌انگیز) section feels slightly cramped at the very bottom, though this is likely due to the image crop rather than a layout error.\n*   **Misalignment:**\n    *   **Notification Items:** The red dot indicators, icons (box/star), and text blocks are perfectly vertically aligned within each row.\n    *   **Footer Actions:** The \"Mark all as read\" text and the trash icon in the notification footer are correctly aligned to their respective sides.\n\n### 2. Header Visibility & Icon Placement\n*   **Visibility:** The header is fully visible and sits correctly above the notification panel.\n*   **Logo Position:** The logo (\"ایمارکت\") is positioned at the **top-right**, which is correct for RTL layouts.\n*   **Action Icons:** The Cart (red circle), Menu (hamburger), and User/Profile icons are positioned on the **left side**, which is also correct.\n*   **Arrow/Back Icon:** There is **NO arrow icon overlapping the logo**. The header appears clean and unobstructed. The \"X\" close button belongs to the notification panel itself, not the main header navigation.\n\n### 3. Notification Panel Appearance\n*   **Width:** The panel spans the **full width** of the container (likely `width: 100%` or slightly less with margins).\n*   **Position:** It is a **fixed or absolute overlay panel** positioned directly below the header. It has a high z-index, covering the main content of the site underneath.\n*   **Alignment:**\n    *   **Header (Internal):** The title \"اعلان‌ها\" (Notifications) is on the right, and the \"همه خوانده شد\" (All read) tag is on the left. This is perfectly aligned for RTL.\n    *   **Content:** Text is right-aligned as expected. Prices and dates are correctly positioned.\n    *   **Footer:** The footer text is right-aligned, and the delete icon is on the far left.\n\n### 4. List of Visual Defects & Observations\nWhile the layout is strong, here are the specific details to check or polish:\n\n1.  **Notification Badge Alignment:** On the bell icon in the main header, the green notification dot/badge looks slightly off-center (shifted a bit too far to the left/top). It should be perfectly centered on the top-right corner of the bell icon.\n2.  **Text Truncation/Ellipsis:** In the second notification item (the \"VIP\" one), the product description text (\"موبایل سامسونگ نوت...\") seems to end abruptly. Ensure CSS `text-overflow: ellipsis` is applied so it ends with \"...\" smoothly.\n3.  **Inconsistent Iconography (Minor):** The first and third notifications use a \"Box\" icon (likely for shipping/status updates), while the second and fourth use a \"Star/Ribbon\" icon (likely for promotions). This is logically fine, but ensure the color contrast of these icons is sufficient against the light gray background.\n4.  **Footer Button Contrast:** The \"Delete all\" trash icon in the notification footer is very light gray. On some screens, this might fail accessibility contrast checks. Consider darkening it slightly.\n5.  **Floating Action Button (FAB):** There is a black circular button with an \"N\" (likely for support or AI assistant) floating over the content at the bottom left. While not a \"defect,\" ensure it does not block critical interactive elements when the notification panel is closed.\n6.  **Date Formatting Consistency:** Check if \"۱۴ دقیقه پیش\" (14 mins ago) vs just showing the date is consistent with your app's logic for recent vs. older notifications.\n\n**Verdict:** The UI looks professional, follows RTL standards correctly, and has no major breaking layout issues.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790206398,
+  "id": "202609240732553876305425824b53",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "202609240732553876305425824b53",
+  "usage": {
+    "completion_tokens": 919,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 488,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1407
+  }
+}

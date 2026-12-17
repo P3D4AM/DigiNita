@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "سالم",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790171425,
+  "id": "2026092321502376a01bd9ec3b4af5",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "2026092321502376a01bd9ec3b4af5",
+  "usage": {
+    "completion_tokens": 3,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 739,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 742
+  }
+}

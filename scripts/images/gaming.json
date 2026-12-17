@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "game console controller product photo white background",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9a6b065a1aeb.jpg",
+      "caption": "",
+      "source": "DepositPhotos",
+      "original_width": "1600px",
+      "original_height": "1569px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/614f4d3bec39.jpg",
+      "caption": "",
+      "source": "Turboprops",
+      "original_width": "1536px",
+      "original_height": "1536px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e05e2668b6f9.jpg",
+      "caption": "",
+      "source": "Nintendo",
+      "original_width": "1240px",
+      "original_height": "698px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9f215dd77aad.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "1500px",
+      "original_height": "1500px"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "ergonomic office chair product image",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/dd036789cada.jpg",
+      "caption": "",
+      "source": "OfficeAnything.com",
+      "original_width": "949px",
+      "original_height": "1280px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a013ee8007c8.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "894px",
+      "original_height": "894px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2616cbaacc00.webp",
+      "caption": "",
+      "source": "WalkingPad",
+      "original_width": "1500px",
+      "original_height": "1500px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/207bc3ca4b24.jpg",
+      "caption": "",
+      "source": "X-Chair",
+      "original_width": "844px",
+      "original_height": "1024px"
+    }
+  ]
+}

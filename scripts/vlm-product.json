@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Based on the image provided, here is the status of the requested elements:\n\n1.  **Product Image Gallery:** **Yes**, it is visible on the right side, displaying a smartwatch with a colorful gradient background.\n2.  **Price, Rating, and Color Options:**\n    *   **Price:** **Yes**, clearly displayed as \"۴۹,۱۹۱,۰۰۰ تومان\" (with a discount label).\n    *   **Rating:** **Yes**, shown with 5 stars and a count (1,900 ratings).\n    *   **Color Options:** **Yes**, visible under \"رنگ: انتخاب کنید\" (Color: Select) with options for Black (مشکی), Gray (خاکستری), and Pink (صورتی).\n3.  **Add-to-Cart Button:** **Yes**, the red button labeled \"افزودن به سبد\" (Add to Cart) is prominently located on the bottom left, next to the quantity selector.\n4.  **Tabs (Description/Specs/Comments):** **Partially Visible.** The top edge of these tabs (likely containing description, specs, etc.) is just barely visible at the very bottom of the screen, but they are mostly cut off by the frame.\n5.  **Layout Issues:**\n    *   The layout appears clean and standard for an RTL (Right-to-Left) e-commerce site.\n    *   There are no obvious overlapping elements or broken grids in the main product section shown. The information is well-organized into columns.\n\n**Summary:** All core product details (image, price, rating, options, and CTA button) are present and clearly visible. The descriptive tabs are at the bottom edge but not fully viewable in this specific crop.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935511,
+  "id": "20260921041818cb21e6d6a53b4070",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921041818cb21e6d6a53b4070",
+  "usage": {
+    "completion_tokens": 363,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 950,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1313
+  }
+}

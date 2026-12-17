@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، بخش «آخرین مطالب مجله» با کارت‌های بلاگ در پایین صفحه به وضوح دیده می‌شود. تصاویر کارت‌ها به طور کامل لود شده‌اند و محتوای بصری آن‌ها قابل مشاهده است. چیدمان این بخش سالم است و کارت‌ها به صورت منظم و مرتب در کنار یکدیگر قرار گرفته‌اند.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177097,
+  "id": "20260923232452f029d53102334b6f",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260923232452f029d53102334b6f",
+  "usage": {
+    "completion_tokens": 96,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1730,
+    "prompt_tokens_details": {
+      "cached_tokens": 2
+    },
+    "total_tokens": 1826
+  }
+}

@@ -1,0 +1,57 @@
+# =============================================================
+#  دیجی‌استور CMS — docker-compose
+#  فروشگاه (Next.js standalone) + سرویس Realtime (چت/اعلان زنده)
+#  دیتابیس SQLite روی volume مانا (digistore-data)
+#
+#  اجرا:
+#    ۱) کلیدهای امنیتی بسازید (یک‌بار):
+#       printf 'JWT_SECRET=%s\nWS_INTERNAL_SECRET=%s\n' \
+#         "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env
+#    ۲) docker compose up -d --build
+#    ۳) فروشگاه:  http://localhost:3000  |  پنل: /admin (09129999999 / admin1234)
+# =============================================================
+
+services:
+  app:
+    build:
+      context: .
+      target: runner
+    container_name: digistore-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: file:/app/db/custom.db
+      # از .env کنار compose خوانده می‌شود — بالاتر از .env داخل ایمیج اولویت دارد
+      JWT_SECRET: ${JWT_SECRET:?در فایل .env کلید JWT_SECRET لازم است}
+      WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?در فایل .env کلید WS_INTERNAL_SECRET لازم است}
+      # آدرس سرویس Realtime داخل شبکه داکر (پورت داخلی ۳۰۰۴)
+      WS_INTERNAL_URL: http://realtime:3004
+    volumes:
+      - digistore-data:/app/db
+    depends_on:
+      realtime:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/products?perPage=1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  realtime:
+    build:
+      context: .
+      target: realtime
+    container_name: digistore-realtime
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?}
+      WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?}
+
+volumes:
+  digistore-data:
+    name: digistore-data

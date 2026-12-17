@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "tablet computer product photo white background",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/772d89099000.jpg",
+      "caption": "",
+      "source": "Alamy",
+      "original_width": "1300px",
+      "original_height": "944px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/cd19a8010965.jpg",
+      "caption": "",
+      "source": "RNIB Shop",
+      "original_width": "2048px",
+      "original_height": "2048px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/010d5f7b5864.jpg",
+      "caption": "",
+      "source": "Vispero Store",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/da29df7a00c6.jpg",
+      "caption": "",
+      "source": "TechRadar",
+      "original_width": "2000px",
+      "original_height": "1125px"
+    }
+  ]
+}

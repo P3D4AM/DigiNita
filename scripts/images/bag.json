@@ -1,0 +1,40 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "backpack product photo"
+✅ Got 4 images
+{
+  "success": true,
+  "query": "backpack product photo",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c28d2171ccfd.jpg",
+      "caption": "",
+      "source": "Troubadour",
+      "original_width": "1040px",
+      "original_height": "1300px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5d646c20dba7.jpg",
+      "caption": "",
+      "source": "Beis",
+      "original_width": "1946px",
+      "original_height": "2918px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5c014deceaad.png",
+      "caption": "",
+      "source": "Insta360 Store",
+      "original_width": "1280px",
+      "original_height": "1280px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a2392b0fff21.png",
+      "caption": "",
+      "source": "Insta360 Store",
+      "original_width": "1280px",
+      "original_height": "1280px"
+    }
+  ]
+}

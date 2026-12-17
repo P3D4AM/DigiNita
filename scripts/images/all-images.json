@@ -1,0 +1,129 @@
+{
+ "airfryer": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/4fde56339150.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/81655031d908.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/98e2b50df82f.jpg"
+ ],
+ "appliance": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/44558f07fdff.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/ebcbfb319ffc.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/f5d105a2c609.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7cf1b865b88c.jpg"
+ ],
+ "bag": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c28d2171ccfd.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5d646c20dba7.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5c014deceaad.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a2392b0fff21.png"
+ ],
+ "blender": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2f072eeebaad.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/21011f1b432e.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0ce8f9206f99.jpg"
+ ],
+ "camera": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d51647521588.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7a3c3edad4bc.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5eacf65b8bc5.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b1dd2f424dba.jpg"
+ ],
+ "cosmetics": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c1f5d49eb952.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2bf595420c19.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e85c5a0ca0d0.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c7cad53236d0.jpeg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/1c2260243efd.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a1bc136e1b55.jpg"
+ ],
+ "furniture": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/dd036789cada.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a013ee8007c8.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2616cbaacc00.webp",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/207bc3ca4b24.jpg"
+ ],
+ "gaming": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9a6b065a1aeb.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/614f4d3bec39.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e05e2668b6f9.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9f215dd77aad.jpg"
+ ],
+ "hairdryer": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/27e54ff132db.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9cf3f4f92153.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e214485fa251.jpg"
+ ],
+ "headphones": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/49d0d35bbf4e.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/37ad45682c42.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fe766575c4b0.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a880601f3a8f.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/494cc5293632.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/57d806c7b62e.jpg"
+ ],
+ "kitchen": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/78dcb4dfd13d.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7db52eec39b2.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fd6758e16602.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/8198acf6b41d.jpg"
+ ],
+ "laptop": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0d366d88d572.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/00c116073fa6.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7ce919c627cd.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/718e3b4277cb.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/53f80b7f1d27.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/31902eaf629e.jpg"
+ ],
+ "mouse": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/1783a449f6fb.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d7f7a8183a74.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/81d43e38b0dd.png"
+ ],
+ "powerbank": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a4f5503141ba.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fd1f09a39060.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/1593efecc7a1.jpg"
+ ],
+ "smartphone": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/6e22c0a25381.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/df16e5186f91.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c9b1dc7199dd.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5992f3b845a8.webp",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/59d209823b5b.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/867052c69f28.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/876b4ad923c6.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e41a94494d18.jpg"
+ ],
+ "smartwatch": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d7c738ad101f.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/553ff10f09f3.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a0cca4b8af20.webp",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/df9c312fdf8c.jpg"
+ ],
+ "sneakers": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/98830ecf6d9e.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d9e755033554.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/60686de2bfd2.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5340f67c53f9.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b6b2fa934813.jpg"
+ ],
+ "tablet": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/772d89099000.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/cd19a8010965.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/010d5f7b5864.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/da29df7a00c6.jpg"
+ ],
+ "tv": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/4d8a2a3474d5.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/36bfb6e720a4.png",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0d9fcb988bc1.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/efdf54488de5.png"
+ ],
+ "watch": [
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/68126a73ed64.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a6e7520e933a.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/89829837709f.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e818145e683e.jpg",
+  "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/182c1b79ea69.jpg"
+ ]
+}

@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "query": "artificial intelligence neural network futuristic technology",
+  "count": 2,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/ec71ede9d2f3.jpg",
+      "caption": "",
+      "source": "YouTube",
+      "original_width": "1280px",
+      "original_height": "720px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/69566d98ba69.jpg",
+      "caption": "",
+      "source": "Fluid AI",
+      "original_width": "1920px",
+      "original_height": "1080px"
+    }
+  ]
+}

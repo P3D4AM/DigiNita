@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Yes, the subcategory links (like موبایل، لپتاپ، تبلت) are visible in the main panel. The category highlighted on the right is **\"موبایل و گجت‌ها\"** (Mobile and Gadgets).",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935701,
+  "id": "20260921042138bc82c832e6294ffa",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921042138bc82c832e6294ffa",
+  "usage": {
+    "completion_tokens": 55,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 932,
+    "prompt_tokens_details": {
+      "cached_tokens": 2
+    },
+    "total_tokens": 987
+  }
+}

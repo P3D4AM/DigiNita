@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "**Yes, the site is in DARK mode and meets all criteria:**\n\n1. **Dark background with readable light text:** ✅ Yes. The main background is dark navy/charcoal (#1e2129), and all primary text is white or light gray, providing excellent readability.\n\n2. **Product cards visible with proper contrast:** ✅ Yes. The hero banner (red background) has high contrast with white text. The service icons below (dark cards) have light text and red accent icons that are clearly visible.\n\n3. **Red brand elements visible:** ✅ Yes. The brand name \"دیجی‌کالا\" (Digikala) is prominently displayed in red in the top-right header. Red is also used for the hero banner background, the \"پیشنهاد شگفت‌انگیز\" (Amazing Offer) label with lightning icon, and accent colors on icons—all highly visible against the dark theme.\n\n4. **Unreadable text or broken contrast:** ❌ None detected. All Persian text (RTL) is crisp and legible. The search bar placeholder text, navigation menu items, and promotional text all maintain sufficient contrast ratios. The only potential minor issue is the light gray subtext on the red banner (\"تا ۷۵٪ تخفیف روی کالاهای منتخب\"), but it remains readable.\n\n**Verdict:** The dark mode implementation is successful with proper accessibility standards maintained throughout.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935838,
+  "id": "20260921042343716d507fe59d4de4",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921042343716d507fe59d4de4",
+  "usage": {
+    "completion_tokens": 296,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 944,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1240
+  }
+}

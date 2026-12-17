@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "smart watch fitness tracker product photo white background",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d7c738ad101f.jpg",
+      "caption": "",
+      "source": "WIRED",
+      "original_width": "1200px",
+      "original_height": "800px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/553ff10f09f3.jpg",
+      "caption": "",
+      "source": "Android Police",
+      "original_width": "1600px",
+      "original_height": "900px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a0cca4b8af20.webp",
+      "caption": "",
+      "source": "Lil Tracker",
+      "original_width": "1254px",
+      "original_height": "1254px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/df9c312fdf8c.jpg",
+      "caption": "",
+      "source": "NY Post",
+      "original_width": "1200px",
+      "original_height": "799px"
+    }
+  ]
+}

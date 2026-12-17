@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Based on the provided 390px mobile view of the Persian RTL e-commerce site, here is the concise check:\n\n1.  **Header:** **Yes**, the header fits well. The search bar is fully visible and centered, with the cart, menu, and other icons properly aligned to the edges without overlapping.\n2.  **Hero Banner:** **Yes**, it is highly readable. The text \"شگفت‌انگیز ویژه روزهای شانس\" is large, clear, and has excellent contrast against the red background.\n3.  **Product Cards:** **Yes**, they are arranged in a clean **2-column grid**. The cards (perfume bottles) are evenly spaced with readable titles and pricing.\n4.  **Layout/Overflow:** **No issues detected**. There is no horizontal overflow. All elements (including the service icons and flash sale header) are contained within the viewport width.\n\n**Verdict:** The layout is solid, responsive, and visually balanced for a 390px screen.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935854,
+  "id": "20260921042407fdfe762e4e354748",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921042407fdfe762e4e354748",
+  "usage": {
+    "completion_tokens": 210,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 452,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 662
+  }
+}

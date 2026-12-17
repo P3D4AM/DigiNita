@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "query": "gaming setup rgb neon lights pc",
+  "count": 2,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c9a6d87ab6b7.webp",
+      "caption": "",
+      "source": "Govee",
+      "original_width": "2000px",
+      "original_height": "833px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e5f4ee4da8fc.jpg",
+      "caption": "",
+      "source": "How-To Geek",
+      "original_width": "1600px",
+      "original_height": "900px"
+    }
+  ]
+}

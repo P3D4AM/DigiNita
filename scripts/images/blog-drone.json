@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "query": "drone flying camera technology",
+  "count": 2,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2cf1c28e9b10.jpeg",
+      "caption": "",
+      "source": "LightPath Technologies",
+      "original_width": "1366px",
+      "original_height": "768px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/68472b92e173.jpg",
+      "caption": "",
+      "source": "Tom's Guide",
+      "original_width": "1920px",
+      "original_height": "1080px"
+    }
+  ]
+}

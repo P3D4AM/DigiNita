@@ -1,0 +1,40 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "camera product photo"
+✅ Got 4 images
+{
+  "success": true,
+  "query": "camera product photo",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d51647521588.jpg",
+      "caption": "",
+      "source": "YouTube",
+      "original_width": "1280px",
+      "original_height": "720px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7a3c3edad4bc.jpg",
+      "caption": "",
+      "source": "Desenio",
+      "original_width": "2000px",
+      "original_height": "2667px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5eacf65b8bc5.jpg",
+      "caption": "",
+      "source": "Yanko Design",
+      "original_width": "1280px",
+      "original_height": "960px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b1dd2f424dba.jpg",
+      "caption": "",
+      "source": "The Phoblographer",
+      "original_width": "2048px",
+      "original_height": "1365px"
+    }
+  ]
+}

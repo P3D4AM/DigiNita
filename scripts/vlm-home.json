@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Here is the evaluation of the screenshot:\n\n1.  **RTL Layout & Text:** **OK.** The text is correctly aligned to the right, and the layout follows standard RTL (Right-to-Left) conventions (e.g., logo on the right, menu on the left).\n2.  **Product Images:** **Visible.** The main banner features a clear product image (smartphones), and icons for services/features are also visible.\n3.  **Visual Glitches:** **None.** The layout appears stable with no overlapping elements or broken containers.\n4.  **Professional Look:** **Yes.** The design is clean, modern, and uses a consistent color palette (red/white). The typography is legible, and the UI elements are well-spaced.\n\n**Verdict:** The website looks functional, correctly localized for Persian users, and professionally designed.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935485,
+  "id": "20260921041759b5561d6fd9b84d53",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921041759b5561d6fd9b84d53",
+  "usage": {
+    "completion_tokens": 177,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 936,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1113
+  }
+}

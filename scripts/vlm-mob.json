@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، کارت‌های بلاگ در صفحه اصلی به صورت تک‌ستونه و بدون مشکل نمایش داده شده‌اند. همچنین در صفحه مجله، بخش هیرو و کارت‌های مقالات به درستی در کادر صفحه جا گرفته و هیچ‌گونه سرریز افقی مشاهده نمی‌شود.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177506,
+  "id": "20260923233142fa4ccd05508647a9",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260923233142fa4ccd05508647a9",
+  "usage": {
+    "completion_tokens": 71,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 7441,
+    "prompt_tokens_details": {
+      "cached_tokens": 2
+    },
+    "total_tokens": 7512
+  }
+}

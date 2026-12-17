@@ -1,0 +1,51 @@
+{
+  "success": true,
+  "query": "wireless headphones earbuds product photo white background",
+  "count": 6,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/49d0d35bbf4e.jpg",
+      "caption": "",
+      "source": "VionB",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/37ad45682c42.jpg",
+      "caption": "",
+      "source": "Popular Science",
+      "original_width": "2000px",
+      "original_height": "1333px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fe766575c4b0.png",
+      "caption": "",
+      "source": "AXIL",
+      "original_width": "2500px",
+      "original_height": "2500px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a880601f3a8f.jpg",
+      "caption": "",
+      "source": "Alamy",
+      "original_width": "867px",
+      "original_height": "1390px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/494cc5293632.jpg",
+      "caption": "",
+      "source": "CNET",
+      "original_width": "4004px",
+      "original_height": "2252px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/57d806c7b62e.jpg",
+      "caption": "",
+      "source": "Kogan.com",
+      "original_width": "1200px",
+      "original_height": "800px"
+    }
+  ]
+}

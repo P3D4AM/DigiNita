@@ -1,0 +1,30 @@
+# ---- دیتابیس و بکاپ (در volume/کانتینر مدیریت می‌شوند) ----
+db/*.db
+db/*.db-journal
+backups/
+*.sqlite
+
+# ---- وابستگی‌ها و خروجی بیلد (داخل ایمیج ساخته می‌شوند) ----
+node_modules/
+.next/
+mini-services/realtime/node_modules/
+
+# ---- محیط و اسرار (compose خودش می‌خواند) ----
+.env
+.env.local
+.env.*.local
+
+# ---- توسعه و لاگ ----
+.git/
+.gitignore
+tool-results/
+dev.log
+server.log
+*.log
+.DS_Store
+Thumbs.db
+
+# ---- اسکرین‌شات و خروجی تست ----
+scripts/*.png
+download/
+agent-ctx/

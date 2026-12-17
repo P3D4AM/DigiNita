@@ -1,0 +1,51 @@
+{
+  "success": true,
+  "query": "perfume bottle cosmetics product image",
+  "count": 6,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c1f5d49eb952.jpg",
+      "caption": "",
+      "source": "Stocksmetic Packaging",
+      "original_width": "1080px",
+      "original_height": "1080px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/2bf595420c19.png",
+      "caption": "",
+      "source": "OMI.so",
+      "original_width": "2092px",
+      "original_height": "1202px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e85c5a0ca0d0.jpg",
+      "caption": "",
+      "source": "Shutterstock",
+      "original_width": "1500px",
+      "original_height": "934px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c7cad53236d0.jpeg",
+      "caption": "",
+      "source": "Pexels",
+      "original_width": "1125px",
+      "original_height": "750px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/1c2260243efd.jpg",
+      "caption": "",
+      "source": "escentual.com",
+      "original_width": "2000px",
+      "original_height": "1500px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a1bc136e1b55.jpg",
+      "caption": "",
+      "source": "TYH Container Enterprise Co., Ltd.",
+      "original_width": "2400px",
+      "original_height": "2400px"
+    }
+  ]
+}

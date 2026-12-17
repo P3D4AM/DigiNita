@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "query": "power bank portable charger product photo white background",
+  "count": 3,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/a4f5503141ba.jpg",
+      "caption": "",
+      "source": "Speck Products",
+      "original_width": "1400px",
+      "original_height": "1400px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fd1f09a39060.png",
+      "caption": "",
+      "source": "PureGearIS",
+      "original_width": "1200px",
+      "original_height": "1200px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/1593efecc7a1.jpg",
+      "caption": "",
+      "source": "WIRED",
+      "original_width": "1600px",
+      "original_height": "1238px"
+    }
+  ]
+}

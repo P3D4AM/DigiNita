@@ -1,0 +1,33 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "hair dryer product photo"
+✅ Got 3 images
+{
+  "success": true,
+  "query": "hair dryer product photo",
+  "count": 3,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/27e54ff132db.jpg",
+      "caption": "",
+      "source": "BrandsMart USA",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/9cf3f4f92153.jpg",
+      "caption": "",
+      "source": "Woman&Home",
+      "original_width": "1920px",
+      "original_height": "1080px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e214485fa251.jpg",
+      "caption": "",
+      "source": "Costco Wholesale",
+      "original_width": "1024px",
+      "original_height": "1024px"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "1. **Parent categories on the right?** Yes. The list (Mobile & Tablets, Home & Kitchen, etc.) is clearly positioned on the right side of the menu panel.\n2. **Subcategory links displayed?** No. The main content area shows a \"No subcategories found\" message, indicating that no links are currently visible.\n3. **RTL layout correct?** Yes. The text is right-aligned, and the navigation structure follows standard Right-to-Left conventions for Persian/Arabic interfaces.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1789935678,
+  "id": "20260921042113516d8ce401e349e6",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260921042113516d8ce401e349e6",
+  "usage": {
+    "completion_tokens": 105,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 933,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1038
+  }
+}

@@ -1,0 +1,68 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "smartphone product photo"
+✅ Got 8 images
+{
+  "success": true,
+  "query": "smartphone product photo",
+  "count": 8,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/6e22c0a25381.jpg",
+      "caption": "",
+      "source": "Amazon.com",
+      "original_width": "2560px",
+      "original_height": "1707px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/df16e5186f91.png",
+      "caption": "",
+      "source": "Murena",
+      "original_width": "1080px",
+      "original_height": "1080px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c9b1dc7199dd.jpg",
+      "caption": "",
+      "source": "Samsung",
+      "original_width": "1366px",
+      "original_height": "607px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5992f3b845a8.webp",
+      "caption": "",
+      "source": "Punkt.",
+      "original_width": "1900px",
+      "original_height": "684px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/59d209823b5b.jpg",
+      "caption": "",
+      "source": "Best Buy",
+      "original_width": "3000px",
+      "original_height": "3000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/867052c69f28.jpg",
+      "caption": "",
+      "source": "PhoneArena",
+      "original_width": "1200px",
+      "original_height": "675px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/876b4ad923c6.jpg",
+      "caption": "",
+      "source": "BLU Products",
+      "original_width": "1222px",
+      "original_height": "700px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e41a94494d18.jpg",
+      "caption": "",
+      "source": "Vogue",
+      "original_width": "2560px",
+      "original_height": "3840px"
+    }
+  ]
+}

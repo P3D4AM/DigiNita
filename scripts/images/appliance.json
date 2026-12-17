@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "query": "vacuum cleaner modern home appliance product photo",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/44558f07fdff.jpg",
+      "caption": "",
+      "source": "Abposters.com",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/ebcbfb319ffc.jpg",
+      "caption": "",
+      "source": "Good Housekeeping",
+      "original_width": "980px",
+      "original_height": "980px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/f5d105a2c609.jpg",
+      "caption": "",
+      "source": "TechGearLab",
+      "original_width": "1200px",
+      "original_height": "674px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7cf1b865b88c.jpg",
+      "caption": "",
+      "source": "Tom's Guide",
+      "original_width": "1200px",
+      "original_height": "675px"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+# =============================================================
+#  دیجی‌استور CMS — راه‌اندازی لوکال یک‌کلیکی (Windows PowerShell)
+#  استفاده:  PowerShell را باز کنید و:
+#    cd C:\path\to\digistore
+#    powershell -ExecutionPolicy Bypass -File scripts\setup-local.ps1
+#
+#  این اسکریپت به‌صورت idempotent است — هر بار اجرایش بی‌خطر است:
+#  ✓ Bun را در صورت نبود نصب می‌کند
+#  ✓ وابستگی‌ها را نصب می‌کند
+#  ✓ .env با کلیدهای امنیتی می‌سازد (اگر نباشد)
+#  ✓ دیتابیس SQLite را می‌سازد + داده نمونه (فقط اگر خالی باشد)
+#  ✓ مدیر توسعه 09129999999 / admin1234 را می‌سازد
+#
+#  فلگ‌ها:
+#    -Prod            بعد از آماده‌سازی، بیلد پروداکشن + اجرای start
+#    -NoRealtime      سرویس Realtime (چت/اعلان زنده) را اجرا نکند
+#    -ResetDb         دیتابیس را از نو می‌سازد (داده‌ها پاک می‌شوند!)
+# =============================================================
+param(
+  [switch]$Prod,
+  [switch]$NoRealtime,
+  [switch]$ResetDb
+)
+$ErrorActionPreference = "Continue"
+
+function Step($t) { Write-Host "`n========================================" -ForegroundColor Cyan; Write-Host "  $t" -ForegroundColor Cyan; Write-Host "========================================" -ForegroundColor Cyan }
+function Ok($t)   { Write-Host "  [OK] $t" -ForegroundColor Green }
+function Warn2($t){ Write-Host "  [!]  $t" -ForegroundColor Yellow }
+function Fail($t) { Write-Host "  [X]  $t" -ForegroundColor Red; exit 1 }
+
+Set-Location (Join-Path $PSScriptRoot "..")
+
+Write-Host "  دیجی‌استور CMS — راه‌اندازی لوکال (ویندوز)" -ForegroundColor Magenta
+
+# ---------- ۱) Bun ----------
+Step "۱/۶ — بررسی Bun"
+if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
+  Warn2 "Bun نصب نیست — نصب می‌کنیم…"
+  powershell -NoProfile -Command "irm bun.sh/install.ps1 | iex"
+  $env:Path += ";$env:USERPROFILE\.bun\bin"
+}
+if (Get-Command bun -ErrorAction SilentlyContinue) { Ok "Bun $(bun --version)" } else { Fail "Bun نصب نشد — از npm استفاده کنید: npm install && npx prisma db push && npm run dev" }
+
+# ---------- ۲) وابستگی‌ها ----------
+Step "۲/۶ — نصب وابستگی‌ها"
+bun install
+Ok "وابستگی‌ها آماده است"
+
+# ---------- ۳) .env ----------
+Step "۳/۶ — فایل .env (کلیدهای امنیتی)"
+bun run setup:env
+if ((Test-Path ".env") -and ((Get-Content ".env" -Raw) -match "JWT_SECRET=\S+") -and ((Get-Content ".env" -Raw) -match "WS_INTERNAL_SECRET=\S+")) {
+  Ok ".env سالم است (کلیدهای امنیتی حاضرند)"
+} else {
+  Fail ".env ساخته نشد — دستی اجرا کنید: bun run setup:env"
+}
+if (-not ((Get-Content ".env" -Raw) -match "DATABASE_URL=")) {
+  Add-Content ".env" 'DATABASE_URL="file:./db/custom.db"'
+  Ok "DATABASE_URL اضافه شد"
+}
+
+# ---------- ۴) دیتابیس ----------
+Step "۴/۶ — دیتابیس + داده نمونه"
+if ($ResetDb) {
+  Warn2 "⚠ -ResetDb: دیتابیس از نو ساخته می‌شود…"
+  if (Test-Path "db\custom.db") { Remove-Item "db\custom.db" -Force }
+}
+if ((-not (Test-Path "db\custom.db")) -or ((Get-Item "db\custom.db" -ErrorAction SilentlyContinue).Length -eq 0)) {
+  bun run db:push
+  bun run scripts/seed.ts
+  bun run scripts/seed-blog.ts
+  bun run scripts/seed-admin.ts
+  Ok "دیتابیس ساخته شد + داده نمونه (محصولات/بلاگ/مدیر)"
+} else {
+  Ok "دیتابیس موجود است — دست نمی‌زنیم (برای بازسازی: -ResetDb)"
+}
+
+# ---------- ۵) مدیر ----------
+Step "۵/۶ — مدیر توسعه"
+bun run scripts/seed-admin.ts
+Ok "مدیر: 09129999999 / admin1234"
+
+# ---------- ۶) اجرا ----------
+Step "۶/۶ — اجرا"
+$jobs = @()
+if (-not $NoRealtime) {
+  Push-Location "mini-services\realtime"
+  $jobs += Start-Process -PassThru -NoNewWindow bun -ArgumentList "run","dev"
+  Pop-Location
+  Ok "سرویس Realtime (چت/اعلان زنده) روی ws://localhost:3003"
+}
+
+if ($Prod) {
+  Step "بیلد پروداکشن (تست واقعی دیپلوی لوکال)"
+  bun run build
+  Ok "بیلد کامل شد — اجرای production روی پورت ۳۰۰۰"
+  $jobs += Start-Process -PassThru -NoNewWindow bun -ArgumentList "run","start"
+} else {
+  $jobs += Start-Process -PassThru -NoNewWindow bun -ArgumentList "run","dev"
+}
+
+Start-Sleep -Seconds 6
+try {
+  $r = Invoke-WebRequest -Uri "http://localhost:3000/api/products?perPage=1" -UseBasicParsing -TimeoutSec 15
+  Ok "فروشگاه بالا آمد: http://localhost:3000 (پاسخ $($r.StatusCode))"
+} catch {
+  Warn2 "سرور هنوز آماده نیست — چند لحظه صبر کنید و http://localhost:3000 را رفرش کنید"
+  Warn2 "لاگ: tail dev.log یا dev-server لاگ ترمینال"
+}
+
+Write-Host ""
+Write-Host "  ════════════════════════════════════════" -ForegroundColor Green
+Write-Host "   دیجی‌استور لوکال آماده است! 🎉" -ForegroundColor Green
+Write-Host "  ════════════════════════════════════════" -ForegroundColor Green
+Write-Host ""
+Write-Host "   فروشگاه:     http://localhost:3000"
+Write-Host "   پنل مدیریت:  http://localhost:3000/admin"
+Write-Host "   مدیر:        09129999999 / admin1234"
+Write-Host "   WebSocket:   ws://localhost:3003"
+Write-Host ""
+Write-Host "   توقف: پنجره را ببندید یا Ctrl+C" -ForegroundColor Yellow
+Write-Host ""
+Wait-Process -Id ($jobs.Id) -ErrorAction SilentlyContinue

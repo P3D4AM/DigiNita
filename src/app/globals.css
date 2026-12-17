@@ -1,0 +1,522 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-vazir);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-digi: var(--digi);
+  --color-digi-dark: var(--digi-dark);
+  --color-digi-light: var(--digi-light);
+  --color-success: #00a049;
+  --color-success-light: #e8f8f0;
+  --color-amber-rating: #f9a825;
+  --color-neutral-body: #f0f0f1;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.5rem;
+  /* ===== accent palette (themeable via data-accent on <html>) ===== */
+  --digi: #ef4056;
+  --digi-dark: #c92d43;
+  --digi-light: #fff0f2;
+  --background: #ffffff;
+  --foreground: #23254e;
+  --card: #ffffff;
+  --card-foreground: #23254e;
+  --popover: #ffffff;
+  --popover-foreground: #23254e;
+  --primary: var(--digi);
+  --primary-foreground: #ffffff;
+  --secondary: #f0f0f1;
+  --secondary-foreground: #23254e;
+  --muted: #f0f0f1;
+  --muted-foreground: #81858c;
+  --accent: var(--digi-light);
+  --accent-foreground: var(--digi);
+  --destructive: #ef4056;
+  --border: #e0e0e2;
+  --input: #e0e0e2;
+  --ring: var(--digi);
+  --chart-1: var(--digi);
+  --chart-2: #00a049;
+  --chart-3: #f9a825;
+  --chart-4: #3fc1c9;
+  --chart-5: #7c4dff;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #23254e;
+  --sidebar-primary: var(--digi);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--digi-light);
+  --sidebar-accent-foreground: var(--digi);
+  --sidebar-border: #e0e0e2;
+  --sidebar-ring: var(--digi);
+}
+
+/* ===== accent themes (data-accent attribute on <html>) ===== */
+[data-accent="ocean"] {
+  --digi: #0d9488;
+  --digi-dark: #0f766e;
+  --digi-light: #e6fffb;
+}
+[data-accent="violet"] {
+  --digi: #7c3aed;
+  --digi-dark: #6d28d9;
+  --digi-light: #f3efff;
+}
+[data-accent="green"] {
+  --digi: #16a34a;
+  --digi-dark: #15803d;
+  --digi-light: #eafaf0;
+}
+[data-accent="orange"] {
+  --digi: #ea580c;
+  --digi-dark: #c2410c;
+  --digi-light: #fff3ea;
+}
+
+.dark {
+  --background: #1a1a26;
+  --foreground: #e8e8ec;
+  --card: #232330;
+  --card-foreground: #e8e8ec;
+  --popover: #232330;
+  --popover-foreground: #e8e8ec;
+  --primary: var(--digi);
+  --primary-foreground: #ffffff;
+  --secondary: #2c2c3a;
+  --secondary-foreground: #e8e8ec;
+  --muted: #2c2c3a;
+  --muted-foreground: #9a9aa8;
+  --accent: color-mix(in srgb, var(--digi) 14%, #232330);
+  --accent-foreground: color-mix(in srgb, var(--digi) 65%, #ffffff);
+  --destructive: #ef4056;
+  --border: #33334a;
+  --input: #33334a;
+  --ring: var(--digi);
+  --chart-1: var(--digi);
+  --chart-2: #00c257;
+  --chart-3: #f9a825;
+  --chart-4: #3fc1c9;
+  --chart-5: #9d6dff;
+  --sidebar: #232330;
+  --sidebar-foreground: #e8e8ec;
+  --sidebar-primary: var(--digi);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: color-mix(in srgb, var(--digi) 14%, #232330);
+  --sidebar-accent-foreground: color-mix(in srgb, var(--digi) 65%, #ffffff);
+  --sidebar-border: #33334a;
+  --sidebar-ring: var(--digi);
+  /* dark tint of the current accent for light-bg utilities */
+  --digi-light: color-mix(in srgb, var(--digi) 14%, #232330);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01";
+  }
+}
+
+/* Hide scrollbars for horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom scrollbar for long lists */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #c3c3cb;
+  border-radius: 999px;
+}
+
+/* Admin panel scrollbar (subtle) */
+.admin-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 148, 160, 0.35);
+  border-radius: 999px;
+}
+.admin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 148, 160, 0.6);
+}
+
+/* Brand gradient — follows the active accent theme */
+.digi-gradient {
+  background: linear-gradient(270deg, var(--digi) 0%, var(--digi-dark) 100%);
+}
+
+/* Persian digits rendering helper */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== گیمیفیکیشن — انیمیشن‌ها ===== */
+@keyframes confetti-fall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(340px) rotate(720deg); opacity: 0; }
+}
+.confetti-fall {
+  animation: confetti-fall 1.6s ease-in forwards;
+}
+
+@keyframes gamify-pop {
+  0% { transform: translateY(14px) scale(.92); opacity: 0; }
+  60% { transform: translateY(-3px) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.gamify-pop {
+  animation: gamify-pop .38s cubic-bezier(.2,.9,.3,1.2) both;
+}
+
+@keyframes flame-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.flame-pulse {
+  animation: flame-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes shine-sweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+.shine-sweep {
+  position: relative;
+  overflow: hidden;
+}
+.shine-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.25) 50%, transparent 60%);
+  animation: shine-sweep 2.8s ease-in-out infinite;
+}
+
+/* ================================================================
+   بلاگ — استایل محتوای مقاله (سبک زومیت/زومگ)
+   ================================================================ */
+.blog-content {
+  line-height: 2.1;
+  font-size: 1.02rem;
+  color: hsl(var(--foreground) / .92);
+}
+.blog-content > p {
+  margin: 0 0 1.25rem;
+  text-align: justify;
+}
+.blog-content h2 {
+  margin: 2rem 0 1rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  padding-inline-start: .75rem;
+  border-inline-start: 4px solid var(--digi);
+  line-height: 1.7;
+}
+.blog-content h3 {
+  margin: 1.5rem 0 .75rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.blog-content ul {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.blog-content ul li {
+  position: relative;
+  padding-inline-start: 1.5rem;
+  margin-bottom: .6rem;
+}
+.blog-content ul li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .25rem;
+  top: .8rem;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 9999px;
+  background: var(--digi);
+}
+.blog-content blockquote {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border-inline-start: 4px solid var(--digi);
+  background: hsl(var(--digi) / .06);
+  border-radius: .75rem;
+}
+.blog-content blockquote p {
+  margin: 0 0 .35rem;
+  font-weight: 600;
+}
+.blog-content blockquote cite {
+  font-style: normal;
+  font-size: .85rem;
+  color: hsl(var(--foreground) / .55);
+}
+.blog-content img {
+  max-width: 100%;
+  border-radius: .75rem;
+  margin: 1rem auto;
+}
+.blog-content a {
+  color: var(--digi);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.blog-content strong { font-weight: 700; }
+.blog-content code {
+  font-family: monospace;
+  background: hsl(var(--secondary));
+  padding: .1rem .4rem;
+  border-radius: .35rem;
+  font-size: .9em;
+  direction: ltr;
+  display: inline-block;
+}
+
+/* ================================================================
+   RichEditor — ویرایشگر متن پیشرفته (TipTap)
+   ناحیه محتوا دقیقاً شبیه خروجی نهایی (.blog-content) استایل می‌گیرد
+   ================================================================ */
+.rich-editor .rich-editor-body .ProseMirror {
+  min-height: var(--rich-min-h, 280px);
+  padding: 14px 18px 18px;
+  outline: none;
+  line-height: 2.05;
+  font-size: .98rem;
+  color: hsl(var(--foreground) / .92);
+}
+.rich-editor .ProseMirror > * + * { margin-top: .4rem; }
+.rich-editor .ProseMirror p { margin: 0 0 1rem; text-align: justify; }
+.rich-editor .ProseMirror h2 {
+  margin: 1.5rem 0 .8rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  padding-inline-start: .75rem;
+  border-inline-start: 4px solid var(--digi);
+  line-height: 1.7;
+}
+.rich-editor .ProseMirror h3 { margin: 1.2rem 0 .6rem; font-size: 1.12rem; font-weight: 700; }
+.rich-editor .ProseMirror ul { margin: 0 0 1.1rem; padding: 0; list-style: none; }
+.rich-editor .ProseMirror ul li { position: relative; padding-inline-start: 1.5rem; margin-bottom: .5rem; }
+.rich-editor .ProseMirror ul li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .25rem;
+  top: .85rem;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 9999px;
+  background: var(--digi);
+}
+.rich-editor .ProseMirror ol { margin: 0 0 1.1rem; padding-inline-start: 1.6rem; list-style: decimal; }
+.rich-editor .ProseMirror ol li { margin-bottom: .5rem; padding-inline-start: .2rem; }
+.rich-editor .ProseMirror ol li::marker { color: var(--digi); font-weight: 700; }
+.rich-editor .ProseMirror blockquote {
+  margin: 1.2rem 0;
+  padding: .9rem 1.1rem;
+  border-inline-start: 4px solid var(--digi);
+  background: hsl(var(--digi) / .06);
+  border-radius: .75rem;
+}
+.rich-editor .ProseMirror blockquote p { margin: 0; font-weight: 600; }
+.rich-editor .ProseMirror pre {
+  direction: ltr;
+  text-align: left;
+  background: hsl(220 13% 12%);
+  color: #e2e8f0;
+  font-family: monospace;
+  font-size: .85rem;
+  padding: .9rem 1.1rem;
+  border-radius: .75rem;
+  margin: 1rem 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.rich-editor .ProseMirror code {
+  font-family: monospace;
+  background: hsl(var(--secondary));
+  padding: .1rem .4rem;
+  border-radius: .35rem;
+  font-size: .9em;
+  direction: ltr;
+  display: inline-block;
+}
+.rich-editor .ProseMirror pre code { background: transparent; padding: 0; color: inherit; }
+.rich-editor .ProseMirror img {
+  max-width: 100%;
+  border-radius: .75rem;
+  margin: 1rem auto;
+  display: block;
+  cursor: default;
+}
+.rich-editor .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--digi);
+  outline-offset: 2px;
+}
+.rich-editor .ProseMirror a { color: var(--digi); text-decoration: underline; text-underline-offset: 3px; }
+.rich-editor .ProseMirror hr {
+  border: none;
+  border-top: 1px dashed hsl(var(--border));
+  margin: 1.4rem 0;
+}
+/* جدول داخل ویرایشگر */
+.rich-editor .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1rem 0;
+  overflow: hidden;
+}
+.rich-editor .ProseMirror td,
+.rich-editor .ProseMirror th {
+  border: 1px solid hsl(var(--border));
+  padding: 7px 11px;
+  vertical-align: top;
+  min-width: 3rem;
+  position: relative;
+  font-size: .9em;
+  line-height: 1.9;
+}
+.rich-editor .ProseMirror th {
+  background: hsl(var(--secondary));
+  font-weight: 700;
+  text-align: center;
+}
+.rich-editor .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--digi) / .12);
+  pointer-events: none;
+}
+.rich-editor .ProseMirror .column-resize-handle { display: none; }
+/* Placeholder — نسخه RTL */
+.rich-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: hsl(var(--muted-foreground) / .65);
+  float: right;
+  height: 0;
+  pointer-events: none;
+  width: 100%;
+}
+
+/* ============================================================
+   حذف دکمه شناور Next.js Dev Tools (مثلث ▲ / N)
+   — در حالت dev روی صفحه دیده می‌شد و شبیه یک فلش مزاحم بود؛
+   در build نهایی به هر حال رندر نمی‌شود.
+   ============================================================ */
+nextjs-portal {
+  display: none !important;
+}
+
+/* ============================================================
+   انیمیشن‌های صفحه‌ساز و بنرهای صفحه اصلی (پلاگین صفحه‌ساز)
+   ============================================================ */
+
+/* درخشش عبوری نور روی بنرها (shimmer) */
+.banner-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 255, 255, 0.22) 52%,
+    transparent 70%
+  );
+  transform: translateX(-130%);
+  animation: banner-sweep 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes banner-sweep {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+
+/* گرادیان متحرک — نوار دعوت به اقدام */
+.digi-gradient-anim {
+  background: linear-gradient(-45deg, #ef4056, #ff7a8a, #ef4056, #d92662);
+  background-size: 300% 300%;
+  animation: gradient-move 7s ease infinite;
+}
+@keyframes gradient-move {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* شناور ملایم آیتم‌ها */
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.animate-float-soft {
+  animation: float-soft 5s ease-in-out infinite;
+}
+
+/* اسکیلتون براق برای بلوک‌های در حال لود صفحه‌ساز */
+@keyframes block-skeleton {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.block-skeleton {
+  background: linear-gradient(90deg, var(--secondary) 25%, var(--muted) 50%, var(--secondary) 75%);
+  background-size: 200% 100%;
+  animation: block-skeleton 1.4s infinite;
+}

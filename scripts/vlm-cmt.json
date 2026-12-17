@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، در این بخش نظرات کاربران به همراه نام کاربر، عنوان نوشته مربوطه و دکمه‌های عملیات (مانند حذف ویرایش) به وضوح نمایش داده شده‌اند.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177485,
+  "id": "20260923233123e38450cedec14fb9",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "20260923233123e38450cedec14fb9",
+  "usage": {
+    "completion_tokens": 52,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1733,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1785
+  }
+}

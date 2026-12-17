@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، سؤالات لیست آکاردئونی و همچنین متن پاسخ بازشده در بخش پایین صفحه کاملاً صحیح، واضح و خوانا به نظر می‌رسند. فونت و چیدمان متن‌ها به گونه‌ای است که کاربر به راحتی می‌تواند اطلاعات مورد نیاز برای عیب‌یابی را مطالعه کند.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177265,
+  "id": "202609232327408b85933189004066",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "202609232327408b85933189004066",
+  "usage": {
+    "completion_tokens": 90,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 3417,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 3507
+  }
+}

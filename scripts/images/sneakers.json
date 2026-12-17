@@ -1,0 +1,44 @@
+{
+  "success": true,
+  "query": "running sneakers sport shoes product photo white background",
+  "count": 5,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/98830ecf6d9e.jpg",
+      "caption": "",
+      "source": "Amazon.de",
+      "original_width": "1372px",
+      "original_height": "900px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d9e755033554.png",
+      "caption": "",
+      "source": "Nike",
+      "original_width": "1872px",
+      "original_height": "2340px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/60686de2bfd2.jpg",
+      "caption": "",
+      "source": "DepositPhotos",
+      "original_width": "1600px",
+      "original_height": "1167px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/5340f67c53f9.jpg",
+      "caption": "",
+      "source": "eBay",
+      "original_width": "903px",
+      "original_height": "1200px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b6b2fa934813.jpg",
+      "caption": "",
+      "source": "PUMA",
+      "original_width": "2000px",
+      "original_height": "2000px"
+    }
+  ]
+}

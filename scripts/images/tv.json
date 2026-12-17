@@ -1,0 +1,40 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "television product photo"
+✅ Got 4 images
+{
+  "success": true,
+  "query": "television product photo",
+  "count": 4,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/4d8a2a3474d5.jpg",
+      "caption": "",
+      "source": "Popular Mechanics",
+      "original_width": "1000px",
+      "original_height": "1000px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/36bfb6e720a4.png",
+      "caption": "",
+      "source": "Consumer Reports",
+      "original_width": "1053px",
+      "original_height": "768px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0d9fcb988bc1.jpg",
+      "caption": "",
+      "source": "TechRadar",
+      "original_width": "2048px",
+      "original_height": "1152px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/efdf54488de5.png",
+      "caption": "",
+      "source": "awall",
+      "original_width": "1024px",
+      "original_height": "1024px"
+    }
+  ]
+}

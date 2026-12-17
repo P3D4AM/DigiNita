@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "بله، در این نمای ماژول بلاگ، لیست دسته‌ها به همراه آیکن و رنگ مخصوص هر کدام (مانند فناوری، موبایل، گیمینگ) به صورت کارت‌های آماری نمایش داده می‌شوند. همچنین دکمه قرمز رنگ «دسته جدید» برای افزودن دسته در بالای صفحه و همچنین در منوی کناری سمت راست قابل مشاهده است.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1790177472,
+  "id": "2026092323310998d92e3fc1634ef1",
+  "model": "glm-5v-turbo",
+  "object": "chat.completion",
+  "request_id": "2026092323310998d92e3fc1634ef1",
+  "usage": {
+    "completion_tokens": 102,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "prompt_tokens": 1748,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1850
+  }
+}

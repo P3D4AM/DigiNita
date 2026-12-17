@@ -1,0 +1,51 @@
+{
+  "success": true,
+  "query": "laptop computer product photo on white background",
+  "count": 6,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0d366d88d572.jpg",
+      "caption": "",
+      "source": "Unsplash",
+      "original_width": "3000px",
+      "original_height": "2002px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/00c116073fa6.jpg",
+      "caption": "",
+      "source": "WIRED",
+      "original_width": "2400px",
+      "original_height": "1600px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7ce919c627cd.jpg",
+      "caption": "",
+      "source": "Posters Ireland, Art Prints and Wall Murals",
+      "original_width": "1000px",
+      "original_height": "833px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/718e3b4277cb.jpg",
+      "caption": "",
+      "source": "DepositPhotos",
+      "original_width": "1600px",
+      "original_height": "1060px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/53f80b7f1d27.png",
+      "caption": "",
+      "source": "Shopify",
+      "original_width": "1848px",
+      "original_height": "782px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/31902eaf629e.jpg",
+      "caption": "",
+      "source": "Creatsy",
+      "original_width": "1160px",
+      "original_height": "772px"
+    }
+  ]
+}
