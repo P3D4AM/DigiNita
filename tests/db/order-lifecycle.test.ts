@@ -46,7 +46,7 @@ let adminOrdersPATCH: (req: NextRequest) => Promise<Response>;
 let nextGatewayOrderIdSeen = 0;
 
 beforeAll(async () => {
-  execSync("bunx prisma db push --skip-generate --accept-data-loss", {
+  execSync("bunx prisma migrate deploy", {
     cwd: ROOT,
     env: { ...process.env },
     stdio: "pipe",

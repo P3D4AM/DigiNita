@@ -39,7 +39,7 @@ if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
   powershell -NoProfile -Command "irm bun.sh/install.ps1 | iex"
   $env:Path += ";$env:USERPROFILE\.bun\bin"
 }
-if (Get-Command bun -ErrorAction SilentlyContinue) { Ok "Bun $(bun --version)" } else { Fail "Bun نصب نشد — از npm استفاده کنید: npm install && npx prisma db push && npm run dev" }
+if (Get-Command bun -ErrorAction SilentlyContinue) { Ok "Bun $(bun --version)" } else { Fail "Bun نصب نشد — از npm استفاده کنید: npm install && npx prisma migrate deploy && npm run dev" }
 
 # ---------- ۲) وابستگی‌ها ----------
 Step "۲/۶ — نصب وابستگی‌ها"
@@ -66,7 +66,7 @@ if ($ResetDb) {
   if (Test-Path "db\custom.db") { Remove-Item "db\custom.db" -Force }
 }
 if ((-not (Test-Path "db\custom.db")) -or ((Get-Item "db\custom.db" -ErrorAction SilentlyContinue).Length -eq 0)) {
-  bun run db:push
+  bun run db:migrate
   bun run scripts/seed.ts
   bun run scripts/seed-blog.ts
   Ok "دیتابیس ساخته شد + داده نمونه (محصولات/بلاگ)"

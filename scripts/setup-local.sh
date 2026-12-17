@@ -81,7 +81,7 @@ if [ "$RESET_DB" = "1" ]; then
 fi
 
 if [ ! -f db/custom.db ] || [ ! -s db/custom.db ]; then
-  bun run db:push
+  bun run db:migrate
   bun run scripts/seed.ts
   bun run scripts/seed-blog.ts
   ok "دیتابیس ساخته شد + داده نمونه (محصولات/بلاگ)"

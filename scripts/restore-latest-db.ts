@@ -58,7 +58,7 @@ function counts(): string {
 
 if (fromGit() || fromBackups()) {
   console.log('شمارش رکوردها:', counts());
-  console.log('⚠️  اگر schema تغییر کرده: bunx prisma db push && bun run scripts/backup/reconcile-ledger.ts');
+  console.log('⚠️  اگر schema تغییر کرده: bun run db:migrate && bun run scripts/backup/reconcile-ledger.ts');
 } else {
   console.error('❌ هیچ منبع بازیابی‌ای پیدا نشد (نه git snapshot، نه backup)');
   process.exit(1);

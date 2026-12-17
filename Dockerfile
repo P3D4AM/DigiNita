@@ -42,16 +42,19 @@ RUN addgroup --system --gid 1001 digistore \
 COPY --from=build --chown=digistore:digistore /app/.next/standalone ./
 COPY --from=build --chown=digistore:digistore /app/.next/static ./.next/static
 COPY --from=build --chown=digistore:digistore /app/public ./public
-# ابزار دیتابیس برای init اولیه (prisma CLI + اسکریپت‌های seed + سورس lib)
+# ابزار دیتابیس برای init اولیه (prisma CLI + اسکیمای هر دو Provider + migrationها)
 COPY --from=build --chown=digistore:digistore /app/node_modules ./node_modules
 COPY --from=build --chown=digistore:digistore /app/prisma ./prisma
+COPY --from=build --chown=digistore:digistore /app/prisma-pg ./prisma-pg
 COPY --from=build --chown=digistore:digistore /app/scripts ./scripts
 COPY --from=build --chown=digistore:digistore /app/src/lib ./src/lib
 COPY --from=build --chown=digistore:digistore /app/package.json ./package.json
 COPY --from=build --chown=digistore:digistore /app/bun.lock ./bun.lock
 
 # پوشه دیتابیس (volume) + دسترسی
-RUN mkdir -p /app/db && chown -R digistore:digistore /app/db
+RUN mkdir -p /app/db /app/backups \
+ && chown -R digistore:digistore /app/db /app/backups \
+ && chown -R digistore:digistore /app/public
 VOLUME ["/app/db"]
 
 USER digistore

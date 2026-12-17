@@ -205,11 +205,11 @@ bun install 2>/dev/null || npm install
 ok "وابستگی‌ها نصب شدند"
 
 if [ "\$DB_ENGINE" = "postgres" ]; then
-  # کلاینت Prisma با اسکیمای PostgreSQL تولید و اسکیما اعمال می‌شود
-  bunx prisma generate --schema prisma/schema-pg.prisma >/dev/null 2>&1
-  bunx prisma db push --schema prisma/schema-pg.prisma --skip-generate >/dev/null 2>&1 \
-    || npx prisma db push --schema prisma/schema-pg.prisma --skip-generate
-  ok "اسکیمای PostgreSQL اعمال شد"
+  # کلاینت Prisma با اسکیمای PostgreSQL تولید و Migrationهای نسخه‌بندی‌شده اعمال می‌شود
+  bunx prisma generate --schema prisma-pg/schema.prisma >/dev/null 2>&1
+  bun run db:migrate >/dev/null 2>&1 \
+    || DATABASE_URL="\$DB_URL" bunx prisma migrate deploy --schema prisma-pg/schema.prisma
+  ok "اسکیمای PostgreSQL از مسیر Migration اعمال شد"
   # انتقال داده‌های SQLite باندل‌شده (نمونه/پیش‌فرض) به PostgreSQL
   if [ -f db/custom.db ] && [ -s db/custom.db ]; then
     PG_URL="\$DB_URL" SQLITE_URL="file:\$APP_DIR/db/custom.db" bun run scripts/migrate-to-pg.ts 2>&1 | tail -1 || true
@@ -217,8 +217,13 @@ if [ "\$DB_ENGINE" = "postgres" ]; then
   fi
 else
   if [ ! -f db/custom.db ] || [ ! -s db/custom.db ]; then
-    bun run db:push >/dev/null 2>&1 || npx prisma db push
-    ok "دیتابیس ساخته شد (SQLite)"
+    bun run db:migrate >/dev/null 2>&1 \
+      || DATABASE_URL="\$DB_URL" npx prisma migrate deploy
+    ok "دیتابیس از مسیر Migration ساخته شد (SQLite)"
+  else
+    # دیتابیس موجود (نصب مجدد/ارتقا) — همان مسیر امن Migration/Upgrade:
+    bun run db:migrate || DATABASE_URL="\$DB_URL" npx prisma migrate deploy
+    ok "دیتابیس موجود از مسیر ارتقای امن Migration بررسی/ارتقا یافت (بدون Reset)"
   fi
 fi
 
@@ -548,8 +553,11 @@ if (Get-Command bun -ErrorAction SilentlyContinue) { bun install } else { npm in
 Ok "وابستگی‌ها نصب شدند"
 
 if (-not (Test-Path "db/custom.db") -or (Get-Item "db/custom.db").Length -eq 0) {
-    if (Get-Command bun -ErrorAction SilentlyContinue) { bun run db:push } else { npx prisma db push }
-    Ok "دیتابیس ساخته شد"
+    if (Get-Command bun -ErrorAction SilentlyContinue) { bun run db:migrate } else { npx prisma migrate deploy }
+    Ok "دیتابیس از مسیر Migration ساخته شد"
+} else {
+    if (Get-Command bun -ErrorAction SilentlyContinue) { bun run db:migrate } else { npx prisma migrate deploy }
+    Ok "دیتابیس موجود از مسیر ارتقای امن Migration بررسی شد (بدون Reset)"
 }
 
 # داده نمونه (فقط دفعه اول)
@@ -716,7 +724,7 @@ npm install
 # ۲) کلیدهای امنیتی + دیتابیس + داده نمونه + مدیر (همه یکجا)
 npx prisma generate
 npm run setup:env
-npm run db:push
+npm run db:migrate
 npx tsx scripts/seed.ts
 npx tsx scripts/seed-blog.ts
 npx tsx scripts/seed-admin.ts
@@ -750,8 +758,8 @@ bun install
 # ۲) کلیدهای امنیتی (JWT/WS) — اگر .env ندارید اجباری است
 bun run setup:env
 
-# ۳) ساخت دیتابیس + داده نمونه (اگر دیتابیس دارید رد شوید)
-bun run db:push
+# ۳) ساخت دیتابیس از مسیر Migration + داده نمونه (اگر دیتابیس دارید همین دستور ارتقای امن است)
+bun run db:migrate
 bun run scripts/seed.ts
 bun run scripts/seed-blog.ts
 
@@ -890,7 +898,7 @@ fi
 # ---------- ۳) دیتابیس + مدیر ----------
 echo "▸ ۳/۴ — دیتابیس SQLite + داده نمونه + مدیر"
 export \$(cat .env | xargs)
-npx prisma db push --skip-generate 2>/dev/null || npx prisma db push
+npx prisma migrate deploy
 if [ ! -s "\$HOME/db/custom.db" ] && [ ! -s db/custom.db ]; then
   npx tsx scripts/seed.ts
   npx tsx scripts/seed-blog.ts || true

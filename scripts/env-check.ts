@@ -49,7 +49,7 @@ if (isProd) {
 
   // دیتابیس: SQLite در production توصیه نمی‌شود
   if ((process.env.DATABASE_URL || "").startsWith("file:")) {
-    warns.push("DATABASE_URL روی SQLite است — برای بار واقعی PostgreSQL توصیه می‌شود (prisma/schema-pg.prisma)");
+    warns.push("DATABASE_URL روی SQLite است — برای بار واقعی PostgreSQL توصیه می‌شود (prisma-pg/schema.prisma + bun run db:migrate)");
   }
 
   // Redis برای rate-limit توزیع‌شده

@@ -1,23 +1,67 @@
-# راهنمای Backup و Restore — دیجی‌استور (Phase 7.6)
+# راهنمای Backup و Restore — دیجی‌استور (فاز ۳)
 
 ## فلسفه
 
 > **Backup بدون Restore Test تقریباً نصف Backup است.**
+> **Backup بدون کلیدهای رمزنگاری، نصف Backup است.**
 
-یک نسخه پشتیبان تا وقتی «در محیط تمیز بازیابی و راستی‌آزمایی نشده» فقط یک فایل امیدوارکننده است.
-این بسته سه ابزار دارد:
+یک نسخه پشتیبان تا وقتی «در محیط تمیز بازیابی و راستی‌آزمایی نشده» فقط
+یک فایل امیدوارکننده است؛ و اگر کلیدهای رمزنگاری (JWT/ENCRYPTION) گم
+شده باشند، دیتابیس بازیابی‌شده عملاً غیرقابل استفاده است.
+
+## سه ابزار
 
 | ابزار | کار | فرمان |
 |---|---|---|
-| `backup.ts` | گرفتن نسخه + sha256 + چرخش خودکار | `bun scripts/backup/backup.ts <daily\|weekly\|monthly\|adhoc>` |
-| `restore-test.ts` | بازیابی در محیط ایزوله + ۱۶ بررسی سلامت | `bun scripts/backup/restore-test.ts [فایل]` |
-| `restore.sh` | بازیابی واقعی (با تأیید صریح) | `bash scripts/backup/restore.sh <فایل> [--target URL] --yes` |
+| `backup.ts` | گرفتن نسخه (دیتابیس + رسانه + manifest) | `bun scripts/backup/backup.ts <daily\|weekly\|monthly\|adhoc>` |
+| `restore-test.ts` | بازیابی ایزوله + ۳۰+ بررسی سلامت | `bun scripts/backup/restore-test.ts [فایل]` |
+| `restore.sh` | بازیابی واقعی (با تأیید صریح) | `bash scripts/backup/restore.sh <فایل> [--media <tar>] [--target URL] --yes` |
 
 سیاست نگهداری: **daily = ۷ نسخه | weekly = ۴ نسخه | monthly = ۱۲ نسخه | adhoc = بی‌نهایت**
 
-هر دو backend پشتیبانی می‌شود:
-- **SQLite** (`file:...`): `VACUUM INTO` — کپی تراکنشیِ سازگار حتی وسط نوشتن اپ + `integrity_check` روی خود فایل خروجی
-- **PostgreSQL**: `pg_dump -Fc` (فرمت custom فشرده) + بازیابی با `pg_restore --clean --if-exists`
+## هر نسخه پشتیبان شامل چیست؟
+
+```
+digistore-<timestamp>.db|dump      ← دیتابیس (+ .sha256 + .meta.json)
+digistore-media-<timestamp>.tar.gz ← کل public/uploads (+ .sha256)
+```
+
+- **SQLite**: `VACUUM INTO` — کپی تراکنشیِ سازگار حتی وسط نوشتنِ اپ؛
+  وضعیت WAL خودکار حل می‌شود (خروجی DB کامل و مستقل است) +
+  `integrity_check` روی خود فایل خروجی.
+- **PostgreSQL**: `pg_dump -Fc` (فرمت custom فشرده) + اعتبارسنجی با
+  `pg_restore --list` + بازیابی با `pg_restore --clean --if-exists`.
+- **رسانه‌ها**: tar.gz از `public/uploads` — بدون آن، تصاویر محصولات/
+  نظرات/آپلودها بعد از Restore گم می‌شوند.
+- **meta.json** (شناسنامه نسخه): زمان (UTC)، حجم، sha256، **نسخه Schema**
+  (آخرین Migration اعمال‌شده)، نسخه اپ، شمارش رکوردهای کلیدی
+  (User/Product/Order/Payment/…)، تعداد فایل رسانه.
+
+### شناسایی Backup خراب/ناقص
+
+- `.sha256` کنار هر فایل — عدم تطابق = فایل خراب/دستکاری‌شده → رد می‌شود.
+- `restore-test.ts` بازیابی را در محیط ایزوله انجام می‌دهد؛ اگر
+  integrity_check یا هر بررسی دیگری قرمز شود، همان‌جا اعلام می‌شود.
+- شمارش رکوردهای متا با دیتابیس Restore شده مقایسه می‌شود —
+  نسخه ناقص (مثلاً pg_dump ناتمام) همین‌جا لو می‌رود.
+
+## ⚠️ کلیدهای رمزنگاری — خارج از Backup
+
+این مقادیر **هرگز** در فایل Backup ذخیره نمی‌شوند (نه به‌صورت خام و نه
+افشانده). متا فقط «نام» آن‌ها را فهرست می‌کند. برای Restore کامل به این‌ها
+نیازید؛ آن‌ها را در **جای امن جداگانه** نگه دارید (Password Manager /
+Vault / Docker Secret):
+
+| کلید | نقش | اگر گم شود |
+|---|---|---|
+| `JWT_SECRET` | امضای Session/Token | همه Loginها باطل؛ کاربران باید دوباره وارد شوند |
+| `WS_INTERNAL_SECRET` | احراز سرویس Realtime | چت/اعلان زنده کار نمی‌کند |
+| `ENCRYPTION_KEY` | رمزنگاری AES-256-GCM اطلاعات درگاه‌های پرداخت **ذخیره‌شده در DB** | کارت/کلیدهای درگاه در پنل ادمین قابل خواندن نیستند و باید دوباره تنظیم شوند |
+| کلیدهای درگاه (`MELLAT_*` و…) | اتصال پرداخت | باید دوباره از پنل تنظیم شوند |
+
+> نحوه صحیح: `ENCRYPTION_KEY` مستقل تولید کنید (`openssl rand -hex 32`)،
+> در Secret Manager ذخیره کنید و در فایل `.env` سرویس تزریق کنید.
+> **کلیدِ در Git = کلیدِ لو رفته.**
 
 ## زمان‌بندی (crontab)
 
@@ -32,7 +76,7 @@
 0 5 1 * *  cd /srv/digistore && bun scripts/backup/backup.ts monthly >> backups/cron.log 2>&1
 
 # دوم هر ماه — تست بازیابی خودکار (روی نسخه روزانه)
-0 6 2 * *  cd /srv/digistore && bun scripts/backup/restore-test.ts >> backups/cron.log 2>&1
+0 6 2 * *  cd /srv/digistore && bun scripts/backup/restore-test.ts   >> backups/cron.log 2>&1
 ```
 
 > اگر اپ با PostgreSQL اجرا می‌شود و باینری‌ها در PATH نیستند:
@@ -44,11 +88,13 @@
 
 ```
 آخرین نسخه پشتیبان (یا فایل داده‌شده)
-   ↓ sha256 راستی‌آزمایی
+   ↓ sha256 دیتابیس + رسانه راستی‌آزمایی
    ↓ بازیابی در محیط تمیز (temp SQLite / دیتابیس scratch در PG)
-   ↓ ۱۶ بررسی: integrity_check، جدول‌ها، شمارش‌ها، وجود ادمین،
-   │   هش argon2 رمز ادمین، نبود OrderItem یتیم،
-   │   سازگاری دفتر کل کیف پول با مانده‌ها
+   ↓ بررسی‌ها: integrity_check، جدول‌ها، شمارش‌ها (مقایسه با meta)،
+   │   وجود ادمین، هش argon2، نبود اقلام/پرداخت یتیم، سازگاری
+   │   دفتر کل کیف پول، نسخه Schema == آخرین Migration،
+   │   اتصال «برنامه» (PrismaClient) به DB بازیابی‌شده،
+   │   پیمایش روابط سفارش↔اقلام↔پرداخت، استخراج رسانه‌ها
    ↓ پاکسازی محیط تست
    → PASS / FAIL با کد خروج
 ```
@@ -56,38 +102,57 @@
 خروجی نمونه:
 
 ```
-✅ PASS — 16/16 بررسی سبز (این نسخه پشتیبان قابل اعتماد است)
+✅ PASS — 31/31 بررسی سبز (این نسخه پشتیبان قابل اعتماد است)
 ```
+
+## بازیابی واقعی
+
+```bash
+# SQLite — دیتابیس اصلی (نیازمند --yes + بکاپ ایمنی خودکار + پاک‌سازی WAL)
+bash scripts/backup/restore.sh backups/daily/digistore-....db \
+     --media backups/daily/digistore-media-....tar.gz --yes
+
+# یا روی مقصد دیگر (staging/سرور تمیز)
+bash scripts/backup/restore.sh backups/daily/digistore-....db \
+     --target file:/srv/digistore/db/custom.db --yes
+
+# PostgreSQL
+bash scripts/backup/restore.sh backups/daily/digistore-....dump \
+     --target postgresql://user:pass@newhost:5432/digistore --yes
+```
+
+رفتار ایمن `restore.sh`:
+
+- بدون `--yes` **هرگز** روی دیتابیس/رسانه مقصد نمی‌نویسد.
+- قبل از بازنویسی، از وضعیت فعلی **بکاپ ایمنی** می‌گیرد
+  (`.pre-restore-*` / `backups/pre-restore/`).
+- در SQLite، فایل‌های `-wal`/`-shm` بعد از restore حذف می‌شوند تا
+  اتصال‌های کهنه state خراب نخوانند — سرور را ری‌استرت کنید.
+- فایل رسانه اگر پیدا شود (همان timestamp) خودکار همراه بازیابی می‌شود؛
+  با `--media` صریح و `--media-dir` مسیر مقصد قابل کنترل است.
 
 ## مانور ماهانه کامل (دستی — ۳۰ دقیقه)
 
 حداقل ماهی یک‌بار، کل سناریوی فاجعه را از اول تا آخر تمرین کنید:
 
-1. **Backup تازه بگیرید:**
-   ```bash
-   bun scripts/backup/backup.ts adhoc
-   ```
-2. **فایل را به یک سرور/پوشه دیگر کپی کنید** (تست جدایی فیزیکی — بکاپ روی همان دیسکِ دیتابیس، بکاپ نیست).
-3. **سرور تمیز آماده کنید** (VM/container تازه، بدون دیتابیس قبلی).
-4. **Restore کنید:**
-   ```bash
-   # SQLite
-   bash scripts/backup/restore.sh backups/adhoc/digistore-....db --target file:/srv/digistore/db/custom.db --yes
-   # PostgreSQL
-   bash scripts/backup/restore.sh backups/adhoc/digistore-....dump \
-        --target postgresql://user:pass@newhost:5432/digistore --yes
-   ```
-5. **اپ را روی آن سرور بالا بیاورید** (`npm run build && npm start`) و این‌ها را چک کنید:
-   - ورود ادمین کار می‌کند
-   - صفحه محصول/دسته رندر می‌شود
-   - یک سفارش آزمایشی ثبت و پرداخت می‌شود
-   - کیف پول و دفتر کل سازگارند (`bun scripts/backup/restore-test.ts` روی همان فایل)
-6. **زمان کل را یادداشت کنید** — این عدد، RTO (هدف زمان بازیابی) شماست.
-7. سرور مانور را حذف کنید.
+1. **Backup تازه:** `bun scripts/backup/backup.ts adhoc`
+2. **فایل‌ها را به سرور/پوشه دیگر کپی کنید** (بکاپ روی همان دیسکِ دیتابیس، بکاپ نیست).
+3. **کلیدها را از Vault بازیابی کنید** (JWT/ENCRYPTION/WS).
+4. **سرور تمیز آماده کنید** (VM/container تازه، بدون دیتابیس قبلی) و `.env`
+   را با همان کلیدها بنویسید.
+5. **Restore کنید** (فرمان بالا) و اپ را بالا بیاورید.
+6. **چک‌لیست:** ورود ادمین، رندر محصول/دسته، ثبت سفارش آزمایشی، تصاویر
+   آپلودی کاربران، سازگاری کیف پول (`bun scripts/backup/restore-test.ts <فایل>`).
+7. **زمان کل را یادداشت کنید** — این عدد، RTO شماست.
+8. سرور مانور را حذف کنید.
 
 ## نقاط مهم
 
-- `restore.sh` بدون `--yes` هرگز روی دیتابیس مقصد نمی‌نویسد و قبل از بازنویسی، از وضعیت فعلی **بکاپ ایمنی** می‌گیرد (فایل `.pre-restore-*`).
-- در SQLite، فایل‌های `wal`/`shm` بعد از restore حذف می‌شوند تا اتصال‌های کهنه state خراب نخوانند — سرور را ری‌استرت کنید.
-- `scripts/backup/reconcile-ledger.ts` نامغیورت مالی (مجموع دفتر کل = مانده) را برقرار می‌کند؛ تست restore همین را هم چک می‌کند.
-- کلید `BACKUP_DIR` (env) می‌تواند مقصد بکاپ را به دیسک/مانت جدا منتقل کند — استفاده از آن به‌شدت توصیه می‌شود.
+- `BACKUP_DIR` (env) مقصد بکاپ را به دیسک/مانت جدا منتقل می‌کند — به‌شدت توصیه می‌شود.
+  در Docker، volume `digistore-backups` روی `/app/backups` مانت شده است.
+- Migration قبل از هر ارتقا هم **خودکار** در `BACKUP_DIR/pre-migrate/`
+  Backup می‌گیرد (`docs/MIGRATIONS.md`).
+- `scripts/backup/reconcile-ledger.ts` نامغیورت مالی (مجموع دفتر کل = مانده)
+  را برقرار می‌کند؛ تست restore همین را هم چک می‌کند.
+- برای Restore کامل علاوه بر فایل‌ها به کلیدهای رمزنگاری نیاز دارید —
+  بخش «کلیدهای رمزنگاری» همین سند.

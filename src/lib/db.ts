@@ -5,7 +5,7 @@ import { PrismaClient } from '@prisma/client'
    - در سندباکس dev و در بسته دیپلوی (FC)، DATABASE_URL همیشه
      به فایل SQLite (file:...) اشاره دارد و توسط dev.sh/start.sh
      پلتفرم تنظیم می‌شود.
-   - برای استقرار روی VPS با PostgreSQL: اسکیمای prisma/schema-pg.prisma
+   - برای استقرار روی VPS با PostgreSQL: اسکیمای prisma-pg/schema.prisma
      و راهنمای ویزارد نصب («نصب و راه‌اندازی CMS») استفاده شود.
    ============================================================ */
 

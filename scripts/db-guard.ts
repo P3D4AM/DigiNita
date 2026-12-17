@@ -108,10 +108,10 @@ function main() {
     if (s.restore()) {
       log(`✅ بازیابی شد از: ${s.label}`);
       try {
-        execSync("bunx prisma db push --skip-generate", { stdio: "ignore" });
-        log("✅ schema همگام شد (prisma db push)");
+        execSync("bunx prisma migrate deploy", { stdio: "ignore" });
+        log("✅ schema از مسیر Migration ارتقا یافت (migrate deploy)");
       } catch {
-        log("⚠️  همگام‌سازی schema ناموفق — دستی اجرا کنید: bunx prisma db push");
+        log("⚠️  ارتقای Migration ناموفق — دستی اجرا کنید: bun run db:migrate");
       }
       log(`محصولات: ${productCount(DB)} — سرور بالا می‌آید.`);
       return;

@@ -66,7 +66,7 @@ npm run dev          # http://localhost:3000
 
 ```bash
 rm db/custom.db
-npm run db:push
+npm run db:migrate   # ساخت دیتابیس از مسیر Migration استاندارد (docs/MIGRATIONS.md)
 bun run scripts/seed.ts && bun run scripts/seed-blog.ts
 ADMIN_PHONE=09121234567 ADMIN_PASSWORD='<رمز قوی حداقل ۱۰ کاراکتر>' bun run scripts/seed-admin.ts
 ```
@@ -207,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-local.ps1 -Prod -NoRealti
 1. cPanel → **Setup Node.js App** → Create Application (Node 20+، ریشه `digistore`، دامنه)
 2. سورس این بسته را (بدون `node_modules`) در پوشه اپ آپلود کنید
 3. در صفحه Node.js App روی **Run NPM Install** بزنید
-4. از ترمینال cPanel: `npm run setup:env` و در صورت دیتابیس خالی `npm run db:push`
+4. از ترمینال cPanel: `npm run setup:env` و در صورت دیتابیس خالی `npm run db:migrate` (یا ارتقای ایمن نسخه موجود — همان دستور)
 5. Startup file را روی `.next/standalone/server.js` بگذارید و اپ را Restart کنید
 6. اگر منابع هاست برای `npm run build` کافی نبود، روی لوکال بیلد بگیرید و فقط `.next/standalone` را آپلود کنید
 
@@ -230,12 +230,13 @@ bun run scripts/migrate-to-pg.ts               # انتقال داده از SQLi
 **بکاپ و بازیابی:**
 
 ```bash
-npm run backup                  # بکاپ روزانه (نگهداری ۷ نسخه)
+npm run backup                  # بکاپ روزانه (دیتابیس + رسانه‌ها — نگهداری ۷ نسخه)
 bun scripts/backup/backup.ts adhoc   # بکاپ بدون حذف قدیمی‌ها
-bash scripts/backup/restore.sh  # بازیابی آخرین بکاپ
+bash scripts/backup/restore.sh  # بازیابی آخرین بکاپ (دیتابیس + رسانه با --yes)
+bun scripts/backup/restore-test.ts   # تست بازیابی ایزوله + ۳۰+ بررسی سلامت
 ```
 
-جزئیات بیشتر: `docs/BACKUP.md` — ضمناً اگر `db/custom.db` پاک/خالی شود، هنگام `npm run dev` به‌طور خودکار از بکاپ‌ها بازیابی می‌شود (db-guard).
+جزئیات بیشتر: `docs/BACKUP.md` و `docs/MIGRATIONS.md` — ضمناً اگر `db/custom.db` پاک/خالی شود، هنگام `npm run dev` به‌طور خودکار از بکاپ‌ها بازیابی می‌شود (db-guard).
 
 ---
 
@@ -251,10 +252,12 @@ bash scripts/backup/restore.sh  # بازیابی آخرین بکاپ
 │   │   └── ui/               # کامپوننت‌های shadcn/ui
 │   ├── lib/                  # منطق کسب‌وکار (پرداخت، سئو، پیامک، ایمیل، امنیت…)
 │   └── store/                # وضعیت Zustand
-├── prisma/                   # اسکیمای Prisma (SQLite + PostgreSQL)
+├── prisma/                   # اسکیمای SQLite + پوشه migrations (نسخه‌بندی‌شده)
+├── prisma-pg/                # اسکیمای PostgreSQL + migrations مستقل
 ├── db/custom.db              # دیتابیس (با داده کامل)
 ├── scripts/                  # راه‌اندازی، seed، بکاپ، تست
 │   ├── setup-local.sh/.ps1   # نصب یک‌کلیکی لوکال
+│   ├── db/                   # Migration Runner امن (migrate/push-dev/reset-dev)
 │   └── backup/               # سیستم بکاپ/بازیابی
 ├── mini-services/realtime/   # سرویس چت/اعلان زنده (Socket.io)
 ├── docker/ + Dockerfile + docker-compose.yml

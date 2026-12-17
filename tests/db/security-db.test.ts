@@ -37,7 +37,7 @@ const STRONG_PHONE = "09120000001";
 const STRONG_PASSWORD = "StrongPass!1404";
 
 beforeAll(async () => {
-  execSync("bunx prisma db push --skip-generate --accept-data-loss", {
+  execSync("bunx prisma migrate deploy", {
     cwd: ROOT,
     env: { ...process.env },
     stdio: "pipe",

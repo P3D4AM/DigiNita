@@ -37,8 +37,14 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_PHONE_FILE: ${ADMIN_PHONE_FILE:-}
       ADMIN_PASSWORD_FILE: ${ADMIN_PASSWORD_FILE:-}
+      # مقصد Backup (داخل volume مانا)؛ Migration قبل از ارتقا اینجا Backup می‌گیرد
+      BACKUP_DIR: /app/backups
     volumes:
       - digistore-data:/app/db
+      # رسانه‌های آپلودی کاربران (برای Restore کامل الزامی است — فاز ۳)
+      - digistore-uploads:/app/public/uploads
+      # خروجی Backup روی volume مانا (توصیه‌شده؛ BACKUP_DIR قابل تغییر است)
+      - digistore-backups:/app/backups
     depends_on:
       realtime:
         condition: service_started
@@ -64,3 +70,7 @@ services:
 volumes:
   digistore-data:
     name: digistore-data
+  digistore-uploads:
+    name: digistore-uploads
+  digistore-backups:
+    name: digistore-backups
