@@ -394,7 +394,8 @@ bun run dev</span>
     <div class="step">
       <div class="st">ورود اول و تست نهایی</div>
       <div class="sd">با حساب مدیر وارد شوید تا داشبورد ۲۳ ماژولی را ببینید و یک سفارش آزمایشی ثبت کنید. اگر زنگ اعلان‌ها عدد نشان می‌دهد و چت باز می‌شود، یعنی تمام اجزا سالم نصب شده‌اند:<br>
-      <span class="cmd"><span class="p"># مدیر:  09129999999  /  admin1234</span>
+      <span class="cmd"><span class="p"># مدیر:  با ADMIN_PHONE / ADMIN_PASSWORD از Secret (بدون رمز پیش‌فرض)</span>
+<span class="p">#       ADMIN_PHONE=... ADMIN_PASSWORD=... bun scripts/seed-admin.ts</span>
 <span class="p"># فروشنده: 09121112222  /  vendor1234</span>
 <span class="p"># کاربر:  09121234567  /  demo1234</span></span></div>
     </div>
@@ -553,7 +554,7 @@ bun run start <span class="p"># بدون هات-ریلود، پایدار و س�
       <tr>
         <td>ورود مدیر کار نمی‌کند یا «دسترسی ندارید» می‌دهد</td>
         <td>حساب مدیر ساخته نشده یا نقشش admin نیست</td>
-        <td>اجرای <code>bun scripts/seed-admin.ts</code> و ورود با 09129999999 / admin1234</td>
+        <td>اجرای <code>ADMIN_PHONE=... ADMIN_PASSWORD=... bun scripts/seed-admin.ts</code> و ورود با همان مقادیر</td>
       </tr>
       <tr>
         <td>تصاویر آپلودی در فروشگاه نمایش داده نمی‌شوند</td>
@@ -591,7 +592,7 @@ bun run start <span class="p"># بدون هات-ریلود، پایدار و س�
       <tr><td>۱</td><td><code>bun install</code></td><td>نصب وابستگی‌ها</td><td>پیام پایان نصب بدون error + ساخت node_modules</td></tr>
       <tr><td>۲</td><td><code>bunx prisma db push</code></td><td>ساخت پایگاه‌داده</td><td>پیام «db synced» در خروجی</td></tr>
       <tr><td>۳</td><td><code>bunx prisma generate</code></td><td>تولید کلاینت Prisma</td><td>پیام «Generated Prisma Client»</td></tr>
-      <tr><td>۴</td><td><code>bun scripts/seed-admin.ts</code></td><td>ساخت حساب مدیر</td><td>خروجی شماره موبایل 09129999999</td></tr>
+      <tr><td>۴</td><td><code>ADMIN_PHONE=... ADMIN_PASSWORD=... bun scripts/seed-admin.ts</code></td><td>ساخت حساب مدیر با Secret</td><td>خروجی شماره موبایل مدیر (رمز لاگ نمی‌شود)</td></tr>
       <tr><td>۵</td><td><code>bun scripts/seed.ts</code> + بقیه seedها</td><td>داده‌های نمونه</td><td>شمارش محصولات/دسته‌ها در خروجی</td></tr>
       <tr><td>۶</td><td><code>bash scripts/start-dev.sh</code></td><td>اجرای سرور اصلی</td><td>بازشدن <code>localhost:3000</code></td></tr>
       <tr><td>۷</td><td><code>cd mini-services/realtime && bun run dev</code></td><td>سرویس Realtime</td><td>پیام listening on :3003</td></tr>

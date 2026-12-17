@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { webhookSignature } from "@/lib/jwt";
 import { decryptSecret, isEncrypted } from "@/lib/crypto/secretBox";
 import { enqueue } from "@/lib/queue";
+import { safeFetch, validateOutboundUrl } from "@/lib/ssrf";
 
 /* ================================================================
    Webhooks — ارسال خودکار رویدادها به سیستم‌های خارجی
@@ -76,6 +77,30 @@ export async function dispatchWebhookEvent(event: string, data: Record<string, u
 /** زمان‌بندی retry وب‌هوک — ۱د، ۵د، ۳۰د، ۲س، ۶س */
 const WEBHOOK_BACKOFF_MS = [60_000, 300_000, 1_800_000, 7_200_000, 21_600_000];
 
+/**
+ * فرار اختیاری شبکه داخلی — فقط برای توسعه/تست گیرنده لوکال.
+ * پیش‌فرض خاموش؛ در production هرگز فعال نشود.
+ */
+function ssrfAllowPrivateNetwork(): boolean {
+  return process.env.SSRF_ALLOW_PRIVATE === "true" && process.env.NODE_ENV !== "production";
+}
+
+export { ssrfAllowPrivateNetwork };
+
+/**
+ * اعتبارسنجی مقصد وب‌هوک (SSRF Guard).
+ * hostname + DNS resolve + IP — هر آدرس باید عمومی باشد.
+ */
+export async function isWebhookUrlAllowed(url: string): Promise<{
+  ok: boolean;
+  reason?: string;
+}> {
+  const check = await validateOutboundUrl(url, {
+    allowPrivateNetwork: ssrfAllowPrivateNetwork(),
+  });
+  return check.ok ? { ok: true } : { ok: false, reason: check.reason };
+}
+
 /** تحویل یک WebhookDelivery — توسط کارگر صف اجرا می‌شود */
 export async function deliverWebhook(deliveryId: string) {
   const delivery = await db.webhookDelivery.findUnique({ where: { id: deliveryId }, include: { endpoint: true } });
@@ -96,7 +121,28 @@ export async function deliverWebhook(deliveryId: string) {
 
   const started = Date.now();
   try {
-    const res = await fetch(ep.url, {
+    /* ---------- SSRF Guard: اعتبارسنجی مقصد قبل از هر ارسال ----------
+       مقصدهای داخلی/loopback/link-local/metadata بلاک می‌شوند.
+       DNS resolve می‌شود و IP pin می‌شود (ضد rebinding)؛
+       redirect فقط با re-validation کامل دنبال می‌شود. */
+    const guard = await validateOutboundUrl(ep.url, {
+      allowPrivateNetwork: ssrfAllowPrivateNetwork(),
+    });
+    if (!guard.ok) {
+      /* مقصد ناامن — بدون retry مستقیم dead می‌شود (تلاش مجدد بی‌معنی است) */
+      await db.webhookDelivery.update({
+        where: { id: delivery.id },
+        data: {
+          status: "failed",
+          error: `SSRF_BLOCKED (${guard.reason}) — مقصد وب‌هوک داخلی/غیرمجاز است`,
+          durationMs: Date.now() - started,
+          nextRetryAt: null,
+        },
+      });
+      return { ok: false, dead: true, ssrfBlocked: true, reason: guard.reason };
+    }
+
+    const res = await safeFetch(ep.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -107,7 +153,12 @@ export async function deliverWebhook(deliveryId: string) {
         "X-DigiStore-Timestamp": String(timestamp),
       },
       body: payload,
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
+      maxBytes: 256 * 1024,
+      /* redirect دنبال می‌شود اما هر مقصد جدید مجدداً اعتبارسنجی می‌شود */
+      followRedirects: true,
+      maxRedirects: 3,
+      allowPrivateNetwork: ssrfAllowPrivateNetwork(),
     });
     const durationMs = Date.now() - started;
     const ok = res.status >= 200 && res.status < 300;
@@ -133,6 +184,14 @@ export async function deliverWebhook(deliveryId: string) {
         nextRetryAt: dead ? null : new Date(Date.now() + backoff),
       },
     });
+    /* خطای SSRF هرگز retry نمی‌شود */
+    if (String(e?.message || e).includes("SSRF_BLOCKED")) {
+      await db.webhookDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "failed", error: String(e?.message || e).slice(0, 300), nextRetryAt: null },
+      });
+      return { ok: false, dead: true, ssrfBlocked: true, error: String(e?.message || e) };
+    }
     // زمان‌بندی تلاش بعدی به‌صورت کار تأخیری جدید در صف
     if (!dead) {
       await enqueue("webhook.deliver", { deliveryId: delivery.id }, { delayMs: backoff, priority: 6, maxAttempts: 2 });

@@ -5,6 +5,7 @@ import { WEBHOOK_EVENTS, WEBHOOK_EVENT_KEYS, pingWebhookEndpoint } from "@/lib/w
 import { generateWebhookSecret } from "@/lib/jwt";
 import { enqueue } from "@/lib/queue";
 import { encryptSecret, decryptSecret, maskSecret, encryptionKeySource } from "@/lib/crypto/secretBox";
+import { validateOutboundUrl } from "@/lib/ssrf";
 
 /* ================================================================
    مدیریت وب‌هوک‌ها — /api/admin/webhooks  (گارد JWT ادمین)
@@ -106,6 +107,21 @@ export async function POST(req: NextRequest) {
       if (!/^https?:\/\/.+/.test(url.trim())) {
         return NextResponse.json({ error: "آدرس URL نامعتبر است (باید با http/https شروع شود)" }, { status: 400 });
       }
+
+      /* ---------- SSRF Guard — اعتبارسنجی مقصد هنگام ذخیره ----------
+         مقصدهای داخلی (loopback/خصوصی/link-local/metadata) رد می‌شوند.
+         توجه: اعتبارسنجی هنگام ذخیره کافی نیست — قبل از هر ارسال
+         هم مجدداً انجام می‌شود (deliverWebhook). */
+      const guard = await validateOutboundUrl(url.trim(), {
+        allowPrivateNetwork: process.env.SSRF_ALLOW_PRIVATE === "true" && process.env.NODE_ENV !== "production",
+      });
+      if (!guard.ok) {
+        return NextResponse.json(
+          { error: `آدرس URL وب‌هوک مجاز نیست (${guard.reason}) — مقصدهای داخلی/خصوصی قابل استفاده نیستند`, code: "SSRF_BLOCKED" },
+          { status: 400 }
+        );
+      }
+
       const validEvents = (events || []).filter((e: string) => WEBHOOK_EVENT_KEYS.includes(e));
       if (!validEvents.length) {
         return NextResponse.json({ error: "حداقل یک رویداد انتخاب کنید" }, { status: 400 });

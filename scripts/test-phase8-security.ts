@@ -10,6 +10,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
 const db = new PrismaClient();
@@ -42,11 +43,12 @@ async function register(phone: string) {
 }
 
 async function loginAdmin() {
+  const creds = await ensureTestAdmin();
   for (let i = 0; i < 6; i++) {
     const r = await j("/api/auth", {
       method: "POST",
       headers: JSONH,
-      body: JSON.stringify({ mode: "login", phone: "09129999999", password: "admin1234" }),
+      body: JSON.stringify({ mode: "login", phone: creds.phone, password: creds.password }),
     });
     if (r.data?.accessToken) return r.data.accessToken as string;
     await sleep(8000);

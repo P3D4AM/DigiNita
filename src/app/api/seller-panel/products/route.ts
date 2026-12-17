@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSellerOwner, sellerUnauthorized, sellerInactive } from "@/lib/sellerAuth";
 import { withApi, logRouteError } from "@/lib/logger";
+import { sanitizeHtml, htmlToPlainText } from "@/lib/sanitize";
 
 /* ================================================================
    پنل فروشندگان — مدیریت کالاهای خودِ فروشنده
@@ -105,14 +106,17 @@ export const POST = withApi("/api/seller-panel/products", async (req: NextReques
     if (imgList.length === 0) return NextResponse.json({ error: "حداقل یک تصویر انتخاب کنید" }, { status: 400 });
     if (!categoryId) return NextResponse.json({ error: "دسته‌بندی را انتخاب کنید" }, { status: 400 });
 
-    /* توضیحات خالی (متن خام یا HTML خالی از ویرایشگر غنی) → متن پیش‌فرض */
-    const descText = (description || "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+    /* XSS: HTML توضیحات فروشنده در سمت سرور با allowlist پاک‌سازی می‌شود.
+       قالب‌بندی مجاز (p/b/i/ul/li/a/img/…) حفظ می‌شود؛ script و
+       event-handlerها و javascript: حذف می‌شوند. */
+    const safeDescription = sanitizeHtml(description);
+    const descText = htmlToPlainText(safeDescription);
 
     const data = {
       title: title.trim().slice(0, 120),
       titleEn: titleEn?.trim() || null,
       brand: brand.trim().slice(0, 60),
-      description: descText ? description.trim() : "توضیحات این کالا توسط فروشنده تکمیل نشده است.",
+      description: descText ? safeDescription : "توضیحات این کالا توسط فروشنده تکمیل نشده است.",
       price: Math.round(Number(price)),
       discount: Math.min(90, Math.max(0, Number(discount) || 0)),
       stock: Math.max(0, Number(stock) || 0),

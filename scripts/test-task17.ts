@@ -6,6 +6,7 @@
  * 4) عکس دیدگاه خریدار + امتیاز جداگانه + بلاک غیرخریدار
  */
 const B = "http://localhost:3000";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 async function j(url: string, init?: RequestInit) {
   const res = await fetch(B + url, init);
@@ -29,7 +30,8 @@ function check(name: string, ok: boolean, extra = "") {
 (async () => {
   /* ---------- 1) لاگین ---------- */
   const buyer = await login("09121234567", "demo1234");
-  const admin = await login("09129999999", "admin1234");
+  const adminCreds = await ensureTestAdmin();
+  const admin = await login(adminCreds.phone, adminCreds.password);
   check("لاگین خریدار (علی)", !!buyer.token, `status=${buyer.status}`);
   check("لاگین ادمین", !!admin.token, `status=${admin.status}`);
   const H = (t: string) => ({ Authorization: `Bearer ${t}`, "Content-Type": "application/json" });

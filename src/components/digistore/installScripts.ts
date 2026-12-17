@@ -64,7 +64,7 @@ API_SUB="%%API_SUB%%"
 WS_SUB="%%WS_SUB%%"
 SSL_EMAIL="%%SSL_EMAIL%%"
 ADMIN_PHONE="%%ADMIN_PHONE%%"
-ADMIN_PASSWORD="%%ADMIN_PASSWORD%%"
+# ⚠ رمز مدیر در این اسکریپت ذخیره نمی‌شود — هنگام نصب از ترمینال پرسیده می‌شود
 APP_DIR="%%APP_DIR%%"
 APP_PORT=3000
 WS_PORT=3003
@@ -230,24 +230,39 @@ if [ "\$(bun -e 'const{PrismaClient}=require("@prisma/client");const d=new Prism
 fi
 
 # ساخت مدیر فروشگاه با مشخصات دلخواه شما — رمز با Argon2id هش می‌شود
-cat > scripts/create-admin-wizard.ts << ADMINFILE
+# ⚠ رمز عبور از ترمینال خوانده می‌شود؛ در فایل اسکریپت، لاگ یا شل ذخیره نمی‌شود
+cat > scripts/create-admin-wizard.ts << 'ADMINFILE'
 import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
 const db = new PrismaClient();
 async function main() {
-  const passwordHash = await argon2.hash("\${ADMIN_PASSWORD}", {
+  const phone = (process.env.ADMIN_PHONE || "").trim();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!/^09\d{9}$/.test(phone)) throw new Error("شماره موبایل مدیر معتبر نیست");
+  if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error("رمز مدیر باید حداقل ۱۰ کاراکتر و شامل حرف و رقم باشد");
+  }
+  const existing = await db.user.findUnique({ where: { phone } });
+  if (existing) {
+    if (existing.role === "admin") { console.log("OK — مدیر از قبل وجود دارد"); return; }
+    throw new Error("شماره " + phone + " قبلاً برای حساب غیرمدیر ثبت شده — ارتقا انجام نمی‌شود");
+  }
+  const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1,
   });
-  await db.user.upsert({
-    where: { phone: "\${ADMIN_PHONE}" },
-    update: { role: "admin", password: passwordHash },
-    create: { phone: "\${ADMIN_PHONE}", password: passwordHash, name: "مدیر فروشگاه", role: "admin" },
-  });
+  await db.user.create({ data: { phone, password: passwordHash, name: "مدیر فروشگاه", role: "admin" } });
   console.log("OK");
 }
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => db.\$disconnect());
 ADMINFILE
-bun run scripts/create-admin-wizard.ts >/dev/null && rm -f scripts/create-admin-wizard.ts
+# رمز از ترمینال خوانده می‌شود (نه از فایل اسکریپت)
+if [ -z "\${ADMIN_PASSWORD}" ]; then
+  printf 'رمز مدیر (حداقل ۱۰ کاراکتر، دست‌کم یک حرف و یک رقم): '
+  read -rs ADMIN_PASSWORD; echo
+  export ADMIN_PASSWORD
+fi
+ADMIN_PHONE="\$ADMIN_PHONE" bun run scripts/create-admin-wizard.ts && rm -f scripts/create-admin-wizard.ts
+unset ADMIN_PASSWORD
 ok "مدیر فروشگاه ساخته شد — شماره: \$ADMIN_PHONE"
 
 # =============================================================
@@ -397,7 +412,7 @@ if [ -n "\$API_SUB" ]; then echo "  ║  API:             https://\$API_SUB.\$DO
 if [ -n "\$WS_SUB" ]; then echo "  ║  WebSocket:       https://\$WS_SUB.\$DOMAIN"; fi
 echo "  ║  پنل مدیریت:      https://\$DOMAIN → ورود مدیر"
 echo "  ║  شماره مدیر:      \$ADMIN_PHONE"
-echo "  ║  رمز مدیر:        \$ADMIN_PASSWORD"
+echo "  ║  رمز مدیر:        (همان رمزی که در زمان نصب وارد کردید — در لاگ نمایش داده نمی‌شود)"
 echo "  ╠════════════════════════════════════════════════════════╣"
 echo "  ║  لاگ‌ها:          pm2 logs"
 echo "  ║  ری‌استارت:       pm2 restart all"
@@ -414,7 +429,6 @@ export function buildLinuxScript(c: InstallConfig): string {
     WS_SUB: c.wsSub,
     SSL_EMAIL: c.sslEmail,
     ADMIN_PHONE: c.adminPhone,
-    ADMIN_PASSWORD: c.adminPassword,
     APP_DIR: c.appDir,
     JWT_SECRET: randomSecret(48),
     WS_INTERNAL_SECRET: randomSecret(32),
@@ -450,7 +464,7 @@ $Domain       = "%%DOMAIN%%"
 $ApiSub       = "%%API_SUB%%"
 $WsSub        = "%%WS_SUB%%"
 $AdminPhone   = "%%ADMIN_PHONE%%"
-$AdminPassword= "%%ADMIN_PASSWORD%%"
+# ⚠ رمز مدیر در این اسکریپت ذخیره نمی‌شود — هنگام نصب از ترمینال پرسیده می‌شود
 $AppDir       = "%%APP_DIR_WIN%%"
 $AppPort      = 3000
 $WsPort       = 3003
@@ -551,28 +565,41 @@ if ($catCount -eq 0) {
     Ok "داده‌های نمونه درج شدند"
 }
 
-# ساخت مدیر — رمز با Argon2id هش می‌شود
+# ساخت مدیر — رمز با Argon2id هش می‌شود؛ حساب موجود هرگز ارتقا نمی‌یابد
 $adminScript = @'
 import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
 const db = new PrismaClient();
 const main = async () => {
-  const passwordHash = await argon2.hash(process.env.WZ_PASS, {
+  const phone = (process.env.ADMIN_PHONE || "").trim();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!/^09\d{9}$/.test(phone)) throw new Error("شماره موبایل مدیر معتبر نیست");
+  if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error("رمز مدیر باید حداقل ۱۰ کاراکتر و شامل حرف و رقم باشد");
+  }
+  const existing = await db.user.findUnique({ where: { phone } });
+  if (existing) {
+    if (existing.role === "admin") { console.log("OK — مدیر از قبل وجود دارد"); return; }
+    throw new Error("شماره " + phone + " قبلاً برای حساب غیرمدیر ثبت شده — ارتقا انجام نمی‌شود");
+  }
+  const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1,
   });
-  await db.user.upsert({
-    where: { phone: process.env.WZ_PHONE },
-    update: { role: "admin", password: passwordHash },
-    create: { phone: process.env.WZ_PHONE, password: passwordHash, name: "مدیر فروشگاه", role: "admin" },
-  });
+  await db.user.create({ data: { phone, password: passwordHash, name: "مدیر فروشگاه", role: "admin" } });
   console.log("OK");
 };
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => db.$disconnect());
 '@
 $adminScript | Out-File -FilePath "scripts/create-admin-wizard.mjs" -Encoding utf8
-$env:WZ_PHONE = $AdminPhone; $env:WZ_PASS = $AdminPassword
+$env:ADMIN_PHONE = $AdminPhone
+if (-not $env:ADMIN_PASSWORD) {
+    $secure = Read-Host "رمز مدیر (حداقل ۱۰ کاراکتر)" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    $env:ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+}
 if (Get-Command bun -ErrorAction SilentlyContinue) { bun run scripts/create-admin-wizard.mjs } else { node scripts/create-admin-wizard.mjs }
 Remove-Item "scripts/create-admin-wizard.mjs" -ErrorAction SilentlyContinue
+Remove-Item Env:\ADMIN_PASSWORD -ErrorAction SilentlyContinue
 Ok "مدیر فروشگاه ساخته شد: $AdminPhone"
 
 # ---------- ۶) بیلد و اجرا ----------
@@ -654,7 +681,7 @@ Write-Host "   نصب کامل شد! 🎉" -ForegroundColor Green
 Write-Host "  ════════════════════════════════════════" -ForegroundColor Green
 Write-Host "   فروشگاه:      https://$Domain"
 Write-Host "   شماره مدیر:   $AdminPhone"
-Write-Host "   رمز مدیر:     $AdminPassword"
+Write-Host "   رمز مدیر:     (همان رمزی که در زمان نصب وارد کردید — در لاگ نمایش داده نمی‌شود)"
 Write-Host "   لاگ‌ها:        pm2 logs"
 Write-Host "   ری‌استارت:     pm2 restart all"
 Write-Host ""
@@ -702,7 +729,7 @@ cd mini-services/realtime && npm install && npm run dev
 
 # ─── همه سرویس‌ها ───
 #   فروشگاه:   http://localhost:3000
-#   پنل ادمین: http://localhost:3000 → ورود ${adminPhone} / admin1234
+#   پنل ادمین: http://localhost:3000 → ورود ${adminPhone} / رمز انتخابی شما (seed-admin)
 #   WebSocket:  ws://localhost:3003 (socket.io)
 `;
   }
@@ -728,8 +755,9 @@ bun run db:push
 bun run scripts/seed.ts
 bun run scripts/seed-blog.ts
 
-# ۴) ساخت مدیر توسعه (شماره: ${adminPhone} / رمز: admin1234)
-bun run scripts/seed-admin.ts
+# ۴) ساخت مدیر توسعه — بدون رمز پیش‌فرض؛ رمز از Secret خوانده می‌شود
+ADMIN_PHONE=${adminPhone} ADMIN_PASSWORD='<رمز قوی حداقل ۱۰ کاراکتر>' \
+  bun run scripts/seed-admin.ts
 
 # ۵) اجرای فروشگاه روی پورت ۳۰۰۰
 bun run dev
@@ -739,7 +767,7 @@ cd mini-services/realtime && bun run dev
 
 # ─── همه سرویس‌ها ───
 #   فروشگاه:   http://localhost:3000
-#   پنل ادمین: http://localhost:3000/admin → ${adminPhone} / admin1234
+#   پنل ادمین: http://localhost:3000/admin → ${adminPhone} / رمز انتخابی شما
 #   WebSocket:  ws://localhost:3003 (socket.io)
 `;
 }
@@ -761,7 +789,7 @@ powershell -ExecutionPolicy Bypass -File scripts\\setup-local.ps1
 #   -NoRealtime  بدون سرویس چت/اعلان زنده
 #   -ResetDb     ⚠ دیتابیس را از نو می‌سازد (داده‌ها پاک می‌شوند!)
 #
-# خروجی: فروشگاه http://localhost:3000 + پنل /admin (09129999999 / admin1234)
+# خروجی: فروشگاه http://localhost:3000 + پنل /admin (مدیر را با ADMIN_PASSWORD بسازید)
 `;
   }
   return `# دیجی‌استور CMS — راه‌اندازی لوکال یک‌کلیکی (Linux / macOS)
@@ -776,7 +804,7 @@ bash scripts/setup-local.sh
 #   --no-realtime  بدون سرویس چت/اعلان زنده
 #   --reset-db     ⚠ دیتابیس را از نو می‌سازد (داده‌ها پاک می‌شوند!)
 #
-# خروجی: فروشگاه http://localhost:3000 + پنل /admin (09129999999 / admin1234)
+# خروجی: فروشگاه http://localhost:3000 + پنل /admin (مدیر با ADMIN_PASSWORD)
 # + سرویس Realtime روی ws://localhost:3003 (چت و اعلان زنده)
 `;
 }
@@ -802,9 +830,12 @@ docker compose logs -f app
 
 # ─── نتیجه ───
 #   فروشگاه:   http://localhost:3000
-#   پنل ادمین: http://localhost:3000/admin → 09129999999 / admin1234
+#   پنل ادمین: http://localhost:3000/admin → با ADMIN_PASSWORD مدیر بسازید
 #   WebSocket:  ws://localhost:3003
 #   دیتابیس:   volume مانای digistore-data (با حذف کانتینرها پاک نمی‌شود)
+
+# ─── ساخت مدیر (اختیاری، با Secret) ───
+#   ADMIN_PHONE=... ADMIN_PASSWORD=... docker compose exec app bun scripts/seed-admin.ts
 
 # ─── دستورات مفید ───
 #   توقف:          docker compose down
@@ -865,8 +896,11 @@ if [ ! -s "\$HOME/db/custom.db" ] && [ ! -s db/custom.db ]; then
   npx tsx scripts/seed-blog.ts || true
   echo "  ✔ داده نمونه درج شد"
 fi
-npx tsx scripts/seed-admin.ts || true
-echo "  ✔ مدیر: ${c.adminPhone} / ${c.adminPassword}"
+printf 'رمز مدیر (حداقل ۱۰ کاراکتر، دست‌کم یک حرف و یک رقم): '
+read -rs ADMIN_PASSWORD; echo
+ADMIN_PHONE="${c.adminPhone}" ADMIN_PASSWORD="\$ADMIN_PASSWORD" npx tsx scripts/seed-admin.ts || true
+unset ADMIN_PASSWORD
+echo "  ✔ مدیر: ${c.adminPhone} (رمز در لاگ نمایش داده نمی‌شود)"
 
 # ---------- ۴) بیلد ----------
 echo "▸ ۴/۴ — بیلد پروداکشن (سنگین‌ترین بخش — صبور باشید)…"

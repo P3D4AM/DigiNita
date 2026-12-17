@@ -13,6 +13,7 @@
  *   ۴) زنجیره دفتر کل کیف پول (balanceBefore/After) سالم است
  */
 import { PrismaClient } from "@prisma/client";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
 const db = new PrismaClient();
@@ -113,8 +114,9 @@ async function createProductViaAdmin(adminToken: string, overrides: any = {}) {
   const Buser = await ensureUser("09190000002", "TestPass1234!", "کاربر تست B");
   check("لاگین/ثبت‌نام User A و B", !!A.token && !!Buser.token);
 
-  // ادمین دمو (از seed پروژه)
-  const admin = await login("09129999999", "admin1234");
+  // مدیر آزمایشی — رمز تصادفی، بدون مقدار پیش‌فرض در کد
+  const adminCreds = await ensureTestAdmin();
+  const admin = await login(adminCreds.phone, adminCreds.password);
   check("لاگین مدیر", !!admin.token, `status=${admin.status}`);
 
   // Seller A = موبایل لند (علی محمدی) / Seller B = گجت پرو (رضا فروشنده)

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, unlink } from "fs/promises";
+import { writeFile, mkdir, unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { validateImageUpload, generateSafeFileName, MAX_UPLOAD_SIZE } from "@/lib/upload";
 
 /* ================================================================
    کتابخانه تصاویر سایت و محصولات (ادمین)
@@ -12,8 +13,8 @@ import { requireAdmin, unauthorized } from "@/lib/adminAuth";
    ================================================================ */
 
 const FOLDERS = ["products", "categories", "banners", "general"];
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml"];
+
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 
 function serializeMedia(m: any) {
   return {
@@ -81,7 +82,15 @@ export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get("content-type") || "";
 
-    /* ---------- آپلود فایل (multipart) ---------- */
+    /* ---------- آپلود فایل (multipart) — اعتبارسنجی امن ----------
+       Phase امنیتی:
+       • به file.type مرورگر اعتماد نمی‌شود — محتوای واقعی با
+         Magic Bytes تشخیص داده و با پسوند/MIME اعلامی تطبیق داده
+         می‌شود.
+       • SVG/XML رد می‌شود (محتوای فعال) تا sanitizer معتبر فراهم شود.
+       • نام ذخیره تصادفی است (نام اصلی کاربر روی دیسک نمی‌رود).
+       • فایل فقط پس از موفقیت ثبت DB معتبر است؛ در صورت خطای DB،
+         فایل یتیم حذف می‌شود. */
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
       const file = form.get("file") as File | null;
@@ -89,27 +98,50 @@ export async function POST(req: NextRequest) {
       const title = String(form.get("title") || "");
 
       if (!file) return NextResponse.json({ error: "فایلی ارسال نشده است" }, { status: 400 });
-      if (!ALLOWED.includes(file.type)) {
-        return NextResponse.json({ error: "فرمت فایل مجاز نیست (JPG، PNG، WebP، GIF، SVG)" }, { status: 400 });
-      }
-      if (file.size > MAX_SIZE) {
+      if (file.size > MAX_UPLOAD_SIZE) {
         return NextResponse.json({ error: "حجم فایل بیش از ۵ مگابایت است" }, { status: 400 });
       }
 
-      const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const filePath = path.join(process.cwd(), "public", "uploads", name);
       const buffer = Buffer.from(await file.arrayBuffer());
-      await writeFile(filePath, buffer);
-
-      const created = await db.mediaAsset.create({
-        data: {
-          url: `/uploads/${name}`,
-          title: title || file.name.replace(/\.[^.]+$/, "").slice(0, 60),
-          folder: FOLDERS.includes(folder) ? folder : "general",
-          size: Math.round(file.size / 1024),
-        },
+      const check = validateImageUpload({
+        buffer,
+        declaredMime: file.type,
+        originalName: file.name,
+        maxSize: MAX_UPLOAD_SIZE,
       });
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error, code: "UPLOAD_REJECTED" }, { status: 400 });
+      }
+
+      const name = generateSafeFileName(check.ext!);
+      const filePath = path.join(UPLOAD_DIR, name);
+
+      try {
+        await mkdir(UPLOAD_DIR, { recursive: true });
+        await writeFile(filePath, buffer, { mode: 0o644 });
+      } catch (e) {
+        console.error("[media/upload] write failed", e);
+        return NextResponse.json({ error: "ذخیره فایل ناموفق بود" }, { status: 500 });
+      }
+
+      let created;
+      try {
+        created = await db.mediaAsset.create({
+          data: {
+            url: `/uploads/${name}`,
+            title: title.slice(0, 60) || file.name.replace(/\.[^.]+$/, "").slice(0, 60),
+            folder: FOLDERS.includes(folder) ? folder : "general",
+            size: Math.round(buffer.length / 1024),
+          },
+        });
+      } catch (e) {
+        /* مدیریت فایل یتیم: اگر ثبت DB شکست خورد، فایل حذف می‌شود */
+        try {
+          await unlink(filePath);
+        } catch {}
+        console.error("[media/upload] db insert failed", e);
+        return NextResponse.json({ error: "ثبت فایل در کتابخانه ناموفق بود" }, { status: 500 });
+      }
       return NextResponse.json({ ok: true, media: serializeMedia(created), message: "تصویر آپلود شد" });
     }
 

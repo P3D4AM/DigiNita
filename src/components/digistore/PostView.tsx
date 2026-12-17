@@ -10,6 +10,7 @@ import { authJson } from "@/lib/apiClient";
 import { fa, formatDate } from "@/lib/persian";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -198,7 +199,7 @@ export function PostView({ slug }: { slug: string }) {
           {/* محتوا */}
           <div
             className="blog-content"
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
           />
 
           {/* نقاط قوت و ضعف */}

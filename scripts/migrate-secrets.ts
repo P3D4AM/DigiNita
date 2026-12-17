@@ -1,7 +1,8 @@
 /**
- * مهاجرت امنیتی Phase 6 (Idempotent):
+ * مهاجرت امنیتی (Idempotent):
  *  1) API Keyهای plaintext → SHA-256 هش + keyPrefix (6.1)
  *  2) Webhook Secretهای plaintext → AES-256-GCM رمزنگاری‌شده (6.5)
+ *  3) credentials درگاه‌های پرداخت (payment:*) → AES-256-GCM (فاز امنیتی)
  *
  * اجرا: bunx tsx scripts/migrate-secrets.ts  (یا npx tsx)
  * امن: رکوردهای قبلاً مهاجرت‌شده را دست نمی‌زند.
@@ -79,13 +80,32 @@ async function main() {
   }
   console.log(`— Webhook Secrets: ${migratedSecrets} مهاجرت، ${endpoints.length - migratedSecrets} از قبل رمزنگاری‌شده`);
 
+  /* ===== 3) credentials درگاه‌های پرداخت ===== */
+  const { migrateGatewayCredentials } = await import("../src/lib/payments/credentials");
+  const paymentReport = await migrateGatewayCredentials();
+  const migratedPayments = paymentReport.filter((r) => r.migrated.length > 0);
+  for (const r of migratedPayments) {
+    console.log(`💳 رمزنگاری شد: درگاه ${r.id} (${r.migrated.join(",")})`);
+  }
+  console.log(
+    `— Payment Credentials: ${migratedPayments.length} درگاه مهاجرت، ${paymentReport.length - migratedPayments.length} از قبل رمزنگاری‌شده/بدون تنظیم`
+  );
+
   /* گزارش */
   const plaintextKeys = (await db.apiKey.findMany()).filter((k) => !/^[a-f0-9]{64}$/.test(k.key)).length;
   const plaintextSecrets = (await db.webhookEndpoint.findMany()).filter((ep) => !isEncrypted(ep.secret)).length;
-  if (plaintextKeys === 0 && plaintextSecrets === 0) {
+  /* پس از مهاجرت، وضعیت «فعلی» را دوباره می‌خوانیم (نه فهرست مهاجرت‌شده‌ها) */
+  const { parseCredentials } = await import("../src/lib/payments/credentials");
+  let plaintextPayments = 0;
+  for (const gid of ["saderat", "mellat", "aqaypardakht"]) {
+    const row = await db.setting.findUnique({ where: { key: `payment:${gid}` } });
+    if (!row) continue;
+    plaintextPayments += parseCredentials(row.value).legacyFields.length;
+  }
+  if (plaintextKeys === 0 && plaintextSecrets === 0 && plaintextPayments === 0) {
     console.log("✅ همه رازها امن شدند — plaintext در DB وجود ندارد");
   } else {
-    console.error(`⚠️ ${plaintextKeys} کلید و ${plaintextSecrets} راز هنوز plaintext هستند!`);
+    console.error(`⚠️ ${plaintextKeys} کلید و ${plaintextSecrets} راز و ${plaintextPayments} credential درگاه هنوز plaintext هستند!`);
     process.exit(1);
   }
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, Eye, XCircle } from "lucide-react";
 import { db } from "@/lib/db";
 import { serverSiteUrl } from "@/lib/serverUrl";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { getPostPageData } from "@/lib/ssr/loaders";
 import { StorefrontShell } from "@/components/digistore/shell/StorefrontShell";
 import { ServerBreadcrumbs, JsonLd, breadcrumbJsonLd } from "@/components/digistore/shell/ServerBreadcrumbs";
@@ -165,7 +166,7 @@ export default async function PostPage({ params }: PageProps) {
             )}
 
             {/* محتوای مقاله — سروری */}
-            <div className="blog-content" dangerouslySetInnerHTML={{ __html: post.content || "" }} />
+            <div className="blog-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content || "") }} />
 
             {(post.pros?.length || post.cons?.length) ? (
               <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">

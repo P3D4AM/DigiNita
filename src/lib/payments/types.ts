@@ -97,6 +97,11 @@ export interface PaymentGateway {
 
 export type GatewayMode = "simulated" | "real";
 
+/* ---------- رجیستری درگاه‌ها ---------- */
+
+export const PAYMENT_GATEWAY_IDS = ["saderat", "mellat", "aqaypardakht"] as const;
+export type PaymentGatewayId = (typeof PAYMENT_GATEWAY_IDS)[number];
+
 /* ---------- Credentials درگاه‌ها ---------- */
 
 export interface GatewayCredentials {

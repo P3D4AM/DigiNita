@@ -80,7 +80,8 @@ function ipv4ToLong(ip: string): number | null {
   return n >>> 0;
 }
 
-function normalizeIpv6(ip: string): string[] | null {
+/** نرمال‌سازی IPv6 به ۸ گروه هگز ۴نویسه‌ای — برای مقایسه پیشوند */
+export function normalizeIpv6(ip: string): string[] | null {
   const clean = ip.replace(/^\[|\]$/g, "").split("%")[0];
   if (!clean.includes(":")) return null;
   const halves = clean.split("::");

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { getPaymentGateway, listGatewayStatuses, invalidateGatewayCredentialsCache } from "@/lib/payments";
+import { writeGatewayCredentials } from "@/lib/payments/credentials";
 import { formatPrice } from "@/lib/persian";
 
 /* ================================================================
@@ -182,22 +183,33 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    /* ---------- ذخیره پیکربندی درگاه ---------- */
+    /* ---------- ذخیره پیکربندی درگاه ----------
+       Phase امنیتی: credentials فقط از لایه مرکزی credentials.ts
+       می‌گذرد و با AES-256-GCM در DB ذخیره می‌شود — plaintext ممنوع.
+       فیلد خالی = حفظ مقدار قبلی (merge). */
     if (action === "save-config") {
       const { gateway: gid, config } = body;
       if (!["saderat", "mellat", "aqaypardakht"].includes(gid)) {
         return NextResponse.json({ error: "درگاه نامعتبر است" }, { status: 400 });
       }
-      const clean: Record<string, unknown> = { mode: config?.mode === "real" ? "real" : "simulated" };
-      // فقط فیلدهای مجاز — بدون ذخیره هیچ چیز اضافه
+      const incoming: Record<string, string> = { mode: config?.mode === "real" ? "real" : "simulated" };
       for (const k of ["terminalId", "merchantId", "username", "password", "apiKey"] as const) {
-        if (typeof config?.[k] === "string" && config[k].trim()) clean[k] = config[k].trim();
+        if (typeof config?.[k] === "string" && config[k].trim()) incoming[k] = config[k].trim();
       }
-      await db.setting.upsert({
-        where: { key: `payment:${gid}` },
-        update: { value: JSON.stringify(clean) },
-        create: { key: `payment:${gid}`, value: JSON.stringify(clean) },
-      });
+      try {
+        await writeGatewayCredentials(gid, incoming as import("@/lib/payments").GatewayCredentials);
+      } catch (e: any) {
+        const message = String(e?.message || "");
+        if (message.includes("ENCRYPTION_KEY_MISSING")) {
+          /* fail-closed: بدون کلید معتبر، plaintext ذخیره نمی‌شود */
+          return NextResponse.json(
+            { error: "کلید رمزنگاری (ENCRYPTION_KEY یا JWT_SECRET) تنظیم نیست — credentials درگاه فقط با کلید معتبر قابل ذخیره است", code: "ENCRYPTION_KEY_MISSING" },
+            { status: 503 }
+          );
+        }
+        console.error("[payments/save-config]", e);
+        return NextResponse.json({ error: "ذخیره پیکربندی درگاه ناموفق بود" }, { status: 500 });
+      }
       invalidateGatewayCredentialsCache();
       const statuses = await listGatewayStatuses();
       return NextResponse.json({ ok: true, gateways: statuses });

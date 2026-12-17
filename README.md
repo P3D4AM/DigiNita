@@ -68,7 +68,7 @@ npm run dev          # http://localhost:3000
 rm db/custom.db
 npm run db:push
 bun run scripts/seed.ts && bun run scripts/seed-blog.ts
-bun run scripts/seed-admin.ts
+ADMIN_PHONE=09121234567 ADMIN_PASSWORD='<رمز قوی حداقل ۱۰ کاراکتر>' bun run scripts/seed-admin.ts
 ```
 
 ### روش ۴ — Docker (کل استک: اپ + Realtime)
@@ -80,16 +80,23 @@ docker compose up -d --build
 
 ---
 
-## 👤 حساب‌های آزمایشی
+## 👤 حساب‌های آزمایشی و مدیر
 
 | نقش | شماره موبایل | رمز |
 |---|---|---|
-| مدیر کل | `09129999999` | `admin1234` |
 | مشتری دمو | `09121234567` | `demo1234` |
 
-کدهای تخفیف فعال: `DIGI15` · `WELCOME100` · `DIGI30` · `MOBILE500` · `NOROOZ25`
+> هیچ حساب مدیریتی پیش‌فرضی وجود ندارد. مدیر فقط با Secret ساخته می‌شود:
+>
+> ```bash
+> ADMIN_PHONE=09121234567 ADMIN_PASSWORD='<رمز قوی>' bun scripts/seed-admin.ts
+> # یا ADMIN_PHONE_FILE / ADMIN_PASSWORD_FILE (Docker Secret)
+> ```
+>
+> رمز باید حداقل ۱۰ کاراکتر و شامل حرف و رقم باشد؛ در لاگ نمایش داده نمی‌شود
+> و هیچ حساب کاربری موجودی به‌صورت خودکار به مدیر ارتقا نمی‌یابد.
 
-> ⚠️ در production حتماً رمز مدیر را از پنل تغییر دهید.
+کدهای تخفیف فعال: `DIGI15` · `WELCOME100` · `DIGI30` · `MOBILE500` · `NOROOZ25`
 
 ---
 

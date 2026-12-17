@@ -10,6 +10,7 @@
  * اجرا: bun scripts/test-phase7-hardening.ts
  */
 import fs from "fs";
+import { TEST_ADMIN_PHONE } from "./lib/test-admin";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
 
@@ -67,7 +68,7 @@ async function main() {
     const login = await fetch(B + "/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "login", phone: "09129999999", password: "wrong-password" }),
+      body: JSON.stringify({ mode: "login", phone: TEST_ADMIN_PHONE, password: "wrong-password" }),
     });
     const rid = login.headers.get("x-request-id");
     check("7.4 x-request-id در پاسخ API حیاتی", !!rid && rid.length >= 8, rid?.slice(0, 12) || "—");

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { BadgeCheck, Check, Package, Star, ThumbsUp, MessageCircleQuestion, ShieldCheck, Vote, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { serverSiteUrl } from "@/lib/serverUrl";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { getProductPageData } from "@/lib/ssr/loaders";
 import { StorefrontShell } from "@/components/digistore/shell/StorefrontShell";
 import { ServerBreadcrumbs, JsonLd, breadcrumbJsonLd } from "@/components/digistore/shell/ServerBreadcrumbs";
@@ -110,7 +111,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     <div className="text-foreground/85 leading-7 text-sm">
       <h2 className="font-bold text-foreground mb-3">{product.title}</h2>
       {/<[a-z][\s\S]*>/i.test(product.description || "") ? (
-        <div className="blog-content" dangerouslySetInnerHTML={{ __html: product.description }} />
+        <div className="blog-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description) }} />
       ) : (
         <p className="whitespace-pre-line">{product.description}</p>
       )}

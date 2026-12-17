@@ -18,6 +18,7 @@
  * اجرا: bun scripts/test-phase3-phase4.ts
  */
 import { PrismaClient } from "@prisma/client";
+import { ensureTestAdmin } from "./lib/test-admin";
 import { createHmac } from "crypto";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -153,7 +154,7 @@ async function createProductViaAdmin(adminToken: string, sellerId: string | null
   return r.data.product || r.data;
 }
 
-const ADMIN = { phone: "09129999999", password: "admin1234" };
+let ADMIN = { phone: "", password: "" };
 const U1 = { phone: "09190000011", password: "test3131", name: "کاربر تست فاز۳-A" };
 const U2 = { phone: "09190000012", password: "test3232", name: "کاربر تست فاز۳-B" };
 const SELLER_A_PHONE = "09121234567"; // موبایل لند (seed موجود)
@@ -162,6 +163,7 @@ async function main() {
   console.log("━━━ Phase 3 + 4 — تست جامع پرداخت واقعی و پرفورمنس ━━━\n");
 
   /* ---------- آماده‌سازی ---------- */
+  ADMIN = await ensureTestAdmin();
   const admin = await ensureUser(ADMIN.phone, ADMIN.password, "مدیر دیجی‌استور");
   if (!admin.token) throw new Error("ورود ادمین ناموفق — seed-admin اجرا شده؟");
   const u1 = await ensureUser(U1.phone, U1.password, U1.name);

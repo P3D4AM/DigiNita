@@ -4,6 +4,7 @@ import { requireApiKey, apiKeyRateLimit } from "@/lib/auth/apiKey";
 import { serializeProduct } from "@/lib/ssr/serialize";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
 import { withApi, logRouteError } from "@/lib/logger";
+import { sanitizeHtml } from "@/lib/sanitize";
 
 /* ================================================================
    /api/v1/products — API عمومی نرم‌افزارهای خارجی (Phase 6.2)
@@ -97,7 +98,7 @@ export const POST = withApi("/api/v1/products", async (req: NextRequest) => {
         title: String(body.title).trim(),
         titleEn: body.titleEn?.trim() || null,
         brand: String(body.brand).trim(),
-        description: body.description?.trim() || "توضیحاتی برای این محصول ثبت نشده است.",
+        description: sanitizeHtml(body.description) || "توضیحاتی برای این محصول ثبت نشده است.",
         price: Math.round(Number(body.price) || 0),
         discount: Math.max(0, Math.min(90, Number(body.discount) || 0)),
         stock: Math.max(0, Math.round(Number(body.stock) || 0)),

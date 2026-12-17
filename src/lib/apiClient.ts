@@ -30,6 +30,29 @@ async function refreshTokens(): Promise<boolean> {
         body: JSON.stringify({ refreshToken: tokens.refreshToken }),
       });
       if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        /* درخواست همزمان از تب/فریم دیگر همین توکن را چرخانده — توکن
+           ذخیره‌شده ممکن است همین حالا به‌روز شده باشد؛ یک‌بار با
+           مقدار تازه تلاش می‌کنیم و اگر باز هم رد شد، خروج. */
+        if (d.code === "TOKEN_ALREADY_USED") {
+          const current = useAuth.getState().tokens?.refreshToken;
+          if (current && current !== tokens.refreshToken) {
+            const retry = await fetch("/api/auth/refresh", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ refreshToken: current }),
+            });
+            if (retry.ok) {
+              const d2 = await retry.json();
+              if (d2.accessToken && d2.refreshToken) {
+                setTokens({ accessToken: d2.accessToken, refreshToken: d2.refreshToken, expiresIn: d2.expiresIn });
+                return true;
+              }
+            }
+            return false;
+          }
+          return false;
+        }
         if (res.status === 401) useAuth.getState().logout();
         return false;
       }

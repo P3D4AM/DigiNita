@@ -17,6 +17,8 @@
     "backup": "bun scripts/backup/backup.ts daily",
     "backup:test": "bun scripts/backup/restore-test.ts",
     "test:unit": "bun test tests/unit",
+    "test:db": "bun test tests/db",
+    "test:security": "bun test tests/unit/sanitize.test.ts tests/unit/ssrf.test.ts tests/unit/upload.test.ts tests/unit/payment-credentials.test.ts && bun test tests/db",
     "test:p7": "bun scripts/test-phase7-hardening.ts",
     "test:p8": "bun scripts/test-phase8-integration.ts && bun scripts/test-phase8-security.ts && bun scripts/test-phase8-concurrency.ts && bun scripts/test-phase8-payment.ts"
   },

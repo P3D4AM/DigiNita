@@ -8,7 +8,11 @@
 #       printf 'JWT_SECRET=%s\nWS_INTERNAL_SECRET=%s\n' \
 #         "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env
 #    ۲) docker compose up -d --build
-#    ۳) فروشگاه:  http://localhost:3000  |  پنل: /admin (09129999999 / admin1234)
+#    ۳) فروشگاه:  http://localhost:3000  |  پنل: /admin (مدیر با Secret ساخته می‌شود)
+#
+#    ساخت مدیر (بدون رمز پیش‌فرض):
+#      ADMIN_PHONE=... ADMIN_PASSWORD=... docker compose exec app bun scripts/seed-admin.ts
+#      یا در .env کنار compose: ADMIN_PHONE / ADMIN_PASSWORD (یا ADMIN_PASSWORD_FILE)
 # =============================================================
 
 services:
@@ -28,6 +32,11 @@ services:
       WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?در فایل .env کلید WS_INTERNAL_SECRET لازم است}
       # آدرس سرویس Realtime داخل شبکه داکر (پورت داخلی ۳۰۰۴)
       WS_INTERNAL_URL: http://realtime:3004
+      # ساخت مدیر اختیاری با Secret — خالی = هیچ مدیری ساخته نمی‌شود
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PHONE_FILE: ${ADMIN_PHONE_FILE:-}
+      ADMIN_PASSWORD_FILE: ${ADMIN_PASSWORD_FILE:-}
     volumes:
       - digistore-data:/app/db
     depends_on:

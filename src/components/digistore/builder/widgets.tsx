@@ -15,6 +15,7 @@ import type { LucideIcon } from "lucide-react";
 import { useApp } from "@/store/useApp";
 import { urlToView } from "@/lib/routes";
 import { fa, formatPrice } from "@/lib/persian";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { parseVideoUrl } from "@/lib/video";
 import { VideoPlayer } from "@/components/digistore/VideoPlayer";
 import { HeroSlider, DEFAULT_SLIDES } from "@/components/digistore/HeroSlider";
@@ -115,7 +116,7 @@ function WRichText({ w }: WidgetRenderProps) {
   const { html = "<p>متن خود را از تب «محتوا» ویرایش کنید…</p>" } = w.props;
   return (
     <Anim w={w}>
-      <div className="rich-text w-full text-[15px] leading-8 text-foreground/85" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="rich-text w-full text-[15px] leading-8 text-foreground/85" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
     </Anim>
   );
 }
@@ -222,7 +223,7 @@ function WFeatureBox({ w }: WidgetRenderProps) {
 function WHtml({ w }: WidgetRenderProps) {
   const { html = "" } = w.props;
   if (!html) return <div className="p-4 rounded-xl bg-muted/30 text-xs text-muted-foreground">کد HTML را از تب «محتوا» وارد کنید</div>;
-  return <div className="w-full" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className="w-full" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 /* ================================================================

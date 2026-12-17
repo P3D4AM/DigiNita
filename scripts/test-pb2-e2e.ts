@@ -1,5 +1,6 @@
 /* E2E صفحه‌ساز v2 — ساخت صفحه، قالب، سند v2، رندر عمومی، سئو، sitemap، مهاجرت خانه */
 const BASE = "http://localhost:3000";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 async function main() {
   let pass = 0, fail = 0;
@@ -9,9 +10,10 @@ async function main() {
   };
 
   /* ۱) لاگین ادمین */
+  const adminCreds = await ensureTestAdmin();
   const login = await fetch(`${BASE}/api/auth`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "login", phone: "09129999999", password: "admin1234" }),
+    body: JSON.stringify({ action: "login", phone: adminCreds.phone, password: adminCreds.password }),
   });
   const { accessToken: token } = await login.json();
   ok("لاگین ادمین", !!token);

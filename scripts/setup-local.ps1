@@ -9,7 +9,7 @@
 #  ✓ وابستگی‌ها را نصب می‌کند
 #  ✓ .env با کلیدهای امنیتی می‌سازد (اگر نباشد)
 #  ✓ دیتابیس SQLite را می‌سازد + داده نمونه (فقط اگر خالی باشد)
-#  ✓ مدیر توسعه 09129999999 / admin1234 را می‌سازد
+#  ✓ مدیر توسعه را با ADMIN_PHONE/ADMIN_PASSWORD می‌سازد (بدون رمز پیش‌فرض)
 #
 #  فلگ‌ها:
 #    -Prod            بعد از آماده‌سازی، بیلد پروداکشن + اجرای start
@@ -69,16 +69,23 @@ if ((-not (Test-Path "db\custom.db")) -or ((Get-Item "db\custom.db" -ErrorAction
   bun run db:push
   bun run scripts/seed.ts
   bun run scripts/seed-blog.ts
-  bun run scripts/seed-admin.ts
-  Ok "دیتابیس ساخته شد + داده نمونه (محصولات/بلاگ/مدیر)"
+  Ok "دیتابیس ساخته شد + داده نمونه (محصولات/بلاگ)"
 } else {
   Ok "دیتابیس موجود است — دست نمی‌زنیم (برای بازسازی: -ResetDb)"
 }
 
 # ---------- ۵) مدیر ----------
-Step "۵/۶ — مدیر توسعه"
+Step "۵/۶ — مدیر توسعه (بدون رمز پیش‌فرض)"
+# مقادیر از Secret/محیط خوانده می‌شود؛ در تعامل با کاربر پرسیده می‌شود
+if (-not $env:ADMIN_PHONE) { $env:ADMIN_PHONE = Read-Host "  شماره موبایل مدیر (09xxxxxxxxx)" }
+if (-not $env:ADMIN_PASSWORD) {
+  $sec = Read-Host "  رمز مدیر (حداقل ۱۰ کاراکتر)" -AsSecureString
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  $env:ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+}
 bun run scripts/seed-admin.ts
-Ok "مدیر: 09129999999 / admin1234"
+Remove-Item Env:\ADMIN_PASSWORD -ErrorAction SilentlyContinue
+Ok "مدیر توسعه آماده شد — شماره: $env:ADMIN_PHONE"
 
 # ---------- ۶) اجرا ----------
 Step "۶/۶ — اجرا"
@@ -115,7 +122,7 @@ Write-Host "  ══════════════════════
 Write-Host ""
 Write-Host "   فروشگاه:     http://localhost:3000"
 Write-Host "   پنل مدیریت:  http://localhost:3000/admin"
-Write-Host "   مدیر:        09129999999 / admin1234"
+Write-Host "   مدیر:        $env:ADMIN_PHONE (رمز در لاگ نمایش داده نمی‌شود)"
 Write-Host "   WebSocket:   ws://localhost:3003"
 Write-Host ""
 Write-Host "   توقف: پنجره را ببندید یا Ctrl+C" -ForegroundColor Yellow

@@ -101,8 +101,7 @@ export function AuthDialog() {
               <span dir="ltr" className="font-medium text-foreground"> demo1234</span>
             </p>
             <p>
-              حساب مدیر: شماره <span dir="ltr" className="font-medium text-foreground">09129999999</span> و رمز
-              <span dir="ltr" className="font-medium text-foreground"> admin1234</span>
+              حساب مدیر پیش‌فرض وجود ندارد — مدیر با <code dir="ltr">scripts/seed-admin.ts</code> و Secret ساخته می‌شود.
             </p>
           </div>
         )}

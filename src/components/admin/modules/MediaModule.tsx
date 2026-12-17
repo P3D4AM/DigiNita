@@ -191,7 +191,7 @@ export function MediaModule() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+              accept="image/jpeg,image/png,image/webp,image/gif"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -203,7 +203,7 @@ export function MediaModule() {
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
               آپلود از سیستم
             </Button>
-            <span className="text-[10px] text-muted-foreground">JPG / PNG / WebP / GIF / SVG — حداکثر ۵ مگابایت</span>
+            <span className="text-[10px] text-muted-foreground">JPG / PNG / WebP / GIF — حداکثر ۵ مگابایت (SVG پذیرفته نمی‌شود)</span>
           </div>
         </div>
       )}

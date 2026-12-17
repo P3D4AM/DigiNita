@@ -8,6 +8,7 @@
  * اجرا: bun scripts/test-phase8-integration.ts
  */
 import { PrismaClient } from "@prisma/client";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
 const db = new PrismaClient();
@@ -93,8 +94,9 @@ async function main() {
 
   /* ---------- ۰) آماده‌سازی: ادمین + دسته‌بندی ---------- */
   let adminToken: string | undefined;
+  const adminCreds = await ensureTestAdmin();
   for (let i = 0; i < 6 && !adminToken; i++) {
-    adminToken = await login("09129999999", "admin1234");
+    adminToken = await login(adminCreds.phone, adminCreds.password);
     if (!adminToken) await sleep(8000);
   }
   if (!adminToken) { console.error("❌ لاگین ادمین ناموفق"); process.exit(1); }

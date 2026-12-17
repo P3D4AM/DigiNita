@@ -135,8 +135,7 @@ export function InstallWizard() {
   const [apiSub, setApiSub] = useState("api");
   const [wsSub, setWsSub] = useState("ws");
   const [sslEmail, setSslEmail] = useState("admin@mystore.ir");
-  const [adminPhone, setAdminPhone] = useState("09120000000");
-  const [adminPassword, setAdminPassword] = useState("Digi@Store1404");
+  const [adminPhone, setAdminPhone] = useState("");
   const [appDir, setAppDir] = useState("/var/www/digistore");
   const [winDir, setWinDir] = useState("C:\\digistore");
   const [dbEngine, setDbEngine] = useState<"sqlite" | "postgres">("sqlite");
@@ -155,11 +154,11 @@ export function InstallWizard() {
       wsSub: wsSub.trim(),
       sslEmail: sslEmail.trim(),
       adminPhone: adminPhone.trim(),
-      adminPassword,
+      adminPassword: "",
       appDir: mode === "windows" ? winDir : appDir,
       dbEngine: mode === "linux" ? dbEngine : "sqlite",
     }),
-    [domain, apiSub, wsSub, sslEmail, adminPhone, adminPassword, appDir, winDir, mode, dbEngine]
+    [domain, apiSub, wsSub, sslEmail, adminPhone, appDir, winDir, mode, dbEngine]
   );
 
   const linuxScript = useMemo(() => (mode === "linux" ? buildLinuxScript(config) : ""), [mode, config]);
@@ -183,7 +182,6 @@ export function InstallWizard() {
 
   const validDomain = /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(config.domain);
   const validPhone = /^0\d{10}$/.test(config.adminPhone);
-  const validPass = config.adminPassword.length >= 6;
 
   /* چیزی که اسکریپت نصب می‌کند (نمایشی) */
   const techList = mode === "linux" ? [
@@ -391,10 +389,9 @@ export function InstallWizard() {
                   <Input id="wz-phone" dir="ltr" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} placeholder="09121234567" className="mt-1.5 text-left" />
                   {!validPhone && <p className="text-[11px] text-digi mt-1.5">شماره باید ۱۱ رقم و با ۰ شروع شود</p>}
                 </div>
-                <div>
-                  <Label htmlFor="wz-pass">رمز عبور مدیر *</Label>
-                  <Input id="wz-pass" dir="ltr" type="text" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} className="mt-1.5 text-left" />
-                  {!validPass && <p className="text-[11px] text-digi mt-1.5">رمز حداقل ۶ نویسه باشد</p>}
+                <div className="rounded-lg border border-border bg-secondary/40 p-3 text-[12px] leading-6 text-muted-foreground">
+                  <b className="text-foreground">رمز عبور مدیر در اسکریپت نصب نوشته نمی‌شود.</b>
+                  هنگام اجرای اسکریپت، از شما در ترمینال پرسیده می‌شود (حداقل ۱۰ کاراکتر، شامل حرف و رقم) و با Argon2id هش می‌شود.
                 </div>
                 {isVps && (
                   <div>
@@ -525,7 +522,7 @@ export function InstallWizard() {
               <div className="max-w-xs">
                 <Label htmlFor="wz-lphone">شماره موبایل مدیر توسعه</Label>
                 <Input id="wz-lphone" dir="ltr" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} className="mt-1.5 text-left" />
-                <p className="text-[11px] text-muted-foreground mt-1.5">رمز پیش‌فرض مدیر توسعه: <code dir="ltr">admin1234</code> — بعد از اولین ورود عوضش کنید.</p>
+                <p className="text-[11px] text-muted-foreground mt-1.5">رمز مدیر در ترمینال پرسیده می‌شود — هیچ رمز پیش‌فرضی وجود ندارد.</p>
               </div>
             </div>
           )}
@@ -534,7 +531,7 @@ export function InstallWizard() {
             <Button variant="outline" onClick={() => setStep(0)}>
               <ArrowRight className="w-4 h-4" /> قبلی
             </Button>
-            <Button size="lg" onClick={() => setStep(2)} disabled={needsDomain && (!validDomain || !validPhone || !validPass)}>
+            <Button size="lg" onClick={() => setStep(2)} disabled={needsDomain && (!validDomain || !validPhone)}>
               تولید اسکریپت نصب <ArrowLeft className="w-4 h-4" />
             </Button>
           </div>
@@ -732,7 +729,7 @@ export function InstallWizard() {
               {mode === "local" ? (
                 <>
                   <li>✔ باز کردن <code dir="ltr" className="bg-secondary px-1.5 rounded">http://localhost:3000</code> و دیدن صفحه فروشگاه</li>
-                  <li>✔ ورود مدیر توسعه با شماره <code dir="ltr">09129999999</code> و رمز <code dir="ltr">admin1234</code> (حساب دمو seed) و باز کردن پنل مدیریت</li>
+                  <li>✔ ساخت مدیر با <code dir="ltr">ADMIN_PHONE=... ADMIN_PASSWORD=... bun scripts/seed-admin.ts</code> (بدون رمز پیش‌فرض) و ورود به پنل مدیریت</li>
                   <li>✔ افزودن محصول به سبد و ثبت سفارش آزمایشی</li>
                   <li>✔ ارسال پیام در چت فروشنده و دریافت اعلان زنده (به‌شرط اجرای سرویس realtime)</li>
                   <li>✔ تست صفحه‌ساز: پنل ادمین ← صفحه‌ساز ← تغییر چیدمان خانه ← دکمه «انتشار»</li>

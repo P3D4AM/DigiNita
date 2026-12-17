@@ -21,6 +21,7 @@ import { PrismaClient } from "@prisma/client";
 import { createHmac, createHash } from "crypto";
 import http from "http";
 import { ipInCidrs } from "../src/lib/net";
+import { ensureTestAdmin, TEST_ADMIN_PHONE } from "./lib/test-admin";
 
 const B = process.env.TEST_BASE_URL || "http://localhost:3000";
 const db = new PrismaClient();
@@ -66,8 +67,9 @@ async function main() {
 
   /* ---------- آماده‌سازی: کاربر ادمین + داده نمونه ---------- */
   let admin: { token?: string } = { token: undefined };
+  const adminCreds = await ensureTestAdmin();
   for (let i = 0; i < 6; i++) {
-    admin = await login("09129999999", "admin1234");
+    admin = await login(adminCreds.phone, adminCreds.password);
     if (admin.token) break;
     await sleep(8000);
   }
@@ -334,8 +336,8 @@ async function main() {
     });
     await new Promise<void>((r) => receiver.listen(3999, "127.0.0.1", () => r()));
 
-    /* ساخت endpoint — راز خام یک‌بار */
-    const create = await j("/api/admin/webhooks", {
+    /* فاز امنیتی (SSRF Guard): ذخیره endpoint با مقصد داخلی باید رد شود */
+    const localSave = await j("/api/admin/webhooks", {
       method: "POST",
       headers: { ...auth(adminToken), ...JSONH },
       body: JSON.stringify({
@@ -345,61 +347,75 @@ async function main() {
         events: ["user.registered"],
       }),
     });
-    hookRawSecret = create.data?.endpoint?.secret || "";
-    hookEndpointId = create.data?.endpoint?.id || "";
-    check("6.5 ساخت endpoint → راز خام یک‌بار", create.status === 200 && !!hookRawSecret && create.data?.endpoint?.shownOnce === true);
-
-    /* DB: رمزنگاری‌شده */
-    const row = await db.webhookEndpoint.findUnique({ where: { id: hookEndpointId } });
-    check("6.5 راز در DB با enc:v1 (AES-256-GCM)", row?.secret?.startsWith("enc:v1:") === true);
-    check("6.5 plaintext در DB نیست", row?.secret !== hookRawSecret);
-
-    /* GET: فقط ماسک */
-    const list = await j("/api/admin/webhooks", { headers: auth(adminToken) });
-    const ep = (list.data?.endpoints || []).find((e: any) => e.id === hookEndpointId);
-    check("6.5 GET فقط ماسک + وضعیت امنیتی", !!ep?.secretMasked && !JSON.stringify(list.data).includes(hookRawSecret));
-    check("6.5 گزارش امنیتی present", list.data?.security?.secretAtRest === "AES-256-GCM");
-
-    /* تحویل واقعی + تأیید امضای HMAC با راز خام (decrypt-then-sign) */
-    const reg = await j("/api/auth", {
-      method: "POST",
-      headers: JSONH,
-      body: JSON.stringify({ mode: "register", phone: hookPhone, password: "test1234", name: "کاربر تست وب‌هوک" }),
-    }).catch(() => ({ status: 0, data: {} }));
-    check("6.5 ثبت‌نام برای رویداد موفق بود", reg.status === 200, `status=${reg.status}`);
-
-    let delivered: { headers: http.IncomingHttpHeaders; body: string } | null = null;
-    for (let i = 0; i < 24 && !delivered; i++) {
-      await sleep(2500);
-      delivered = received.find((r) => r.body.includes("user.registered")) || null;
-    }
-    check("6.5 وب‌هوک تحویل شد", !!delivered);
-    if (delivered) {
-      const sig = String(delivered.headers["x-digistore-signature"] || "");
-      const ts = sig.match(/t=(\d+),/)?.[1] || "";
-      const mac = sig.match(/v1=([a-f0-9]+)/)?.[1] || "";
-      const expected = createHmac("sha256", hookRawSecret).update(`${ts}.${delivered.body}`).digest("hex");
-      check("6.5 امضای HMAC با راز رمزگشایی‌شده صحیح است", mac === expected, `t=${ts}`);
+    const ssrfBlockedAtSave = localSave.status === 400 && localSave.data?.code === "SSRF_BLOCKED";
+    if (ssrfBlockedAtSave) {
+      check("6.5 SSRF: مقصد داخلی (127.0.0.1) هنگام ذخیره رد شد", true);
     }
 
-    /* چرخش راز — راز جدید هم رمزنگاری‌شده ذخیره می‌شود */
-    const rotate = await j("/api/admin/webhooks", {
-      method: "POST",
-      headers: { ...auth(adminToken), ...JSONH },
-      body: JSON.stringify({ action: "endpoint-rotate-secret", id: hookEndpointId }),
-    });
-    const newRaw = rotate.data?.secret || "";
-    check("6.5 چرخش راز → راز جدید خام یک‌بار", rotate.status === 200 && !!newRaw && newRaw !== hookRawSecret);
-    const row2 = await db.webhookEndpoint.findUnique({ where: { id: hookEndpointId } });
-    check("6.5 راز جدید هم enc:v1 در DB", row2?.secret?.startsWith("enc:v1:") === true);
+    if (ssrfBlockedAtSave) {
+      /* سرور توسعه بدون SSRF_ALLOW_PRIVATE — جریان تحویل/امضا روی مقصد
+         لوکال ممکن نیست (این رفتار امنیتی موردنظر است). کلید/امضا/چرخش راز
+         با یک endpoint عمومی آزمایش نمی‌شود → مستقیم پاک‌سازی و ادامه. */
+      console.log("  ↷ تحویل وب‌هوک لوکال skip شد (SSRF Guard فعال) — برای تست جریان کامل: SSRF_ALLOW_PRIVATE=true bun run dev");
+      receiver.close();
+    } else {
+      /* حالت توسعه با SSRF_ALLOW_PRIVATE=true — جریان کامل ۶.۵ */
+      hookRawSecret = localSave.data?.endpoint?.secret || "";
+      hookEndpointId = localSave.data?.endpoint?.id || "";
+      check("6.5 ساخت endpoint → راز خام یک‌بار", localSave.status === 200 && !!hookRawSecret && localSave.data?.endpoint?.shownOnce === true);
 
-    /* پاک‌سازی */
-    await j("/api/admin/webhooks", {
-      method: "POST",
-      headers: { ...auth(adminToken), ...JSONH },
-      body: JSON.stringify({ action: "endpoint-delete", id: hookEndpointId }),
-    });
-    receiver.close();
+      /* DB: رمزنگاری‌شده */
+      const row = await db.webhookEndpoint.findUnique({ where: { id: hookEndpointId } });
+      check("6.5 راز در DB با enc:v1 (AES-256-GCM)", row?.secret?.startsWith("enc:v1:") === true);
+      check("6.5 plaintext در DB نیست", row?.secret !== hookRawSecret);
+
+      /* GET: فقط ماسک */
+      const list = await j("/api/admin/webhooks", { headers: auth(adminToken) });
+      const ep = (list.data?.endpoints || []).find((e: any) => e.id === hookEndpointId);
+      check("6.5 GET فقط ماسک + وضعیت امنیتی", !!ep?.secretMasked && !JSON.stringify(list.data).includes(hookRawSecret));
+      check("6.5 گزارش امنیتی present", list.data?.security?.secretAtRest === "AES-256-GCM");
+
+      /* تحویل واقعی + تأیید امضای HMAC با راز خام (decrypt-then-sign) */
+      const reg = await j("/api/auth", {
+        method: "POST",
+        headers: JSONH,
+        body: JSON.stringify({ mode: "register", phone: hookPhone, password: "test1234", name: "کاربر تست وب‌هوک" }),
+      }).catch(() => ({ status: 0, data: {} }));
+      check("6.5 ثبت‌نام برای رویداد موفق بود", reg.status === 200, `status=${reg.status}`);
+
+      let delivered: { headers: http.IncomingHttpHeaders; body: string } | null = null;
+      for (let i = 0; i < 24 && !delivered; i++) {
+        await sleep(2500);
+        delivered = received.find((r) => r.body.includes("user.registered")) || null;
+      }
+      check("6.5 وب‌هوک تحویل شد", !!delivered);
+      if (delivered) {
+        const sig = String(delivered.headers["x-digistore-signature"] || "");
+        const ts = sig.match(/t=(\d+),/)?.[1] || "";
+        const mac = sig.match(/v1=([a-f0-9]+)/)?.[1] || "";
+        const expected = createHmac("sha256", hookRawSecret).update(`${ts}.${delivered.body}`).digest("hex");
+        check("6.5 امضای HMAC با راز رمزگشایی‌شده صحیح است", mac === expected, `t=${ts}`);
+      }
+
+      /* چرخش راز — راز جدید هم رمزنگاری‌شده ذخیره می‌شود */
+      const rotate = await j("/api/admin/webhooks", {
+        method: "POST",
+        headers: { ...auth(adminToken), ...JSONH },
+        body: JSON.stringify({ action: "endpoint-rotate-secret", id: hookEndpointId }),
+      });
+      const newRaw = rotate.data?.secret || "";
+      check("6.5 چرخش راز → راز جدید خام یک‌بار", rotate.status === 200 && !!newRaw && newRaw !== hookRawSecret);
+      const row2 = await db.webhookEndpoint.findUnique({ where: { id: hookEndpointId } });
+      check("6.5 راز جدید هم enc:v1 در DB", row2?.secret?.startsWith("enc:v1:") === true);
+
+      /* پاک‌سازی */
+      await j("/api/admin/webhooks", {
+        method: "POST",
+        headers: { ...auth(adminToken), ...JSONH },
+        body: JSON.stringify({ action: "endpoint-delete", id: hookEndpointId }),
+      });
+      receiver.close();
+    }
   }
 
   /* ========== 6.3 — Rate limits (آخر — چون سهمیه می‌سوزاند) ========== */
@@ -459,7 +475,7 @@ async function main() {
       const r = await fetch(`${B}/api/auth`, {
         method: "POST",
         headers: JSONH,
-        body: JSON.stringify({ phone: "09129999999", password: "wrong-pass" }),
+        body: JSON.stringify({ phone: TEST_ADMIN_PHONE, password: "wrong-pass" }),
       });
       if (r.status === 429) { loginLimited = true; break; }
       loginAccepted++;

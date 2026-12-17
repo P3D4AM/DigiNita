@@ -440,8 +440,8 @@ function AdminGate() {
           {/* حساب آزمایشی — فقط در Development؛ در Production هرگز نمایش داده نمی‌شود */}
           {process.env.NODE_ENV !== "production" && (
             <div className="rounded-lg bg-digi-light dark:bg-digi/10 border border-digi/15 px-3 py-2.5 text-[11px] leading-5 text-digi-dark dark:text-digi">
-              <b>حساب آزمایشی مدیر:</b>
-              <span dir="ltr" className="block font-mono">09129999999 / admin1234</span>
+              <b>حساب مدیر پیش‌فرضی وجود ندارد.</b>
+              <span dir="ltr" className="block font-mono">ADMIN_PHONE / ADMIN_PASSWORD → scripts/seed-admin.ts</span>
             </div>
           )}
         </form>

@@ -53,6 +53,8 @@ interface GatewayStatus {
   name: string;
   mode: "simulated" | "real";
   configured: boolean;
+  /** فقط مقادیر ماسک‌شده — مقدار خام هرگز به UI برنمی‌گردد */
+  masked?: Record<string, string>;
 }
 
 const GATEWAY_LABELS: Record<string, string> = {
@@ -496,29 +498,29 @@ function GatewayConfigDialog({
               {gateway.id !== "aqaypardakht" && (
                 <div>
                   <Label className="text-xs">شناسه پایانه (Terminal ID)</Label>
-                  <Input dir="ltr" value={terminalId} onChange={(e) => setTerminalId(e.target.value)} className="h-10 text-left" placeholder={gateway.id === "mellat" ? "مثلاً 12345678" : "مثلاً 100200300"} />
+                  <Input dir="ltr" value={terminalId} onChange={(e) => setTerminalId(e.target.value)} className="h-10 text-left" placeholder={gateway.masked?.terminalId || (gateway.id === "mellat" ? "مثلاً 12345678" : "مثلاً 100200300")} />
                 </div>
               )}
               {gateway.id === "mellat" && (
                 <>
                   <div>
                     <Label className="text-xs">نام کاربری به‌پرداخت</Label>
-                    <Input dir="ltr" value={username} onChange={(e) => setUsername(e.target.value)} className="h-10 text-left" />
+                    <Input dir="ltr" value={username} onChange={(e) => setUsername(e.target.value)} className="h-10 text-left" placeholder={gateway.masked?.username || "نام کاربری به‌پرداخت"} />
                   </div>
                   <div>
                     <Label className="text-xs">رمز عبور به‌پرداخت</Label>
-                    <Input dir="ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-10 text-left" />
+                    <Input dir="ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-10 text-left" placeholder={gateway.masked?.password ? "••••••• (ذخیره‌شده)" : ""} />
                   </div>
                 </>
               )}
               {gateway.id === "aqaypardakht" && (
                 <div>
                   <Label className="text-xs">مرچنت‌کد / API Key</Label>
-                  <Input dir="ltr" value={apiKey} onChange={(e) => setApiKey(e.target.value)} className="h-10 text-left" />
+                  <Input dir="ltr" value={apiKey} onChange={(e) => setApiKey(e.target.value)} className="h-10 text-left" placeholder={gateway.masked?.apiKey || "مرچنت‌کد / API Key"} />
                 </div>
               )}
               <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-5">
-                ⚠️ credentials در دیتابیس ذخیره می‌شود و در API هرگز برگردانده نمی‌شود.
+                ⚠️ credentials با AES-256-GCM رمزنگاری‌شده ذخیره می‌شود و فقط ماسک‌شده نمایش داده می‌شود.
                 خالی گذاشتن فیلدها = حفظ مقدار قبلی/محیطی.
               </p>
             </div>

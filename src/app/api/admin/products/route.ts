@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized, serializeProduct } from "@/lib/adminAuth";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
+import { sanitizeHtml } from "@/lib/sanitize";
 
 /** GET /api/admin/products — search / filter / sort / paginate */
 export async function GET(req: NextRequest) {
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
         title: body.title.trim(),
         titleEn: body.titleEn?.trim() || null,
         brand: body.brand.trim(),
-        description: body.description?.trim() || "توضیحاتی برای این محصول ثبت نشده است.",
+        description: sanitizeHtml(body.description) || "توضیحاتی برای این محصول ثبت نشده است.",
         price: Math.round(body.price),
         discount: Number(body.discount) || 0,
         stock: Math.round(body.stock),
@@ -161,7 +162,7 @@ export async function PATCH(req: NextRequest) {
     if (body.title != null) data.title = String(body.title).trim();
     if (body.titleEn != null) data.titleEn = String(body.titleEn).trim() || null;
     if (body.brand != null) data.brand = String(body.brand).trim();
-    if (body.description != null) data.description = String(body.description);
+    if (body.description != null) data.description = sanitizeHtml(String(body.description));
     if (body.price != null) data.price = Math.round(Number(body.price));
     if (body.discount != null) data.discount = Math.max(0, Math.min(90, Number(body.discount)));
     if (body.stock != null) data.stock = Math.max(0, Math.round(Number(body.stock)));

@@ -14,10 +14,9 @@ import { SaderatGateway } from "./gateways/saderat";
 import { MellatGateway } from "./gateways/mellat";
 import { AqayPardakhtGateway } from "./gateways/aqaypardakht";
 
-export * from "./types";
+import { PAYMENT_GATEWAY_IDS } from "./types";
 
-export const PAYMENT_GATEWAY_IDS = ["saderat", "mellat", "aqaypardakht"] as const;
-export type PaymentGatewayId = (typeof PAYMENT_GATEWAY_IDS)[number];
+export * from "./types";
 
 /** ساخت URL مطلق Callback فروشگاه برای یک درگاه */
 export function paymentCallbackUrl(gatewayId: string, baseUrl?: string): string {
@@ -54,37 +53,48 @@ function envCredentials(id: string): GatewayCredentials {
   }
 }
 
-/** credentials کامل از Setting DB — با کش درون‌پروسه‌ای ۶۰ ثانیه */
+/** credentials کامل از Setting DB — با کش درون‌پروسه‌ای ۶۰ ثانیه
+ *  (Phase امنیتی: خواندن/نوشتن credentials فقط از لایه مرکزی
+ *   credentials.ts می‌گذرد — decrypt در همان لایه) */
 let credsCache: { at: number; data: Record<string, GatewayCredentials> } | null = null;
+const CREDS_CACHE_TTL_MS = 60_000;
 
 async function loadCredentials(id: string): Promise<GatewayCredentials> {
-  // ۱) تنظیمات ادمین از DB (اولویت دارد)
+  const now = Date.now();
+  if (credsCache && now - credsCache.at < CREDS_CACHE_TTL_MS && credsCache.data[id]) {
+    return credsCache.data[id];
+  }
+
+  // ۱) تنظیمات ادمین از DB (اولویت دارد) — رمزنگاری‌شده/با lazy migration
   try {
-    const { db } = await import("../db");
-    const row = await db.setting.findUnique({ where: { key: `payment:${id}` } });
-    if (row) {
-      const parsed = JSON.parse(row.value) as GatewayCredentials;
-      if (parsed && typeof parsed === "object" && parsed.mode) {
-        // mode=real فقط وقتی معتبر است که credential لازم موجود باشد
-        if (parsed.mode === "real") {
-          const env = envCredentials(id);
-          const merged = { ...env, ...parsed };
-          const hasNeeded =
-            id === "mellat"
-              ? Boolean(merged.terminalId && merged.username && merged.password)
-              : id === "aqaypardakht"
-                ? Boolean(merged.apiKey || merged.merchantId)
-                : Boolean(merged.terminalId);
-          if (!hasNeeded) return { ...merged, mode: "simulated" };
-        }
-        return parsed;
+    const { readGatewayCredentials } = await import("./credentials");
+    const creds = await readGatewayCredentials(id);
+    if (creds && typeof creds === "object" && creds.mode) {
+      // mode=real فقط وقتی معتبر است که credential لازم موجود باشد
+      if (creds.mode === "real") {
+        const env = envCredentials(id);
+        const merged = { ...env, ...creds };
+        const hasNeeded =
+          id === "mellat"
+            ? Boolean(merged.terminalId && merged.username && merged.password)
+            : id === "aqaypardakht"
+              ? Boolean(merged.apiKey || merged.merchantId)
+              : Boolean(merged.terminalId);
+        const final = hasNeeded ? merged : { ...merged, mode: "simulated" as const };
+        credsCache = { at: now, data: { ...(credsCache?.data || {}), [id]: final } };
+        return final;
       }
+      credsCache = { at: now, data: { ...(credsCache?.data || {}), [id]: creds } };
+      return creds;
     }
-  } catch {
+  } catch (e) {
     // DB در دسترس نیست → env
+    console.warn(`[payments] خواندن credentials درگاه ${id} ناموفق:`, (e as Error)?.message);
   }
   // ۲) متغیرهای محیطی
-  return envCredentials(id);
+  const env = envCredentials(id);
+  credsCache = { at: now, data: { ...(credsCache?.data || {}), [id]: env } };
+  return env;
 }
 
 export async function getPaymentGateway(id: string | null | undefined): Promise<PaymentGateway | null> {
@@ -101,16 +111,32 @@ export async function getPaymentGateway(id: string | null | undefined): Promise<
   }
 }
 
-/** وضعیت همه درگاه‌ها برای UI ادمین (بدون افشای credentials) */
+/** وضعیت همه درگاه‌ها برای UI ادمین — بدون افشای credentials
+ *  (فقط مقادیر ماسک‌شده + وضعیت پیکربندی) */
 export async function listGatewayStatuses(): Promise<
-  { id: string; name: string; mode: GatewayMode; configured: boolean }[]
+  {
+    id: string;
+    name: string;
+    mode: GatewayMode;
+    configured: boolean;
+    masked: Record<string, string>;
+    encrypted: boolean;
+  }[]
 > {
   const names: Record<string, string> = {
     saderat: "بانک صادرات",
     mellat: "بانک ملت",
     aqaypardakht: "آقای پرداخت",
   };
-  const out: { id: string; name: string; mode: GatewayMode; configured: boolean }[] = [];
+  const { maskedCredentialView } = await import("./credentials");
+  const out: {
+    id: string;
+    name: string;
+    mode: GatewayMode;
+    configured: boolean;
+    masked: Record<string, string>;
+    encrypted: boolean;
+  }[] = [];
   for (const id of PAYMENT_GATEWAY_IDS) {
     const creds = await loadCredentials(id);
     const configured =
@@ -119,7 +145,15 @@ export async function listGatewayStatuses(): Promise<
         : id === "aqaypardakht"
           ? Boolean(creds.apiKey || creds.merchantId)
           : Boolean(creds.terminalId);
-    out.push({ id, name: names[id], mode: creds.mode, configured });
+    out.push({
+      id,
+      name: names[id],
+      mode: creds.mode,
+      configured,
+      /* فقط ماسک — مقدار خام هرگز به UI برنمی‌گردد */
+      masked: maskedCredentialView(creds),
+      encrypted: true,
+    });
   }
   return out;
 }

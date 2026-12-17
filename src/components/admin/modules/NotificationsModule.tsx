@@ -8,6 +8,7 @@ import {
 import { useAuth } from "@/store/useApp";
 import { adminFetch, useAdmin } from "@/store/useAdmin";
 import { fa, timeAgo } from "@/lib/persian";
+import { sanitizeHtml } from "@/lib/sanitize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -671,7 +672,7 @@ export function NotificationsModule() {
                             <StatusPill status={l.status} />
                           </div>
                           <p className="text-[11px] text-foreground font-bold leading-5 truncate">{l.subject}</p>
-                          <p className="text-[10px] text-muted-foreground leading-4 line-clamp-2" dir="ltr" dangerouslySetInnerHTML={{ __html: l.preview }} />
+                          <p className="text-[10px] text-muted-foreground leading-4 line-clamp-2" dir="ltr" dangerouslySetInnerHTML={{ __html: sanitizeHtml(l.preview) }} />
                           <p className="text-[10px] text-muted-foreground">{timeAgo(l.createdAt)}</p>
                         </li>
                       ))}

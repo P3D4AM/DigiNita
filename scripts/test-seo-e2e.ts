@@ -9,6 +9,7 @@
  * ۷) layout: JSON-LD Organization/WebSite + og
  */
 const BASE = "http://localhost:3000";
+import { ensureTestAdmin } from "./lib/test-admin";
 
 async function main() {
   const ok = (name: string, cond: boolean, extra = "") => {
@@ -17,10 +18,11 @@ async function main() {
   };
 
   /* ۱) لاگین */
+  const adminCreds = await ensureTestAdmin();
   const loginRes = await fetch(`${BASE}/api/auth`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone: "09129999999", password: "admin1234", mode: "login" }),
+    body: JSON.stringify({ phone: adminCreds.phone, password: adminCreds.password, mode: "login" }),
   });
   const { accessToken: token } = await loginRes.json();
   ok("لاگین ادمین", !!token);

@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { authFetch } from "@/lib/apiClient";
 import { toast } from "@/hooks/use-toast";
+import { sanitizeHtml } from "@/lib/sanitize";
 
 interface ProductData {
   product: Product & { category: { id: string; title: string; slug: string; parentId?: string | null } };
@@ -652,7 +653,7 @@ export function ProductView({ productId }: { productId: string }) {
               <h3 className="font-bold text-foreground mb-3">{product.title}</h3>
               {/* محتوای غنی (HTML از ویرایشگر پیشرفته) یا متن ساده — تشخیص خودکار */}
               {/<[a-z][\s\S]*>/i.test(product.description || "") ? (
-                <div className="blog-content" dangerouslySetInnerHTML={{ __html: product.description }} />
+                <div className="blog-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description) }} />
               ) : (
                 <p className="whitespace-pre-line">{product.description}</p>
               )}

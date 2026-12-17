@@ -10,6 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "@/store/useApp";
 import { fa, formatPrice } from "@/lib/persian";
+import { sanitizeHtml } from "@/lib/sanitize";
 import type { Category, Product } from "@/lib/types";
 import { HeroSlider, DEFAULT_SLIDES, type HeroSlide } from "./HeroSlider";
 import { AmazingOffers, ProductCarousel } from "./AmazingOffers";
@@ -438,7 +439,7 @@ function RichTextBlock({ title, html }: { title?: string; html?: string }) {
     <Reveal>
       <section className="bg-card rounded-xl p-4 sm:p-6 overflow-hidden">
         {title && <h3 className="font-extrabold text-base sm:text-lg mb-3">{title}</h3>}
-        <div className="blog-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="blog-content text-sm" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
       </section>
     </Reveal>
   );

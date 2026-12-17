@@ -239,7 +239,7 @@ async function main() {
   console.log(`✅ ${notifications.length} اعلان برای ${demoUser.name || demoUser.phone} ثبت شد (۳ خوانده‌نشده)`);
 
   console.log("\n🎉 seed تسک ۶ کامل شد!");
-  console.log("دمو: کاربر 09121234567 / demo1234 — ادمین 09129999999 / admin1234");
+  console.log("دمو: کاربر 09121234567 / demo1234 — مدیر با ADMIN_PHONE/ADMIN_PASSWORD و scripts/seed-admin.ts ساخته می‌شود");
 }
 
 main()
