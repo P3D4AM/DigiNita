@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/authenticate";
 import { GATEWAYS } from "@/lib/gateways";
 import { getPaymentGateway, paymentCallbackUrl } from "@/lib/payments";
+import { nextGatewayOrderId } from "@/lib/payments/gatewayOrderId";
 import { enforceRateLimit } from "@/lib/rateLimit";
 import { withApi, logRouteError } from "@/lib/logger";
 
@@ -56,18 +57,33 @@ export const POST = withApi("/api/payments", async (req: NextRequest) => {
       select: { attemptNo: true },
     });
 
-    const payment = await db.payment.create({
-      data: {
-        userId: user.id,
-        orderId: order.id,
-        purpose: "order",
-        gateway: gwMeta.id,
-        amount: order.payable,
-        status: "pending",
-        attemptNo: (lastAttempt?.attemptNo || 0) + 1,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-      },
-    });
+    /* ساخت نشست جدید با شناسه عددی پذیرنده (gatewayOrderId) —
+       تصادم یکتایی (چندپروسه) با retry حل می‌شود */
+    let payment: { id: string; attemptNo: number; expiresAt: Date | null; gatewayOrderId: number | null };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        payment = await db.payment.create({
+          data: {
+            userId: user.id,
+            orderId: order.id,
+            purpose: "order",
+            gateway: gwMeta.id,
+            amount: order.payable,
+            status: "pending",
+            attemptNo: (lastAttempt?.attemptNo || 0) + 1,
+            expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+            gatewayOrderId: await nextGatewayOrderId(db),
+          },
+          select: { id: true, attemptNo: true, expiresAt: true, gatewayOrderId: true },
+        });
+        break;
+      } catch (e: any) {
+        const retryable =
+          e?.code === "P2002" && JSON.stringify(e?.meta?.target || "").includes("gatewayOrderId");
+        if (!retryable || attempt >= 4) throw e;
+        await new Promise((res) => setTimeout(res, 40 + Math.random() * 120));
+      }
+    }
 
     const gw = await getPaymentGateway(gwMeta.id);
     if (!gw) {
@@ -82,6 +98,7 @@ export const POST = withApi("/api/payments", async (req: NextRequest) => {
       callbackUrl: paymentCallbackUrl(gwMeta.id),
       description: `سفارش ${order.id.slice(-8)} دیجی‌استور`,
       mobile: user.phone,
+      gatewayOrderId: payment.gatewayOrderId,
     });
     if (!creation.ok || !creation.authority) {
       await db.payment.update({
@@ -103,6 +120,7 @@ export const POST = withApi("/api/payments", async (req: NextRequest) => {
         gateway: gwMeta.id,
         amount: order.payable,
         authority: creation.authority,
+        gatewayOrderId: payment.gatewayOrderId,
         mode: gw.mode,
         redirectUrl: creation.redirectUrl,
         attemptNo: payment.attemptNo,

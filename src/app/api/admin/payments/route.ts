@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
-import { getPaymentGateway, listGatewayStatuses, invalidateGatewayCredentialsCache } from "@/lib/payments";
+import { listGatewayStatuses, invalidateGatewayCredentialsCache } from "@/lib/payments";
 import { writeGatewayCredentials } from "@/lib/payments/credentials";
-import { formatPrice } from "@/lib/persian";
+import { processGatewayRefund, reconcileRefund, listPaymentRefunds, RefundError } from "@/lib/orders/refunds";
+import { runUnpaidOrderCleanup } from "@/lib/orders/cleanup";
 
 /* ================================================================
-   /api/admin/payments — مدیریت پرداخت‌ها (Phase 3)
+   /api/admin/payments — مدیریت پرداخت‌ها (Phase 3 + 2.2 مالی)
 
    GET  ?status=&gateway=&search=&page=  → لیست پرداخت‌ها + شمارش‌ها
         ?view=gateways                   → وضعیت/پیکربندی درگاه‌ها
+        ?view=refunds&paymentId=         → دفتر بازپرداخت یک پرداخت
 
-   POST action=refund {paymentId, amount?}        → بازپرداخت از درگاه
-        action=save-config {gateway, config}      → پیکربندی درگاه (Setting)
+   POST action=refund {paymentId, amount?, reason?}
+        هدر Idempotency-Key (یا idemKey بدنه) → تکرار = همان نتیجه
+        مسیر از lib/orders/refunds می‌گذرد: رزرو اتمیک سقف + دفتر
+        Refund + جداکردن timeout (needs_reconciliation) از رد صریح.
+   POST action=reconcile-refund {refundId, outcome: success|failed, reason?}
+        تعیین تکلیف بازپرداخت نامشخص پس از بررسی پنل بانک.
+   POST action=cleanup-unpaid → اجرای دستی Cleanup سفارش‌های پرداخت‌نشده
+   POST action=save-config {gateway, config} → پیکربندی درگاه (Setting)
    ================================================================ */
 
 const STATUS_LABELS: Record<string, string> = {
@@ -35,6 +43,22 @@ export async function GET(req: NextRequest) {
     if (sp.get("view") === "gateways") {
       const gateways = await listGatewayStatuses();
       return NextResponse.json({ gateways });
+    }
+
+    /* ---------- Phase 2.2 — دفتر بازپرداخت یک پرداخت ---------- */
+    if (sp.get("view") === "refunds") {
+      const paymentId = sp.get("paymentId") || "";
+      if (!paymentId) return NextResponse.json({ error: "paymentId الزامی است" }, { status: 400 });
+      const payment = await db.payment.findUnique({ where: { id: paymentId } });
+      if (!payment) return NextResponse.json({ error: "پرداخت یافت نشد" }, { status: 404 });
+      const refunds = await listPaymentRefunds(paymentId);
+      return NextResponse.json({
+        paymentId,
+        amount: payment.amount,
+        refundAmount: payment.refundAmount,
+        status: payment.status,
+        refunds,
+      });
     }
 
     const status = sp.get("status") || "";
@@ -125,62 +149,93 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action } = body;
 
-    /* ---------- بازپرداخت از درگاه ---------- */
+    /* ---------- بازپرداخت از درگاه — Phase 2.2 (دفتر + رزرو اتمیک) ---------- */
     if (action === "refund") {
       const { paymentId } = body;
       if (!paymentId) return NextResponse.json({ error: "شناسه پرداخت الزامی است" }, { status: 400 });
 
-      const payment = await db.payment.findUnique({ where: { id: paymentId } });
-      if (!payment) return NextResponse.json({ error: "پرداخت یافت نشد" }, { status: 404 });
-      if (payment.status !== "verified") {
-        return NextResponse.json(
-          { error: "فقط پرداخت تأییدشده قابل بازپرداخت است", code: "NOT_VERIFIED" },
-          { status: 409 }
-        );
-      }
+      /* Idempotency-Key: هدر استاندارد یا idemKey بدنه — تکرار درخواست
+         با همان کلید همان نتیجه را برمی‌گرداند (بدون پول دوباره) */
+      const idemKey =
+        (req.headers.get("idempotency-key") || "").trim() ||
+        (typeof body.idemKey === "string" ? body.idemKey.trim() : "") ||
+        null;
 
-      const already = payment.refundAmount || 0;
-      const requested = Math.floor(Number(body.amount) > 0 ? Number(body.amount) : payment.amount - already);
-      if (requested <= 0 || requested + already > payment.amount) {
+      try {
+        const outcome = await processGatewayRefund({
+          paymentId: String(paymentId),
+          amount: body.amount != null ? Number(body.amount) : null,
+          actorId: admin.id,
+          reason: typeof body.reason === "string" ? body.reason.slice(0, 500) : null,
+          idemKey: idemKey && idemKey.length >= 8 ? idemKey : null,
+        });
         return NextResponse.json(
-          { error: `مبلغ بازپرداخت نامعتبر است (باقیمانده قابل بازگشت: ${formatPrice(payment.amount - already)} تومان)` },
+          {
+            ok: outcome.ok,
+            duplicate: outcome.duplicate,
+            code: outcome.code,
+            message: outcome.message,
+            refundId: outcome.refundId,
+            refundStatus: outcome.status,
+            refundedAmount: outcome.refundedAmount,
+            totalRefunded: outcome.totalRefunded,
+            remaining: outcome.remaining,
+            fullyRefunded: outcome.fullyRefunded,
+          },
+          { status: outcome.ok ? 200 : outcome.code === "REFUND_NEEDS_RECONCILIATION" ? 202 : 409 }
+        );
+      } catch (re: any) {
+        if (re instanceof RefundError || re?.name === "RefundError") {
+          return NextResponse.json({ error: re.message, code: re.code }, { status: re.status || 409 });
+        }
+        console.error("[payments/refund]", re);
+        return NextResponse.json({ error: "خطای غیرمنتظره در بازپرداخت" }, { status: 500 });
+      }
+    }
+
+    /* ---------- Phase 2.2 — تطبیق بازپرداخت نامشخص ---------- */
+    if (action === "reconcile-refund") {
+      const { refundId, outcome } = body;
+      if (!refundId || !["success", "failed"].includes(outcome)) {
+        return NextResponse.json(
+          { error: "refundId و outcome (success|failed) الزامی است" },
           { status: 400 }
         );
       }
-
-      const gw = await getPaymentGateway(payment.gateway);
-      if (!gw) return NextResponse.json({ error: "درگاه پرداخت ناشناخته است" }, { status: 400 });
-
-      // فراخوانی درگاه — پول به کارت مشتری برمی‌گردد
-      const refundResult = await gw.refundPayment({
-        authority: payment.authority,
-        reference: payment.reference,
-        amount: requested,
-        orderId: payment.orderId,
-      });
-      if (!refundResult.ok) {
-        return NextResponse.json({ error: `بازپرداخت در درگاه ناموفق بود: ${refundResult.message}` }, { status: 502 });
+      try {
+        const result = await reconcileRefund({
+          refundId: String(refundId),
+          outcome,
+          actorId: admin.id,
+          reason: typeof body.reason === "string" ? body.reason.slice(0, 500) : null,
+          gatewayRef: typeof body.gatewayRef === "string" ? body.gatewayRef.slice(0, 200) : null,
+        });
+        return NextResponse.json(
+          {
+            ok: result.ok,
+            duplicate: result.duplicate,
+            code: result.code,
+            message: result.message,
+            refundId: result.refundId,
+            refundStatus: result.status,
+            totalRefunded: result.totalRefunded,
+            remaining: result.remaining,
+          },
+          { status: result.ok ? 200 : 409 }
+        );
+      } catch (re: any) {
+        if (re instanceof RefundError || re?.name === "RefundError") {
+          return NextResponse.json({ error: re.message, code: re.code }, { status: re.status || 409 });
+        }
+        console.error("[payments/reconcile-refund]", re);
+        return NextResponse.json({ error: "خطای غیرمنتظره در تطبیق" }, { status: 500 });
       }
+    }
 
-      const newRefunded = already + requested;
-      const fully = newRefunded >= payment.amount;
-      await db.payment.update({
-        where: { id: payment.id },
-        data: {
-          status: fully ? "refunded" : "verified",
-          refundAmount: newRefunded,
-          refundedAt: fully ? new Date() : payment.refundedAt,
-          reference: refundResult.reference || payment.reference,
-          message: `بازپرداخت ${formatPrice(requested)} تومان از درگاه ${gw.name}`,
-        },
-      });
-
-      return NextResponse.json({
-        ok: true,
-        refundedAmount: requested,
-        totalRefunded: newRefunded,
-        fullyRefunded: fully,
-      });
+    /* ---------- Phase 2.2 — اجرای دستی Cleanup پرداخت‌نشده‌ها ---------- */
+    if (action === "cleanup-unpaid") {
+      const summary = await runUnpaidOrderCleanup();
+      return NextResponse.json({ ok: summary.ok, summary });
     }
 
     /* ---------- ذخیره پیکربندی درگاه ----------
@@ -197,7 +252,7 @@ export async function POST(req: NextRequest) {
         if (typeof config?.[k] === "string" && config[k].trim()) incoming[k] = config[k].trim();
       }
       try {
-        await writeGatewayCredentials(gid, incoming as import("@/lib/payments").GatewayCredentials);
+        await writeGatewayCredentials(gid, incoming as unknown as import("@/lib/payments").GatewayCredentials);
       } catch (e: any) {
         const message = String(e?.message || "");
         if (message.includes("ENCRYPTION_KEY_MISSING")) {

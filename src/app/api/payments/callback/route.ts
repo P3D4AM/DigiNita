@@ -47,6 +47,7 @@ function normalizeGatewayPayload(
       const refId = body.RefId || body.refId || body.authority;
       if (!refId) return null;
       const resCode = String(body.ResCode ?? body.resCode ?? body.result ?? "");
+      const saleOrderId = Number(body.saleOrderId ?? body.SaleOrderId ?? NaN);
       return {
         gateway: "mellat",
         authority: String(refId),
@@ -54,6 +55,7 @@ function normalizeGatewayPayload(
         reference: body.saleReferenceId || body.SaleReferenceId || body.reference || null,
         cardPan: body.CardPan || body.cardPan || null,
         message: body.message || undefined,
+        gatewayOrderId: Number.isInteger(saleOrderId) && saleOrderId > 0 ? saleOrderId : null,
       };
     }
     case "aqaypardakht": {

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { requireAdmin, unauthorized, ORDER_STATUSES } from "@/lib/adminAuth";
 import { notifyOrderStatus } from "@/lib/notify";
+import { transitionOrderStatus, OrderLifecycleError } from "@/lib/orders/lifecycle";
 import { withApi, logRouteError } from "@/lib/logger";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -139,7 +140,16 @@ function safeJson(v: string | null | undefined) {
   }
 }
 
-/** PATCH /api/admin/orders — update order status (+ سه‌کاناله اطلاع‌رسانی به کاربر + وب‌هوک) */
+/** PATCH /api/admin/orders — تغییر وضعیت سفارش از طریق ماشین وضعیت
+ *
+ *  Phase 2.2 مالی — PATCH خام روی status حذف شد:
+ *    - «لغو» از مسیر مالی کامل cancelOrder می‌گذرد: آزادسازی موجودی
+ *      + بستن نشست‌های باز پرداخت + Audit Trail (عامل/علت/زمان)؛
+ *      سفارش پرداخت‌شدهٔ آنلاین بدون بازپرداخت کامل لغو نمی‌شود.
+ *    - «paid» فقط از verify سروری درگاه ست می‌شود (PAID_VIA_VERIFY_ONLY).
+ *    - انتقال‌های نامعتبر (مثلاً delivered → processing) رد می‌شوند.
+ *  بدنه: { id, status, reason?, refundWallet? }
+ */
 export const PATCH = withApi("/api/admin/orders", async (req: NextRequest) => {
   const admin = await requireAdmin(req);
   if (!admin) return unauthorized();
@@ -158,23 +168,48 @@ export const PATCH = withApi("/api/admin/orders", async (req: NextRequest) => {
     if (!id || !status) return NextResponse.json({ error: "شناسه و وضعیت الزامی است" }, { status: 400 });
     if (!ORDER_STATUSES.includes(status)) return NextResponse.json({ error: "وضعیت نامعتبر است" }, { status: 400 });
 
-    const order = await db.order.update({
-      where: { id },
-      data: { status },
-      include: { user: true },
-    });
+    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : null;
+    const refundWallet = body.refundWallet === true;
 
-    // اعلان زنده + پیامک + ایمیل به کاربر
-    if (order.user) {
-      notifyOrderStatus(
-        { id: order.user.id, phone: order.user.phone, email: order.user.email, name: order.user.name },
-        order.id,
-        STATUS_LABELS[status] || status,
-        status
-      ).catch(() => {});
+    try {
+      const result = await transitionOrderStatus({
+        orderId: String(id),
+        toStatus: status,
+        actor: { actorId: admin.id, reason },
+        refundWallet,
+      });
+
+      // اعلان زنده + پیامک + ایمیل به کاربر — فقط وقتی واقعاً تغییری کرد
+      if (result.ok && result.code !== "NO_CHANGE" && result.order) {
+        const orderUser = await db.user.findUnique({
+          where: { id: result.order.userId },
+          select: { id: true, phone: true, email: true, name: true },
+        });
+        if (orderUser) {
+          notifyOrderStatus(
+            { id: orderUser.id, phone: orderUser.phone, email: orderUser.email, name: orderUser.name },
+            result.order.id,
+            STATUS_LABELS[status] || status,
+            status
+          ).catch(() => {});
+        }
+      }
+
+      return NextResponse.json({
+        ok: result.ok,
+        code: result.code,
+        message: result.message,
+        status: result.order?.status || status,
+      });
+    } catch (le: any) {
+      if (le instanceof OrderLifecycleError || le?.name === "OrderLifecycleError") {
+        return NextResponse.json(
+          { error: le.message, code: le.code || "ORDER_LIFECYCLE" },
+          { status: le.status || 409 }
+        );
+      }
+      throw le;
     }
-
-    return NextResponse.json({ ok: true, status: order.status });
   } catch (e) {
     logRouteError("/api/admin/orders", e);
     return NextResponse.json({ error: "خطا در بروزرسانی سفارش" }, { status: 500 });

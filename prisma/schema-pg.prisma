@@ -346,6 +346,7 @@ model Order {
   orderItems    OrderItem[]
   addressSnap   OrderShippingAddress?
   payments      Payment[]
+  events        OrderEvent[]
 
   @@index([userId])
   @@index([createdAt])
@@ -423,13 +424,59 @@ model Payment {
   expiresAt    DateTime? // انقضای نشست پرداخت (پیش‌فرض ۳۰ دقیقه)
   verifiedAt   DateTime?
   refundedAt   DateTime?
-  refundAmount Int       @default(0)
+  refundAmount Int       @default(0) // رزرو + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  /** شناسه عددی یکتای «سفارش پذیرنده» برای درگاه‌هایی که orderId عددی می‌خواهند (ملت) */
+  gatewayOrderId Int?     @unique
+  refunds       Refund[]
   createdAt    DateTime  @default(now())
 
   @@index([orderId])
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+}
+
+/**
+ * ===== Phase 2.2 مالی — دفتر بازپرداخت =====
+ * pending → success | failed | needs_reconciliation
+ */
+model Refund {
+  id            String    @id @default(cuid())
+  paymentId     String
+  payment       Payment   @relation(fields: [paymentId], references: [id])
+  amount        Int // تومان — درخواست‌شده
+  status        String    @default("pending") // pending | success | failed | needs_reconciliation
+  idemKey       String?   @unique
+  gateway       String
+  gatewayRef    String?
+  actorId       String?
+  reason        String?
+  message       String?
+  raw           String?
+  resolvedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([paymentId])
+  @@index([status])
+}
+
+/**
+ * ===== Phase 2.2 مالی — Audit Trail چرخه سفارش =====
+ */
+model OrderEvent {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  type       String // status_change | stock_release | wallet_refund | return_refund | payment_expired
+  fromStatus String?
+  toStatus   String?
+  actorId    String?
+  actorRole  String? // admin | system | user
+  reason     String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
 }
 
 model Address {

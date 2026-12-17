@@ -393,6 +393,7 @@ model Order {
   orderItems  OrderItem[]
   addressSnap OrderShippingAddress?
   payments    Payment[]
+  events      OrderEvent[]
 
   @@index([userId])
   @@index([createdAt])
@@ -476,13 +477,64 @@ model Payment {
   expiresAt    DateTime? // انقضای نشست پرداخت (پیش‌فرض ۳۰ دقیقه)
   verifiedAt   DateTime?
   refundedAt   DateTime?
-  refundAmount Int       @default(0)
+  refundAmount Int       @default(0) // رزرو + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  /** شناسه عددی یکتای «سفارش پذیرنده» برای درگاه‌هایی که orderId عددی می‌خواهند (ملت).
+   *  یک‌به‌یک با bpPayRequest/Verify/Reversal ملت استفاده می‌شود — مستندسازی واحد. */
+  gatewayOrderId Int?     @unique
+  refunds      Refund[]
   createdAt    DateTime  @default(now())
 
   @@index([orderId])
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+}
+
+/**
+ * ===== Phase 2.2 مالی — دفتر بازپرداخت =====
+ * هر عملیات بازپرداخت یک ردیف یکتا با چرخه:
+ *   pending → success | failed | needs_reconciliation
+ * رزرو سقف داخل Payment.refundAmount (claim اتمیک شرطی) انجام می‌شود؛
+ * وضعیت needs_reconciliation رزرو را نگه می‌دارد تا تطبیق با درگاه روشن شود.
+ */
+model Refund {
+  id            String    @id @default(cuid())
+  paymentId     String
+  payment       Payment   @relation(fields: [paymentId], references: [id])
+  amount        Int // تومان — درخواست‌شده
+  status        String    @default("pending") // pending | success | failed | needs_reconciliation
+  idemKey       String?   @unique // کلید Idempotency ادمین (یکتا در سطح سیستم)
+  gateway       String
+  gatewayRef    String? // مرجع بازپرداخت بانک
+  actorId       String? // شناسه ادمین انجام‌دهنده
+  reason        String? // علت بازپرداخت
+  message       String? // پیام درگاه/سیستم
+  raw           String? // پاسخ خام درگاه (JSON) برای رسیدرسی
+  resolvedAt    DateTime? // لحظه قطعی شدن نتیجه
+  createdAt     DateTime  @default(now())
+
+  @@index([paymentId])
+  @@index([status])
+}
+
+/**
+ * ===== Phase 2.2 مالی — Audit Trail چرخه سفارش =====
+ * هر تغییر وضعیت/رهاسازی موجودی/رویداد مالی سفارش با عامل، علت و زمان.
+ */
+model OrderEvent {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  type       String // status_change | stock_release | wallet_refund | return_refund | payment_expired
+  fromStatus String?
+  toStatus   String?
+  actorId    String? // ادمین/کاربر انجام‌دهنده (null = سیستم)
+  actorRole  String? // admin | system | user
+  reason     String?
+  note       String? // جزئیات (مبلغ/تعداد اقلام/مرجع)
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
 }
 
 model Address {

@@ -36,6 +36,10 @@ export interface CreatePaymentInput {
   description?: string;
   /** موبایل خریدار (پیش‌پر شدن فرم درگاه‌های واقعی) */
   mobile?: string | null;
+  /** Phase 2.2 — شناسه عددی یکتای «سفارش پذیرنده»؛ درگاه‌هایی که
+   * orderId عددی می‌خواهند (ملت: bpPayRequest) از آن استفاده می‌کنند.
+   * در ساخت نشست صادر و یک‌بار برای همیشه به Payment سنجاق می‌شود. */
+  gatewayOrderId?: number | null;
 }
 
 export interface PaymentRequestResult {
@@ -53,6 +57,11 @@ export interface VerifyPaymentInput {
   /** مبلغ موردانتظار — درگاه‌های واقعی با آن تطبیق داده می‌شوند */
   amount: number;
   orderId: string | null;
+  /** Phase 2.2 — شناسه رکورد Payment (برای درگاه‌های شناسه‌محور) */
+  paymentId?: string | null;
+  /** Phase 2.2 — همان شناسه عددی صادرشده در bpPayRequest (ملت)؛
+   * Verify/Reversal باید دقیقاً همان عدد را ببینند. */
+  gatewayOrderId?: number | null;
   /** مرجع برگشتی از callback بانک (saleReferenceId / trans_id / ...) */
   reference?: string | null;
 }
@@ -73,6 +82,13 @@ export interface RefundInput {
   /** مبلغ بازپرداخت (تومان) — ≤ مبلغ پرداخت */
   amount: number;
   orderId: string | null;
+  /** Phase 2.2 — مبلغ «کل» تراکنش اصلی؛ درگاه‌هایی که فقط بازگشت
+   * کامل دارند (ملت: bpReversalRequest) با آن partial را رد می‌کنند. */
+  fullAmount?: number | null;
+  /** Phase 2.2 — شناسه رکورد Payment (رسیدرسی) */
+  paymentId?: string | null;
+  /** Phase 2.2 — همان شناسه عددی bpPayRequest (ملت) برای Reversal */
+  gatewayOrderId?: number | null;
 }
 
 export interface RefundResult {
@@ -80,6 +96,12 @@ export interface RefundResult {
   reference: string | null;
   message: string;
   raw?: unknown;
+  /** Phase 2.2 — طبقه‌بندی نتیجهٔ ناموفق برای دفتر بازپرداخت:
+   *  - "rejected": بانک صراحتاً رد کرد → پول حرکت نکرده، رزرو آزاد می‌شود
+   *  - "timeout":  خطای شبکه/وقت‌گذشت → سرنوشت پول نامشخص، وضعیت
+   *                needs_reconciliation و رزرو «نگه‌داشته» می‌ماند
+   *  (undefined در حالت ok) */
+  kind?: "rejected" | "timeout";
 }
 
 /* ---------- اینترفیس مشترک همه درگاه‌ها ---------- */
@@ -129,4 +151,8 @@ export interface GatewayCallbackPayload {
   /** مبلغ اعلامی Callback به تومان — اگر موجود باشد با مبلغ نشست تطبیق داده می‌شود
    *  (Phase 8.5 — دفاع عمیق در برابر amount mismatch) */
   amount?: number | null;
+  /** Phase 2.2 — شناسه عددی «سفارش پذیرنده» که بانک برمی‌گرداند
+   *  (ملت: saleOrderId). با Payment.gatewayOrderId تطبیق داده می‌شود تا
+   *  Callback یک پرداخت هرگز روی سفارش/شناسه دیگری اعمال نشود. */
+  gatewayOrderId?: number | null;
 }

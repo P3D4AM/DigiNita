@@ -123,9 +123,9 @@ export class AqayPardakhtGateway implements PaymentGateway {
       });
       const data: any = await res.json().catch(() => ({}));
       const ok = res.ok && Number(data?.code) === 100;
-      return { ok, reference: String(data?.trans_id || ""), message: ok ? "بازپرداخت در درگاه آقای پرداخت ثبت شد" : data?.message || "بازپرداخت ناموفق بود", raw: data };
+      return { ok, reference: String(data?.trans_id || ""), kind: ok ? undefined : "rejected", message: ok ? "بازپرداخت در درگاه آقای پرداخت ثبت شد" : data?.message || "بازپرداخت ناموفق بود", raw: data };
     } catch (e: any) {
-      return { ok: false, reference: null, message: `ارتباط با درگاه آقای پرداخت در بازپرداخت برقرار نشد: ${e?.message || e}` };
+      return { ok: false, reference: null, kind: "timeout", message: `ارتباط با درگاه آقای پرداخت در بازپرداخت برقرار نشد: ${e?.message || e}` };
     }
   }
 }

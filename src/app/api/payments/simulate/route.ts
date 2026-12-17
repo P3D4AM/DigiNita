@@ -6,7 +6,7 @@ import { generateBankReference } from "@/lib/payments/simulate";
 import { processPaymentCallback } from "@/lib/payments/callback";
 import { rateLimit, tooManyRequests } from "@/lib/rateLimit";
 import { simulatePaymentsEnabled } from "@/lib/runtimeFlags";
-import { withApi } from "@/lib/logger";
+import { withApi, logRouteError } from "@/lib/logger";
 
 /* ================================================================
    POST /api/payments/simulate — «صفحه بانک» شبیه‌سازی‌شده (سندباکس)

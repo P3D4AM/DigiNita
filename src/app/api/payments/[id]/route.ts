@@ -28,18 +28,27 @@ export const GET = withApi("/api/payments/[id]", async (req: NextRequest, ctx: {
       return NextResponse.json({ error: "این پرداخت متعلق به شما نیست" }, { status: 403 });
     }
 
-    // انقضای تنبل نشست باز
+    // انقضای تنبل نشست باز — claim اتمیک (تکرار/همزمانی بی‌اثر؛
+    // Phase 2.2: تغییر وضعیت شرطی است تا دو poll همزمان فقط یکی
+    // نتیجه «منقضی» بگیرند). لغو سفارش/آزادسازی موجودی همچنان از
+    // Cleanup زمان‌بندی‌شده (cron) انجام می‌شود — اینجا فقط گزارش.
     if (
       (payment.status === "pending" || payment.status === "redirected") &&
       payment.expiresAt &&
       payment.expiresAt < new Date()
     ) {
-      await db.payment.update({
-        where: { id: payment.id },
+      const claimed = await db.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: { in: ["pending", "redirected"] },
+          expiresAt: { lt: new Date() },
+        },
         data: { status: "failed", message: "مهلت پرداخت منقضی شد — دوباره تلاش کنید" },
       });
-      payment.status = "failed";
-      payment.message = "مهلت پرداخت منقضی شد — دوباره تلاش کنید";
+      if (claimed.count > 0) {
+        payment.status = "failed";
+        payment.message = "مهلت پرداخت منقضی شد — دوباره تلاش کنید";
+      }
     }
 
     return NextResponse.json({

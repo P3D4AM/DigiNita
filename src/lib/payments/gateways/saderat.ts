@@ -126,9 +126,9 @@ export class SaderatGateway implements PaymentGateway {
       });
       const data: any = await res.json().catch(() => ({}));
       const ok = res.ok && Number(data?.ResCode ?? 1) === 0;
-      return { ok, reference: ok ? String(data?.RRN || "") : null, message: ok ? "بازپرداخت در درگاه صادرات ثبت شد" : data?.Message || "بازپرداخت ناموفق بود", raw: data };
+      return { ok, reference: ok ? String(data?.RRN || "") : null, kind: ok ? undefined : "rejected", message: ok ? "بازپرداخت در درگاه صادرات ثبت شد" : data?.Message || "بازپرداخت ناموفق بود", raw: data };
     } catch (e: any) {
-      return { ok: false, reference: null, message: `ارتباط با درگاه صادرات در بازپرداخت برقرار نشد: ${e?.message || e}` };
+      return { ok: false, reference: null, kind: "timeout", message: `ارتباط با درگاه صادرات در بازپرداخت برقرار نشد: ${e?.message || e}` };
     }
   }
 }

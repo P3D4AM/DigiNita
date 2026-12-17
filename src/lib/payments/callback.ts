@@ -121,6 +121,29 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
     };
   }
 
+  /* ---------- ۰ج) تطبیق شناسه پذیرنده (Phase 2.2) ----------
+     ملت در Callback خود saleOrderId را برمی‌گرداند — همان عددی که
+     در bpPayRequest فرستادیم و به Payment.gatewayOrderId سنجاق است.
+     مغایرت یعنی Callback/شناسه مربوط به تراکنش دیگری است → رد کامل
+     بدون هیچ تغییری (دفاع در برابر جابه‌جایی Payment↔Order). */
+  if (payload.gatewayOrderId != null && payment.gatewayOrderId != null &&
+      payload.gatewayOrderId !== payment.gatewayOrderId) {
+    structLog("error", "payment_gateway_order_mismatch", {
+      route: "/api/payments/callback",
+      paymentId: payment.id,
+      orderId: payment.orderId,
+      error: { message: `callback saleOrderId ${payload.gatewayOrderId} != session gatewayOrderId ${payment.gatewayOrderId}` },
+    });
+    return {
+      ok: false,
+      duplicate: false,
+      code: "GATEWAY_ORDER_MISMATCH",
+      message: "شناسه سفارش پذیرنده در Callback با نشست پرداخت نمی‌خواند",
+      paymentId: payment.id,
+      orderId: payment.orderId,
+    };
+  }
+
   /* ---------- ۱) نتیجه ناموفق بانک → failed (claim شرطی) ---------- */
   if (payload.result !== "success") {
     const claimed = await db.payment.updateMany({
@@ -145,11 +168,15 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
 
   /* ---------- ۳) verify سروری با درگاه (بیرون از تراکنش — فراخوانی شبکه)
          حتی وقتی Callback «موفق» گزارش شده، فروشگاه مستقیم از
-         بانک راستی‌آزمایی می‌کند (هرگز به ادعای Callback اعتماد نیست) ---------- */
+         بانک راستی‌آزمایی می‌کند (هرگز به ادعای Callback اعتماد نیست)
+         Phase 2.2 — شناسه‌های واحد: paymentId + gatewayOrderId صادره
+         در bpPayRequest هم پاس می‌شود تا Verify ملت همان عدد را ببیند. ---------- */
   const verification = await gateway.verifyPayment({
     authority: payment.authority!,
     amount: payment.amount,
     orderId: payment.orderId,
+    paymentId: payment.id,
+    gatewayOrderId: payment.gatewayOrderId ?? null,
     reference: payload.reference ?? null,
   });
 
@@ -253,6 +280,32 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
               where: { id: payment.id },
               data: { status: "refunded", refundedAt: new Date(), refundAmount: payment.amount, message: "سفارش لغو شده بود — مبلغ به کیف پول برگشت" },
             });
+            /* Phase 2.2 — همین عملیات در دفتر Refund هم ثبت می‌شود تا
+               مجموع بازپرداخت‌های هر Payment همیشه از دفتر قابل رسیدرسی
+               باشد (gateway=wallet، عامل=سیستم، قطعی از ابتدا). */
+            await tx.refund.create({
+              data: {
+                paymentId: payment.id,
+                amount: payment.amount,
+                status: "success",
+                gateway: "wallet",
+                actorId: null,
+                reason: "بازگشت خودکار به کیف پول (verify پس از لغو سفارش)",
+                message: "مبلغ به کیف پول مشتری برگشت",
+                resolvedAt: new Date(),
+              },
+            });
+            if (payment.orderId) {
+              await tx.orderEvent.create({
+                data: {
+                  orderId: payment.orderId,
+                  type: "wallet_refund",
+                  actorRole: "system",
+                  reason: "verify پرداخت پس از لغو سفارش",
+                  note: `${payment.amount.toLocaleString("fa-IR")} تومان به کیف پول برگشت (پرداخت ${payment.id.slice(-6)})`,
+                },
+              });
+            }
           }
           // وضعیت‌های دیگر (paid از قبل و…) → فقط Payment verified ثبت شد
         } else if (payment.purpose === "wallet_topup") {

@@ -10,6 +10,7 @@ import { finalPriceOf, couponDiscountOf } from "@/lib/pricing";
 import { debitWallet } from "@/lib/wallet";
 import { GATEWAYS } from "@/lib/gateways";
 import { getPaymentGateway, paymentCallbackUrl } from "@/lib/payments";
+import { nextGatewayOrderId } from "@/lib/payments/gatewayOrderId";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
 import { enforceRateLimit } from "@/lib/rateLimit";
 import { withApi, logRouteError } from "@/lib/logger";
@@ -454,8 +455,12 @@ export const POST = withApi("/api/orders", async (req: NextRequest) => {
             },
           });
 
-          /* --- ۷) رکورد Payment برای پرداخت آنلاین (Phase 3.2) --- */
-          let paymentRow: { id: string } | null = null;
+          /* --- ۷) رکورد Payment برای پرداخت آنلاین (Phase 3.2 + 2.2) ---
+                 gatewayOrderId = شناسه عددی یکتای «سفارش پذیرنده» —
+                 در همین تراکنش صادر و برای همیشه سنجاق می‌شود؛
+                 bpPayRequest/Verify/Reversal ملت همه همین عدد را
+                 می‌بینند (منطق واحد شناسه‌ها). */
+          let paymentRow: { id: string; gatewayOrderId: number | null } | null = null;
           if (method === "online") {
             paymentRow = await tx.payment.create({
               data: {
@@ -467,8 +472,9 @@ export const POST = withApi("/api/orders", async (req: NextRequest) => {
                 status: "pending",
                 attemptNo: 1,
                 expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+                gatewayOrderId: await nextGatewayOrderId(tx),
               },
-              select: { id: true },
+              select: { id: true, gatewayOrderId: true },
             });
           }
 
@@ -575,7 +581,7 @@ export const POST = withApi("/api/orders", async (req: NextRequest) => {
             }
           }
 
-          return { payload, paymentId: paymentRow?.id || null };
+          return { payload, paymentId: paymentRow?.id || null, payment: paymentRow };
         },
         { timeout: 15000, maxWait: 10000 }
         )
@@ -614,6 +620,7 @@ export const POST = withApi("/api/orders", async (req: NextRequest) => {
         callbackUrl: paymentCallbackUrl(gatewayName!),
         description: `سفارش ${order.id.slice(-8)} دیجی‌استور`,
         mobile: user.phone,
+        gatewayOrderId: result.payment?.gatewayOrderId ?? null,
       });
       if (!creation.ok || !creation.authority) {
         await db.payment.update({
@@ -635,6 +642,7 @@ export const POST = withApi("/api/orders", async (req: NextRequest) => {
         gateway: gatewayName,
         amount: finalPayable,
         authority: creation.authority,
+        gatewayOrderId: result.payment?.gatewayOrderId ?? null,
         mode: gw.mode,
         redirectUrl: creation.redirectUrl, // حالت real → هدایت واقعی به بانک
         expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -737,6 +745,9 @@ async function withOrderTxRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<
       const transient =
         err?.code === "P2024" ||
         err?.code === "P2034" ||
+        /* P2002 روی ستون یکتای gatewayOrderId = تصادم MAX+1 در چندپروسه؛
+           تراکنش rollback شده و تکرار آن امن است (شناسه جدید صادر می‌شود). */
+        (err?.code === "P2002" && JSON.stringify(err?.meta?.target || "").includes("gatewayOrderId")) ||
         /database is locked|database table is locked|Socket timeout|Unable to start a transaction|Transaction already closed/i.test(msg);
       if (!transient) throw e;
       lastErr = e;
