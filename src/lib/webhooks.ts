@@ -70,7 +70,9 @@ export async function dispatchWebhookEvent(event: string, data: Record<string, u
       await enqueue("webhook.deliver", { deliveryId: delivery.id }, { priority: 4, maxAttempts: 2 });
     }
   } catch (e) {
-    console.error("dispatchWebhookEvent failed", e);
+    /* فاز ۵ — خطا با Redaction مرکزی ثبت می‌شود (نه console خام) */
+    const { structLog, errorInfo } = await import("@/lib/logger");
+    structLog("error", "webhook_dispatch_failed", { route: "lib/webhooks", error: errorInfo(e) });
   }
 }
 

@@ -59,7 +59,14 @@ if (isProd) {
 
   // رمزنگاری مستقل رازها
   if (!process.env.ENCRYPTION_KEY) {
-    warns.push("ENCRYPTION_KEY تنظیم نشده — از JWT_SECRET مشتق می‌شود (برای production کلید مستقل بهتر است)");
+    if (process.env.NODE_ENV === "production") {
+      errors.push("ENCRYPTION_KEY در Production اجباری و مستقل است (openssl rand -hex 32) — JWT_SECRET جایگزین دائمی نیست؛ برای مهاجرت داده‌های قدیمی: bun scripts/migrate-secrets.ts");
+    } else {
+      warns.push("ENCRYPTION_KEY تنظیم نشده — در dev از JWT_SECRET مشتق می‌شود؛ پیش از Production کلید مستقل + migrate-secrets");
+    }
+  }
+  if (process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY.trim().length < 32) {
+    errors.push("ENCRYPTION_KEY باید حداقل ۳۲ کاراکتر باشد (openssl rand -hex 32)");
   }
 
   // سطح‌های فقط-توسعه

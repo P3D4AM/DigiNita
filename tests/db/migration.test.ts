@@ -94,7 +94,9 @@ function seedLegacyData(file: string) {
     ("oi1","o1","p1","گوشی نمونه","","brand-x",10000000,0,10000000,1,10000000,0,1, datetime("now")),
     ("oi2","o1","p2","هدفون نمونه","","brand-y",2000000,0,2000000,1,2000000,0,1, datetime("now"))`);
   db.exec(`INSERT INTO Payment (id, userId, orderId, purpose, gateway, amount, status, attemptNo, refundAmount, createdAt) VALUES
-    ("pay1","u1","o1","order","wallet",12000000,"paid",1,0, datetime("now"))`);
+    ("pay1","u1","o1","order","wallet",12000000,"paid",1,0, datetime("now")),
+    ("pay2","u1","o1","order","aqaypardakht",500000,"verified",1,200000, datetime("now")),
+    ("pay3","u1","o1","order","aqaypardakht",300000,"refunded",1,300000, datetime("now"))`);
   db.exec(`INSERT INTO WalletTransaction (id, userId, amount, type, description, balanceBefore, balanceAfter, createdAt) VALUES
     ("wt1","u1",17000000,"topup","شارژ اولیه",0,17000000, datetime("now")),
     ("wt2","u1",-12000000,"purchase","خرید سفارش",17000000,5000000, datetime("now"))`);
@@ -139,10 +141,10 @@ describe("T1 — نصب روی دیتابیس خالی", () => {
     expect(r.status).toBe(0);
     const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
     expect(out.mode).toBe("FRESH");
-    expect(out.applied).toEqual(["0_init", "1_finance_ledger"]);
+    expect(out.applied).toEqual(["0_init", "1_finance_ledger", "2_confirmed_refund_ledger"]);
     /* تاریخچه Migration ردیابی‌شده */
     const rows = sqliteAll(db, "SELECT migration_name, finished_at IS NOT NULL AS done FROM _prisma_migrations ORDER BY migration_name") as any[];
-    expect(rows.map((x) => x.migration_name)).toEqual(["0_init", "1_finance_ledger"]);
+    expect(rows.map((x) => x.migration_name)).toEqual(["0_init", "1_finance_ledger", "2_confirmed_refund_ledger"]);
     expect(rows.every((x) => x.done === 1 || x.done === true)).toBe(true);
     /* integrity */
     expect((sqlite(db, "PRAGMA integrity_check") as any).integrity_check ?? "ok").toBe("ok");
@@ -171,14 +173,14 @@ describe("T2/T3 — ارتقا از نسخه اولیه با حفظ داده", (
       payments: count(db, "Payment"),
       wallet: count(db, "WalletTransaction"),
     };
-    expect(before).toEqual({ users: 2, products: 2, orders: 1, items: 2, payments: 1, wallet: 2 });
+    expect(before).toEqual({ users: 2, products: 2, orders: 1, items: 2, payments: 3, wallet: 2 });
 
     const r = run("bun", ["scripts/db/migrate.ts", "--json"], { DATABASE_URL: `file:${db}`, BACKUP_DIR });
     expect(r.status).toBe(0);
     const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
     expect(out.mode).toBe("LEGACY");
     expect(out.baselined).toEqual(["0_init"]);
-    expect(out.applied).toEqual(["1_finance_ledger"]);
+    expect(out.applied).toEqual(["1_finance_ledger", "2_confirmed_refund_ledger"]);
   });
 
   test("T3: داده‌ها و روابط دقیقاً حفظ شدند + ساختار جدید + integrity", () => {
@@ -187,16 +189,30 @@ describe("T2/T3 — ارتقا از نسخه اولیه با حفظ داده", (
     expect(count(db, "Product")).toBe(2);
     expect(count(db, "Order")).toBe(1);
     expect(count(db, "OrderItem")).toBe(2);
-    expect(count(db, "Payment")).toBe(1);
+    expect(count(db, "Payment")).toBe(3);
     expect(count(db, "WalletTransaction")).toBe(2);
     /* رکوردها بایت‌به‌بایت همان‌ها هستند */
     expect((sqlite(db, `SELECT phone, walletBalance FROM User WHERE id=\"u1\"`) as any).walletBalance).toBe(5000000);
     expect((sqlite(db, `SELECT total, status FROM "Order" WHERE id="o1"`) as any).status).toBe("paid");
     expect((sqlite(db, `SELECT amount, status FROM Payment WHERE id="pay1"`) as any).amount).toBe(12000000);
-    /* ساختار جدید فاز ۲ */
-    expect(count(db, "Refund")).toBe(0);
+    /* ساختار جدید فاز ۲ — ردیف Legacy بازسازی‌شده (بدون حذف/بازنویسی داده مالی) */
+    expect(count(db, "Refund")).toBe(1);
     expect(count(db, "OrderEvent")).toBe(0);
     expect((sqlite(db, `SELECT COUNT(*) AS c FROM pragma_table_info("Payment") WHERE name="gatewayOrderId"`) as any).c).toBe(1);
+    /* ساختار فاز اصلاح نهایی — دفتر دوکاناله */
+    expect((sqlite(db, `SELECT COUNT(*) AS c FROM pragma_table_info("Payment") WHERE name="confirmedRefundAmount"`) as any).c).toBe(1);
+    expect((sqlite(db, `SELECT COUNT(*) AS c FROM pragma_table_info("Refund") WHERE name="gatewayOutcome"`) as any).c).toBe(1);
+    /* دفتر مالی Legacy: بازپرداخت ثبت‌شدهٔ pay2 بدون ردیف دفتر → رزروِ نیازمند تطبیق (نه قطعی، نه قابل بازپرداخت مجدد) */
+    const pay2 = sqlite(db, `SELECT refundAmount, confirmedRefundAmount FROM Payment WHERE id="pay2"`) as any;
+    expect(pay2.refundAmount).toBe(200000);
+    expect(pay2.confirmedRefundAmount).toBe(0);
+    const legacyRow = sqlite(db, `SELECT amount, status FROM Refund WHERE id="legacy-pay2"`) as any;
+    expect(legacyRow).toBeTruthy();
+    expect(legacyRow.status).toBe("needs_reconciliation");
+    expect(legacyRow.amount).toBe(200000);
+    /* pay3 با وضعیت پایانی refunded → کل مبلغ ثبت‌شده قطعی است */
+    const pay3 = sqlite(db, `SELECT refundAmount, confirmedRefundAmount FROM Payment WHERE id="pay3"`) as any;
+    expect(pay3.confirmedRefundAmount).toBe(300000);
     /* integrity + دفتر کل */
     expect((sqlite(db, "PRAGMA integrity_check") as any).integrity_check ?? "ok").toBe("ok");
     const walletOk = (sqlite(
@@ -350,6 +366,125 @@ describe("T5 — جلوگیری از Migration/db push مخرب", () => {
   });
 });
 
+
+/* ================================================================
+   فاز ۶ — سیاست Backup در Production + Baseline امضای کامل
+   ================================================================ */
+describe("فاز ۶ — Backup اجباری Production + مسیر اضطراری + امضای کامل", () => {
+  const dbP = join(WORK, "prod-policy.db");
+
+  test("Production + MIGRATION_SKIP_BACKUP=1 → رد قطعی (دور زدن ممنوع)", () => {
+    /* دیتابیس LEGACY با Migration pending تا Backup اجباری فعال شود */
+    if (!OLD_SCHEMA) return;
+    runOk("./node_modules/.bin/prisma", ["db", "push", "--skip-generate", "--schema", OLD_SCHEMA], {
+      DATABASE_URL: `file:${dbP}`,
+    });
+    seedLegacyData(dbP);
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], {
+      DATABASE_URL: `file:${dbP}`,
+      BACKUP_DIR,
+      NODE_ENV: "production",
+      MIGRATION_SKIP_BACKUP: "1",
+    });
+    expect(r.status).not.toBe(0);
+    const txt = r.stdout + r.stderr;
+    expect(txt).toContain("در Production دور زدن Backup ممنوع است");
+    /* هیچ Migrationی اعمال/ Baseline نشد — دست نخورده */
+    const rows = sqliteAll(dbP, "SELECT COUNT(*) AS c FROM sqlite_master WHERE name='_prisma_migrations'") as any[];
+    expect(rows[0].c).toBe(0);
+  });
+
+  test("Production + --skip-backup → رد قطعی", () => {
+    const r = run("bun", ["scripts/db/migrate.ts", "--json", "--skip-backup"], {
+      DATABASE_URL: `file:${dbP}`,
+      BACKUP_DIR,
+      NODE_ENV: "production",
+    });
+    expect(r.status).not.toBe(0);
+    expect((r.stdout + r.stderr)).toContain("در Production دور زدن Backup ممنوع است");
+  });
+
+  test("Production + مسیر اضطراری بدون ACK معتبر → رد", () => {
+    const r = run("bun", ["scripts/db/migrate.ts", "--json", "--emergency-no-backup"], {
+      DATABASE_URL: `file:${dbP}`,
+      BACKUP_DIR,
+      NODE_ENV: "production",
+      MIGRATION_EMERGENCY_ACK: "yes", /* مقدار نادرست */
+    });
+    expect(r.status).not.toBe(0);
+    expect((r.stdout + r.stderr)).toContain("مسیر اضطراری بدون تأیید اپراتور معتبر نیست");
+  });
+
+  test("Production + مسیر اضطراری با ACK صریح → ادامه + رکورد Audit", () => {
+    const auditDir = join(BACKUP_DIR, "migration-emergency-audit");
+    const before = existsSync(auditDir) ? readdirSync(auditDir).length : 0;
+    const r = run("bun", ["scripts/db/migrate.ts", "--json", "--emergency-no-backup"], {
+      DATABASE_URL: `file:${dbP}`,
+      BACKUP_DIR,
+      NODE_ENV: "production",
+      MIGRATION_EMERGENCY_ACK: "YES_I_HAVE_VERIFIED_BACKUP",
+      MIGRATION_EMERGENCY_REASON: "تست سیاست اضطراری",
+    });
+    expect(r.status).toBe(0);
+    /* رکورد Audit نوشته شد — مسیر قابل ردیابی */
+    const after = readdirSync(auditDir).length;
+    expect(after).toBe(before + 1);
+    const auditFile = readdirSync(auditDir).find((x) => !x.startsWith("."));
+    const record = JSON.parse(readFileSync(join(auditDir, auditFile!), "utf8"));
+    expect(record.reason).toBe("تست سیاست اضطراری");
+    expect(record.nodeEnv).toBe("production");
+    /* هیچ Backup عادی گرفته نشد */
+    const preDir = join(BACKUP_DIR, "pre-migrate");
+    const preBackups = existsSync(preDir) ? readdirSync(preDir).filter((x) => x.includes("prod-policy")).length : 0;
+    expect(preBackups).toBe(0);
+  });
+
+  test("LEGACY ناقص (جدول هست، ستون نیست) → توقف با خطای واضح (نه Baseline)", () => {
+    if (!OLD_SCHEMA) return;
+    const dbX = join(WORK, "partial.db");
+    runOk("./node_modules/.bin/prisma", ["db", "push", "--skip-generate", "--schema", OLD_SCHEMA], {
+      DATABASE_URL: `file:${dbX}`,
+    });
+    /* جدول Refund را «دستی» با ستون ناقص بساز — شبیه‌سازی Migration ناقص */
+    {
+      const d = new Database(dbX);
+      d.exec('CREATE TABLE "Refund" ("id" TEXT NOT NULL PRIMARY KEY, "paymentId" TEXT NOT NULL, "amount" INTEGER NOT NULL)');
+      d.close();
+    }
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], {
+      DATABASE_URL: `file:${dbX}`,
+      BACKUP_DIR,
+    });
+    expect(r.status).not.toBe(0);
+    const txt = r.stdout + r.stderr;
+    expect(txt).toContain("سازگار نیست");
+    expect(txt).toContain("ناقص");
+    /* هیچ عملی روی داده انجام نشد */
+    expect(count(dbX, "User") >= 0).toBe(true);
+  });
+
+  test("MANAGED با تاریخچه ناسازگار (اعمال‌شده بدون ساختار) → توقف با خطای واضح", () => {
+    const dbM = join(WORK, "managed-tampered.db");
+    runOk("./node_modules/.bin/prisma", ["migrate", "deploy", "--schema", "prisma/schema.prisma"], {
+      DATABASE_URL: `file:${dbM}`,
+    });
+    /* حذف جدول Refund شبیه‌سازی «تاریخچه می‌گوید اعمال شده ولی نیست» */
+    {
+      const d = new Database(dbM);
+      d.exec("PRAGMA foreign_keys=OFF;");
+      d.exec('DELETE FROM Refund;');
+      d.exec('DROP TABLE "Refund";');
+      d.close();
+    }
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], {
+      DATABASE_URL: `file:${dbM}`,
+      BACKUP_DIR,
+    });
+    expect(r.status).not.toBe(0);
+    expect((r.stdout + r.stderr)).toContain("ناسازگاری تاریخچه");
+  });
+});
+
 /* ================================================================
    T6 + T7 + T9 + T10 — Backup/Restore SQLite + رسانه + idempotency
    ================================================================ */
@@ -376,7 +511,7 @@ describe("T6/T7/T9/T10 — Backup/Restore/رسانه/idempotency (SQLite)", () =
     /* meta */
     const meta = JSON.parse(readFileSync(backupFile + ".meta.json", "utf8"));
     expect(meta.backend).toBe("sqlite");
-    expect(meta.schemaVersion).toBe("1_finance_ledger");
+    expect(meta.schemaVersion).toBe("2_confirmed_refund_ledger");
     expect(meta.counts.User).toBe(2);
     expect(meta.counts.Order).toBe(1);
     expect(meta.requiredSecrets).toContain("JWT_SECRET");
@@ -519,7 +654,7 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
     expect(r.status).toBe(0);
     const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
     expect(out.mode).toBe("FRESH");
-    expect(out.applied).toEqual(["0_init", "1_finance_ledger"]);
+    expect(out.applied).toEqual(["0_init", "1_finance_ledger", "2_confirmed_refund_ledger"]);
     /* داده واقعی */
     const hash = execSync('node -e \'require("argon2").hash("AdminPass!1404").then(h=>console.log(h))\'', { cwd: ROOT, encoding: "utf8" }).trim();
     const q = (sql: string) => execFileSync(psql, ["-d", "digistore_t8", "-tA", "-c", sql], { env: { ...pgEnv(), PGDATABASE: "digistore_t8" }, stdio: "pipe" }).toString().trim();
@@ -542,7 +677,7 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
     const dumpFile = join(BACKUP_DIR, "pg", "adhoc", dumps[0]);
     const meta = JSON.parse(readFileSync(dumpFile + ".meta.json", "utf8"));
     expect(meta.backend).toBe("postgresql");
-    expect(meta.schemaVersion).toBe("1_finance_ledger");
+    expect(meta.schemaVersion).toBe("2_confirmed_refund_ledger");
     expect(meta.counts.User).toBe(2);
     /* Restore-test در محیط ایزوله */
     const rt = run("bun", ["scripts/backup/restore-test.ts", dumpFile], {

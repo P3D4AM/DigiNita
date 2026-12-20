@@ -477,7 +477,12 @@ model Payment {
   expiresAt    DateTime? // انقضای نشست پرداخت (پیش‌فرض ۳۰ دقیقه)
   verifiedAt   DateTime?
   refundedAt   DateTime?
-  refundAmount Int       @default(0) // رزرو + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  refundAmount Int       @default(0) // مواجهه مالی: مجموع رزروهای باز + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  /** فاز اصلاح نهایی — فقط جمع Refundهایی که «قطعاً» برگشته‌اند (status=success).
+   *  مستقل از refundAmount (رزرو + قطعی) نگهداری می‌شود تا:
+   *   - رزروِ در انتظار پاسخ بانک هرگز «بازپرداخت‌شده» تلقی نشود
+   *   - فقط رسیدن این مقدار به amount، وضعیت Payment را refunded کند */
+  confirmedRefundAmount Int  @default(0) // تومان — فقط Refundهای success
   /** شناسه عددی یکتای «سفارش پذیرنده» برای درگاه‌هایی که orderId عددی می‌خواهند (ملت).
    *  یک‌به‌یک با bpPayRequest/Verify/Reversal ملت استفاده می‌شود — مستندسازی واحد. */
   gatewayOrderId Int?     @unique
@@ -511,10 +516,19 @@ model Refund {
   message       String? // پیام درگاه/سیستم
   raw           String? // پاسخ خام درگاه (JSON) برای رسیدرسی
   resolvedAt    DateTime? // لحظه قطعی شدن نتیجه
+  /** Outbox/Recovery (فاز ۲): نتیجه‌ای که از درگاه دریافت شد «پیش از نهایی‌سازی».
+   *  اگر فرایند بین فراخوانی درگاه و تراکنش نهایی کرش کند، این مقدار مبنای
+   *  بازیابی بدون تماس مجدد با بانک است:
+   *    success  → نهایی‌سازی مجدد (idempotent) — پول برگشته بوده
+   *    rejected → آزادسازی رزرو — پول حرکت نکرده بوده
+   *    timeout  → نیازمند تطبیق
+   *    null     → سرنوشت از ابتدا نامشخص (TTL سپس needs_reconciliation) */
+  gatewayOutcome String? // success | rejected | timeout | reconciled:success | reconciled:failed
   createdAt     DateTime  @default(now())
 
   @@index([paymentId])
   @@index([status])
+  @@index([gatewayOutcome])
 }
 
 /**

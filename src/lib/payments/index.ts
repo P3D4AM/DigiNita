@@ -89,7 +89,12 @@ async function loadCredentials(id: string): Promise<GatewayCredentials> {
     }
   } catch (e) {
     // DB در دسترس نیست → env
-    console.warn(`[payments] خواندن credentials درگاه ${id} ناموفق:`, (e as Error)?.message);
+    const { structLog } = await import("@/lib/logger");
+    structLog("warn", "gateway_credentials_read_failed", {
+      route: "payments/index",
+      gateway: id,
+      error: { message: (e as Error)?.message || "" },
+    });
   }
   // ۲) متغیرهای محیطی
   const env = envCredentials(id);

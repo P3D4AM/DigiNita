@@ -26,7 +26,8 @@ const ROOT = process.cwd();
 const DB_DIR = mkdtempSync(join(tmpdir(), "digi-p22-"));
 
 /* env باید «قبل از ساخت PrismaClient» تنظیم شود */
-process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}`;
+/* connection_limit=1 — جلوگیری از رقابت قفل فایل بین اتصال‌های pool در تست‌های هم‌زمان */
+process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}?connection_limit=1`;
 process.env.JWT_SECRET ||= "test-jwt-secret-0123456789abcdef0123456789abcdef";
 process.env.LOG_LEVEL = "error";
 delete process.env.ENCRYPTION_KEY;
@@ -58,6 +59,8 @@ beforeAll(async () => {
     log: ["error"],
   });
   (globalThis as unknown as { prisma?: unknown }).prisma = testClient;
+  /* کارگر پس‌زمینه صف در تست‌های DB خاموش است (رقابت قفل با تراکنش‌های تست) */
+  (globalThis as unknown as { __queueTimer?: unknown }).__queueTimer = 1;
   /* WAL — مثل instrumentation.ts در بوت سرور؛ بدون این، worker صف
      (notify → enqueue) و تست‌های همزمان روی rollback-journal قفل می‌شوند */
   try {

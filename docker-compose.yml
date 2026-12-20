@@ -30,9 +30,15 @@ services:
       # از .env کنار compose خوانده می‌شود — بالاتر از .env داخل ایمیج اولویت دارد
       JWT_SECRET: ${JWT_SECRET:?در فایل .env کلید JWT_SECRET لازم است}
       WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?در فایل .env کلید WS_INTERNAL_SECRET لازم است}
-      # کلید رمزنگاری credentials درگاه‌ها (AES-256-GCM).
-      # اختیاری: بدون آن به JWT_SECRET برمی‌گردد (فاز ۱)؛ برای جداسازی کلیدها توصیه می‌شود.
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # کلید رمزنگاری credentials درگاه‌ها (AES-256-GCM) — فاز ۷:
+      # در Production اجباری و مستقل از JWT_SECRET (تغییر JWT_SECRET
+      # دسترسی به داده‌های رمزشده را قطع نمی‌کند).
+      # نصب قدیمی بدون این کلید: مقدار جدید بسازید (openssl rand -hex 32)،
+      # یک‌بار «docker compose exec app bun scripts/migrate-secrets.ts» را با
+      # JWT_SECRET قبلی کنارش اجرا کنید تا رازهای قدیمی منتقل شوند.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?در فایل .env کلید ENCRYPTION_KEY الزامی است (openssl rand -hex 32 — مستقل از JWT_SECRET)}
+      # چرخش کلید (اختیاری — حین انتقال به کلید جدید):
+      ENCRYPTION_KEY_OLD: ${ENCRYPTION_KEY_OLD:-}
       # آدرس سرویس Realtime داخل شبکه داکر (پورت داخلی ۳۰۰۴)
       WS_INTERNAL_URL: http://realtime:3004
       # ⚠ پشت Reverse Proxy (Caddy/Nginx) قرار دهید و CIDR آن را اینجا بدهید
@@ -61,7 +67,8 @@ services:
       realtime:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/products?perPage=1 || exit 1"]
+      # curl در ایمیج پایه (oven/bun:1 Debian trixie مینیمال) نیست — با bun
+      test: ["CMD-SHELL", "bun -e \"fetch('http://127.0.0.1:3000/api/products?perPage=1').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 5

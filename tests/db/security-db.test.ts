@@ -15,7 +15,8 @@ const ROOT = process.cwd();
 const DB_DIR = mkdtempSync(join(tmpdir(), "digi-sec-"));
 
 /* env باید «قبل از ساخت PrismaClient» تنظیم شود */
-process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}`;
+/* connection_limit=1 — جلوگیری از رقابت قفل فایل بین اتصال‌های pool در تست‌های هم‌زمان */
+process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}?connection_limit=1`;
 process.env.JWT_SECRET ||= "test-jwt-secret-0123456789abcdef0123456789abcdef";
 delete process.env.ENCRYPTION_KEY; /* کلید از JWT_SECRET مشتق می‌شود */
 process.env.SSRF_ALLOW_PRIVATE = "";
@@ -52,6 +53,8 @@ beforeAll(async () => {
     log: ["error"],
   });
   (globalThis as unknown as { prisma?: unknown }).prisma = testClient;
+  /* کارگر پس‌زمینه صف در تست‌های DB خاموش است (رقابت قفل با تراکنش‌های تست) */
+  (globalThis as unknown as { __queueTimer?: unknown }).__queueTimer = 1;
 
   ({ db } = await import("../../src/lib/db"));
   ({ bootstrapAdmin } = await import("../../src/lib/adminBootstrap"));

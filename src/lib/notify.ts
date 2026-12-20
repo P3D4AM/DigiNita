@@ -41,7 +41,8 @@ export async function pushNotification(
       { priority: 2 }
     );
   } catch (e) {
-    console.error("pushNotification failed", e);
+    const { structLog, errorInfo } = await import("@/lib/logger");
+    structLog("warn", "push_notification_failed", { route: "lib/notify", error: errorInfo(e) });
   }
 }
 

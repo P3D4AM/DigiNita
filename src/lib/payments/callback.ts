@@ -276,9 +276,15 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
               referenceId: payment.id,
             });
             walletCreditedForCancelled = true;
+            /* بازگشت به کیف پول = قطعی از لحظه ثبت (پول درجا حرکت کرد) —
+               هر دو مقدار دفتر (مواجهه و قطعی) هم‌زمان پر می‌شوند. */
             await tx.payment.update({
               where: { id: payment.id },
-              data: { status: "refunded", refundedAt: new Date(), refundAmount: payment.amount, message: "سفارش لغو شده بود — مبلغ به کیف پول برگشت" },
+              data: {
+                status: "refunded", refundedAt: new Date(),
+                refundAmount: payment.amount, confirmedRefundAmount: payment.amount,
+                message: "سفارش لغو شده بود — مبلغ به کیف پول برگشت"
+              },
             });
             /* Phase 2.2 — همین عملیات در دفتر Refund هم ثبت می‌شود تا
                مجموع بازپرداخت‌های هر Payment همیشه از دفتر قابل رسیدرسی
@@ -293,6 +299,7 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
                 reason: "بازگشت خودکار به کیف پول (verify پس از لغو سفارش)",
                 message: "مبلغ به کیف پول مشتری برگشت",
                 resolvedAt: new Date(),
+                gatewayOutcome: "success",
               },
             });
             if (payment.orderId) {
@@ -384,7 +391,11 @@ export async function processPaymentCallback(payload: GatewayCallbackPayload): P
         .catch(() => {});
     }
   } catch (e) {
-    console.error("[payments/callback] post-commit (non-fatal):", e);
+    const { structLog, errorInfo } = await import("@/lib/logger");
+    structLog("error", "payment_callback_post_commit_failed", {
+      route: "payments/callback",
+      error: errorInfo(e),
+    });
   }
 
   return {

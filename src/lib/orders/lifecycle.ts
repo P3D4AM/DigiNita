@@ -395,6 +395,87 @@ async function cancelPaidWalletOrder(
    زده می‌شود (از refunds.ts). وجه از درگاه برگشته؛ موجودی آزاد
    می‌شود؛ سفارش و Payment هم‌زمان سازگار می‌شوند.
    ---------------------------------------------------------------- */
+export async function cancelOrderAfterFullRefundTx(
+  tx: Tx,
+  params: {
+    orderId: string;
+    paymentId: string;
+    /** جمع بازپرداخت «قطعی» (نه رزرو) */
+    refundTotal: number;
+    actor?: LifecycleActor;
+  }
+): Promise<CancelOrderResult> {
+  const { orderId, paymentId, refundTotal, actor = {} } = params;
+
+  const order = await tx.order.findUnique({ where: { id: orderId } });
+  if (!order) {
+    throw new OrderLifecycleError("سفارش یافت نشد", 404, "ORDER_NOT_FOUND");
+  }
+  if (order.status === "cancelled") {
+    return {
+      ok: true, duplicate: true, code: "ALREADY_CANCELLED",
+      message: "سفارش قبلاً لغو شده است", orderId,
+    } satisfies CancelOrderResult;
+  }
+  const from = order.status as OrderStatus;
+  if (from === "shipped" || from === "delivered") {
+    /* کالا رفته — مرجوعی موجودی را برمی‌گرداند؛ وضعیت سفارش حفظ می‌شود
+       (بازپرداختِ کالای تحویل‌شده نباید باعث آزادسازی اشتباه موجودی شود) */
+    await logOrderEvent(tx, orderId, "status_change", {
+      ...actor, fromStatus: from, toStatus: from,
+      reason: "بازپرداخت کامل بدون لغو — کالا ارسال/تحویل شده",
+      note: `پرداخت ${paymentId.slice(-6)} به‌طور کامل بازگردانده شد (${refundTotal} تومان)`,
+    });
+    return {
+      ok: true, duplicate: false, code: "REFUNDED_KEPT_STATUS",
+      message: "بازپرداخت کامل ثبت شد؛ سفارش تحویل‌شده لغو نشد",
+      orderId, fromStatus: from,
+    } satisfies CancelOrderResult;
+  }
+
+  const claimed = await tx.order.updateMany({
+    where: { id: orderId, status: { in: ["paid", "processing", "awaiting_payment"] } },
+    data: { status: "cancelled" },
+  });
+  if (claimed.count === 0) {
+    return {
+      ok: true, duplicate: true, code: "CONCURRENTLY_CLOSED",
+      message: "سفارش هم‌زمان در مسیر دیگری تکلیف یافت", orderId,
+    } satisfies CancelOrderResult;
+  }
+
+  const released = await releaseOrderStock(tx, orderId);
+
+  await logOrderEvent(tx, orderId, "status_change", {
+    ...actor, fromStatus: from, toStatus: "cancelled",
+    reason: "لغو پس از بازپرداخت کامل از درگاه",
+    note: `پرداخت ${paymentId.slice(-6)} — ${refundTotal} تومان برگشت؛ ${released.items.length} قلم موجودی آزاد شد`,
+  });
+  if (released.items.length) {
+    await logOrderEvent(tx, orderId, "stock_release", {
+      ...actor, fromStatus: from, toStatus: "cancelled",
+      note: released.items.map((i) => `${i.productId.slice(-6)}×${i.qty}`).join(", "),
+    });
+  }
+
+  structLog("info", "order_cancelled_after_refund", {
+    route: "orders/lifecycle", orderId, paymentId, refundTotal,
+  });
+
+  return {
+    ok: true, duplicate: false, code: "CANCELLED_AFTER_REFUND",
+    message: "بازپرداخت کامل ثبت شد، سفارش لغو و موجودی آزاد شد",
+    orderId, fromStatus: from, releasedItems: released.items.length,
+  } satisfies CancelOrderResult;
+}
+
+/**
+ * wrapper مستقل — تراکنش خودش را باز می‌کند.
+ * منطق اصلی در cancelOrderAfterFullRefundTx است تا از «همان تراکنشِ
+ * نهایی‌سازی بازپرداخت» (refunds.ts) با tx مشترک اجرا شود:
+ * ثبت موفقیت بازپرداخت + لغو سفارش + آزادسازی موجودی = یک تراکنش
+ * اتمیک (یا همه یا هیچ). این wrapper فقط برای مسیر بازیابی/ادمین است.
+ */
 export async function cancelOrderAfterFullRefund(params: {
   orderId: string;
   paymentId: string;
@@ -404,68 +485,7 @@ export async function cancelOrderAfterFullRefund(params: {
   const { orderId, paymentId, refundTotal, actor = {} } = params;
   return withLifecycleTxRetry(() =>
     db.$transaction(
-      async (tx) => {
-        const order = await tx.order.findUnique({ where: { id: orderId } });
-        if (!order) {
-          throw new OrderLifecycleError("سفارش یافت نشد", 404, "ORDER_NOT_FOUND");
-        }
-        if (order.status === "cancelled") {
-          return {
-            ok: true, duplicate: true, code: "ALREADY_CANCELLED",
-            message: "سفارش قبلاً لغو شده است", orderId,
-          } satisfies CancelOrderResult;
-        }
-        const from = order.status as OrderStatus;
-        if (from === "shipped" || from === "delivered") {
-          // کالا رفته — مرجوعی موجودی را برمی‌گرداند؛ وضعیت سفارش حفظ می‌شود
-          await logOrderEvent(tx, orderId, "status_change", {
-            ...actor, fromStatus: from, toStatus: from,
-            reason: "بازپرداخت کامل بدون لغو — کالا ارسال/تحویل شده",
-            note: `پرداخت ${paymentId.slice(-6)} به‌طور کامل بازگردانده شد (${refundTotal} تومان)`,
-          });
-          return {
-            ok: true, duplicate: false, code: "REFUNDED_KEPT_STATUS",
-            message: "بازپرداخت کامل ثبت شد؛ سفارش تحویل‌شده لغو نشد",
-            orderId, fromStatus: from,
-          } satisfies CancelOrderResult;
-        }
-
-        const claimed = await tx.order.updateMany({
-          where: { id: orderId, status: { in: ["paid", "processing", "awaiting_payment"] } },
-          data: { status: "cancelled" },
-        });
-        if (claimed.count === 0) {
-          return {
-            ok: true, duplicate: true, code: "CONCURRENTLY_CLOSED",
-            message: "سفارش هم‌زمان در مسیر دیگری تکلیف یافت", orderId,
-          } satisfies CancelOrderResult;
-        }
-
-        const released = await releaseOrderStock(tx, orderId);
-
-        await logOrderEvent(tx, orderId, "status_change", {
-          ...actor, fromStatus: from, toStatus: "cancelled",
-          reason: "لغو پس از بازپرداخت کامل از درگاه",
-          note: `پرداخت ${paymentId.slice(-6)} — ${refundTotal} تومان برگشت؛ ${released.items.length} قلم موجودی آزاد شد`,
-        });
-        if (released.items.length) {
-          await logOrderEvent(tx, orderId, "stock_release", {
-            ...actor, fromStatus: from, toStatus: "cancelled",
-            note: released.items.map((i) => `${i.productId.slice(-6)}×${i.qty}`).join(", "),
-          });
-        }
-
-        structLog("info", "order_cancelled_after_refund", {
-          route: "orders/lifecycle",
-          orderId, paymentId, refundTotal,
-        });
-
-        return {
-          ok: true, duplicate: false, code: "CANCELLED_AFTER_REFUND",
-          message: "بازپرداخت کامل ثبت شد، سفارش لغو و موجودی آزاد شد",
-          orderId, fromStatus: from, releasedItems: released.items.length,
-        } satisfies CancelOrderResult;
-      },
+      (tx) => cancelOrderAfterFullRefundTx(tx, { orderId, paymentId, refundTotal, actor }),
       { timeout: 15000, maxWait: 10000 }
     )
   );

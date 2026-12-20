@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { listGatewayStatuses, invalidateGatewayCredentialsCache } from "@/lib/payments";
 import { writeGatewayCredentials } from "@/lib/payments/credentials";
-import { processGatewayRefund, reconcileRefund, listPaymentRefunds, RefundError } from "@/lib/orders/refunds";
+import { processGatewayRefund, reconcileRefund, listPaymentRefunds, recoverStuckRefunds, RefundError } from "@/lib/orders/refunds";
 import { runUnpaidOrderCleanup } from "@/lib/orders/cleanup";
 import { logRouteError } from "@/lib/logger";
 
@@ -18,8 +18,11 @@ import { logRouteError } from "@/lib/logger";
         هدر Idempotency-Key (یا idemKey بدنه) → تکرار = همان نتیجه
         مسیر از lib/orders/refunds می‌گذرد: رزرو اتمیک سقف + دفتر
         Refund + جداکردن timeout (needs_reconciliation) از رد صریح.
-   POST action=reconcile-refund {refundId, outcome: success|failed, reason?}
+   POST action=reconcile-refund {refundId, outcome: success|failed, reason}
         تعیین تکلیف بازپرداخت نامشخص پس از بررسی پنل بانک.
+        reason (علت تصمیم) الزامی است — Audit قابل پیگیری.
+   POST action=recover-refunds → بازیابی Outbox درخواست‌های معلق
+        (pending با نتیجه درگاه ثبت‌شده) بدون تماس مجدد با بانک.
    POST action=cleanup-unpaid → اجرای دستی Cleanup سفارش‌های پرداخت‌نشده
    POST action=save-config {gateway, config} → پیکربندی درگاه (Setting)
    ================================================================ */
@@ -53,11 +56,18 @@ export async function GET(req: NextRequest) {
       const payment = await db.payment.findUnique({ where: { id: paymentId } });
       if (!payment) return NextResponse.json({ error: "پرداخت یافت نشد" }, { status: 404 });
       const refunds = await listPaymentRefunds(paymentId);
+      /* فاز اصلاح نهایی — دفتر دوکاناله: قطعی/رزرو تفکیک می‌شود */
+      const confirmed = payment.confirmedRefundAmount || 0;
+      const reserved = Math.max(0, (payment.refundAmount || 0) - confirmed);
       return NextResponse.json({
         paymentId,
         amount: payment.amount,
-        refundAmount: payment.refundAmount,
+        refundAmount: payment.refundAmount, /* مواجهه = رزرو + قطعی */
+        confirmedRefundAmount: confirmed,
+        reservedAmount: reserved,
+        remaining: Math.max(0, payment.amount - (payment.refundAmount || 0)),
         status: payment.status,
+        orderId: payment.orderId,
         refunds,
       });
     }
@@ -119,6 +129,7 @@ export async function GET(req: NextRequest) {
         cardPan: p.cardPan,
         attemptNo: p.attemptNo,
         refundAmount: p.refundAmount,
+        confirmedRefundAmount: p.confirmedRefundAmount,
         customer: p.user?.name || "—",
         customerPhone: p.user?.phone || "",
         verifiedAt: p.verifiedAt?.toISOString() || null,
@@ -179,7 +190,8 @@ export async function POST(req: NextRequest) {
             refundId: outcome.refundId,
             refundStatus: outcome.status,
             refundedAmount: outcome.refundedAmount,
-            totalRefunded: outcome.totalRefunded,
+            totalRefunded: outcome.totalRefunded, /* قطعی (نه رزرو) */
+            reservedAmount: outcome.reservedAmount,
             remaining: outcome.remaining,
             fullyRefunded: outcome.fullyRefunded,
           },
@@ -189,17 +201,25 @@ export async function POST(req: NextRequest) {
         if (re instanceof RefundError || re?.name === "RefundError") {
           return NextResponse.json({ error: re.message, code: re.code }, { status: re.status || 409 });
         }
-        console.error("[payments/refund]", re);
+        logRouteError("/api/admin/payments:refund", re, { action: "refund" });
         return NextResponse.json({ error: "خطای غیرمنتظره در بازپرداخت" }, { status: 500 });
       }
     }
 
     /* ---------- Phase 2.2 — تطبیق بازپرداخت نامشخص ---------- */
     if (action === "reconcile-refund") {
-      const { refundId, outcome } = body;
+      const { refundId, outcome, reason } = body;
       if (!refundId || !["success", "failed"].includes(outcome)) {
         return NextResponse.json(
           { error: "refundId و outcome (success|failed) الزامی است" },
+          { status: 400 }
+        );
+      }
+      /* علت تصمیم الزامی است — Audit قابل پیگیری (فاز ۳) */
+      const decisionReason = typeof reason === "string" ? reason.trim() : "";
+      if (decisionReason.length < 5) {
+        return NextResponse.json(
+          { error: "ثبت «علت تصمیم» الزامی است — دست‌کمه ۵ کاراکتر توضیح پس از بررسی پنل بانک" },
           { status: 400 }
         );
       }
@@ -208,7 +228,7 @@ export async function POST(req: NextRequest) {
           refundId: String(refundId),
           outcome,
           actorId: admin.id,
-          reason: typeof body.reason === "string" ? body.reason.slice(0, 500) : null,
+          reason: decisionReason.slice(0, 500),
           gatewayRef: typeof body.gatewayRef === "string" ? body.gatewayRef.slice(0, 200) : null,
         });
         return NextResponse.json(
@@ -228,8 +248,21 @@ export async function POST(req: NextRequest) {
         if (re instanceof RefundError || re?.name === "RefundError") {
           return NextResponse.json({ error: re.message, code: re.code }, { status: re.status || 409 });
         }
-        console.error("[payments/reconcile-refund]", re);
+        logRouteError("/api/admin/payments:reconcile-refund", re, { action: "reconcile-refund" });
         return NextResponse.json({ error: "خطای غیرمنتظره در تطبیق" }, { status: 500 });
+      }
+    }
+
+    /* ---------- فاز ۲ — بازیابی درخواست‌های معلق (Outbox/Recovery) ----------
+       درخواست‌های pending با نتیجه درگاه ثبت‌شده را بدون تماس مجدد با
+       بانک تعیین تکلیف می‌کند (پس از Crash/Restart). Idempotent. */
+    if (action === "recover-refunds") {
+      try {
+        const report = await recoverStuckRefunds();
+        return NextResponse.json({ ok: true, report });
+      } catch (re: any) {
+        logRouteError("/api/admin/payments:recover-refunds", re);
+        return NextResponse.json({ error: "خطا در بازیابی درخواست‌های معلق" }, { status: 500 });
       }
     }
 
@@ -259,11 +292,11 @@ export async function POST(req: NextRequest) {
         if (message.includes("ENCRYPTION_KEY_MISSING")) {
           /* fail-closed: بدون کلید معتبر، plaintext ذخیره نمی‌شود */
           return NextResponse.json(
-            { error: "کلید رمزنگاری (ENCRYPTION_KEY یا JWT_SECRET) تنظیم نیست — credentials درگاه فقط با کلید معتبر قابل ذخیره است", code: "ENCRYPTION_KEY_MISSING" },
+            { error: "کلید رمزنگاری (ENCRYPTION_KEY — در Production مستقل و اجباری) تنظیم نیست — credentials درگاه فقط با کلید معتبر قابل ذخیره است", code: "ENCRYPTION_KEY_MISSING" },
             { status: 503 }
           );
         }
-        console.error("[payments/save-config]", e);
+        logRouteError("/api/admin/payments:save-config", e, { action: "save-config" });
         return NextResponse.json({ error: "ذخیره پیکربندی درگاه ناموفق بود" }, { status: 500 });
       }
       invalidateGatewayCredentialsCache();

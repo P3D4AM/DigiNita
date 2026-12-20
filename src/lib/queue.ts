@@ -176,7 +176,8 @@ async function processTick() {
       }
     }
   } catch (e) {
-    console.error("queue tick error", e);
+    const { structLog, errorInfo } = await import("@/lib/logger");
+    structLog("error", "queue_tick_error", { route: "lib/queue", error: errorInfo(e) });
   } finally {
     g.__queueBusy = false;
   }

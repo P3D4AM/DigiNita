@@ -22,7 +22,10 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const DB_DIR = mkdtempSync(join(tmpdir(), "digi-p22r-"));
 
-process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}`;
+/* connection_limit=1: همه کوئری‌ها (تراکنش‌ها + کارهای پس‌زمینه notify/queue)
+   از «یک» اتصال SQLite می‌گذرند تا رقابت قفل فایل بین اتصال‌های pool
+   (P1008/P2028 و کندی ۵–۲۰ ثانیه‌ای تست‌ها) رخ ندهد. */
+process.env.DATABASE_URL = `file:${join(DB_DIR, "test.db")}?connection_limit=1`;
 process.env.JWT_SECRET ||= "test-jwt-secret-0123456789abcdef0123456789abcdef";
 process.env.LOG_LEVEL = "error";
 delete process.env.ENCRYPTION_KEY;
@@ -31,6 +34,7 @@ let db: any;
 let hashPassword: (p: string) => Promise<string>;
 let processGatewayRefund: (p: any) => Promise<any>;
 let reconcileRefund: (p: any) => Promise<any>;
+let recoverStuckRefunds: (o?: { pendingTtlMs?: number }) => Promise<any>;
 let processPaymentCallback: (p: any) => Promise<any>;
 
 /* فراخوانی «امن» — خطاهای دامنه RefundError مثل مسیر API به
@@ -84,6 +88,8 @@ beforeAll(async () => {
     log: ["error"],
   });
   (globalThis as unknown as { prisma?: unknown }).prisma = testClient;
+  /* کارگر پس‌زمینه صف در تست‌های DB خاموش است (رقابت قفل با تراکنش‌های تست) */
+  (globalThis as unknown as { __queueTimer?: unknown }).__queueTimer = 1;
   try {
     await testClient.$queryRawUnsafe("PRAGMA journal_mode=WAL;");
     await testClient.$queryRawUnsafe("PRAGMA busy_timeout=10000;");
@@ -91,7 +97,7 @@ beforeAll(async () => {
 
   ({ db } = await import("../../src/lib/db"));
   ({ hashPassword } = await import("../../src/lib/password"));
-  ({ processGatewayRefund, reconcileRefund } = await import("../../src/lib/orders/refunds"));
+  ({ processGatewayRefund, reconcileRefund, recoverStuckRefunds } = await import("../../src/lib/orders/refunds"));
   ({ processPaymentCallback } = await import("../../src/lib/payments/callback"));
 }, 120_000);
 
@@ -551,5 +557,405 @@ describe("فاز ۲.۲ — دفتر بازپرداخت", () => {
     const refundRow = await db.refund.findFirst({ where: { paymentId: payment.id } });
     expect(refundRow.status).toBe("failed");
     expect(refundRow.resolvedAt).toBeTruthy();
+  });
+});
+
+/* ================================================================
+   فاز اصلاح نهایی — Regression تست‌های دفتر دوکاناله
+   (سناریوهای A تا E + اتمی بودن + Outbox/Recovery)
+   ================================================================ */
+
+async function tryReconcile(params: any): Promise<any> {
+  try {
+    return await reconcileRefund(params);
+  } catch (e: any) {
+    return { ok: false, code: e?.code || "REFUND_ERROR", message: e?.message || String(e) };
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+describe("فاز اصلاح نهایی — دفتر بازپرداخت دوکاناله (A–E)", () => {
+  /* --------- سازنده درگاه با سد هم‌زمانی (هر دو رزرو قبل از پاسخ) --------- */
+  function barrierGateways(gw1Result: () => Promise<any>, gw2Result: () => Promise<any>) {
+    let gw2Started!: () => void;
+    const gw2StartedP = new Promise<void>((r) => { gw2Started = r; });
+    const gw1 = {
+      ...mockGateway(async () => {
+        /* صبر تا درخواست دوم هم به درگاه برسد (یعنی هر دو رزرو گرفته‌اند) */
+        await Promise.race([gw2StartedP, sleep(8000)]);
+        return gw1Result();
+      }),
+    };
+    const gw2 = {
+      ...mockGateway(async () => {
+        gw2Started();
+        return gw2Result();
+      }),
+    };
+    return { gw1, gw2 };
+  }
+
+  test("سناریو A — دو بازپرداخت جزئی هم‌زمان؛ اولی موفق، دومی رد بانک", async () => {
+    const { order, product, payment } = await makePaidVerifiedOrder(400_000, 2);
+    const stockBefore = (await db.product.findUnique({ where: { id: product.id } })).stock;
+
+    const { gw1, gw2 } = barrierGateways(
+      async () => ({ ok: true, reference: "A-OK-150", message: "ok" }),
+      async () => ({ ok: false, reference: null, kind: "rejected", message: "رد صریح بانک" }),
+    );
+
+    const [r1, r2] = await Promise.all([
+      tryRefund({ paymentId: payment.id, amount: 150_000, gateway: gw1.gateway, actorId: "admin-a" }),
+      tryRefund({ paymentId: payment.id, amount: 250_000, gateway: gw2.gateway, actorId: "admin-a" }),
+    ]);
+
+    expect(r1.ok).toBe(true);
+    expect(r1.code).toBe("REFUNDED_PARTIAL");
+    expect(r2.ok).toBe(false);
+    expect(r2.code).toBe("REFUND_REJECTED");
+
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    /* رزروِ درخواست ردشده آزاد شد — فقط ۱۵۰k مواجهه ماند که همان قطعی است */
+    expect(p2.refundAmount).toBe(150_000);
+    expect(p2.confirmedRefundAmount).toBe(150_000); // قطعی = فقط درخواست موفق
+    expect(p2.status).toBe("verified"); // هرگز refunded نشد
+    expect(p2.refundedAt).toBeNull();
+
+    const o2 = await db.order.findUnique({ where: { id: order.id } });
+    expect(o2.status).toBe("paid"); // سفارش معتبر و پرداخت‌شده ماند
+
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore); // موجودی آزاد نشد
+  });
+
+  test("سناریو B — دو بازپرداخت جزئی هر دو موفق → refunded + لغو + آزادسازی دقیقاً یک‌بار", async () => {
+    const { order, product, payment } = await makePaidVerifiedOrder(400_000, 2);
+    const stockBefore = (await db.product.findUnique({ where: { id: product.id } })).stock;
+
+    const { gw1, gw2 } = barrierGateways(
+      async () => ({ ok: true, reference: "B-1", message: "ok" }),
+      async () => ({ ok: true, reference: "B-2", message: "ok" }),
+    );
+    const [r1, r2] = await Promise.all([
+      tryRefund({ paymentId: payment.id, amount: 150_000, gateway: gw1.gateway }),
+      tryRefund({ paymentId: payment.id, amount: 250_000, gateway: gw2.gateway }),
+    ]);
+    expect([r1.ok, r2.ok].every(Boolean)).toBe(true);
+
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.confirmedRefundAmount).toBe(400_000);
+    expect(p2.refundAmount).toBe(400_000); // مواجهه = قطعی (رزرو باز صفر)
+    expect(p2.status).toBe("refunded");
+
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("cancelled");
+    /* موجودی دقیقاً یک‌بار (۲ قلم) آزاد شد — نه بیشتر */
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore + 2);
+  });
+
+  test("سناریو C — موفق + Timeout → قطعی فقط اول؛ رزرو دوم تا تطبیق؛ سپس تطبیق موفق", async () => {
+    const { order, product, payment } = await makePaidVerifiedOrder(300_000, 1);
+    const stockBefore = (await db.product.findUnique({ where: { id: product.id } })).stock;
+
+    const okGw = mockGateway(async () => ({ ok: true, reference: "C-1", message: "ok" }));
+    const r1 = await processGatewayRefund({ paymentId: payment.id, amount: 120_000, gateway: okGw.gateway });
+    expect(r1.ok).toBe(true);
+    expect(r1.totalRefunded).toBe(120_000);
+
+    const timeoutGw = mockGateway(async () => { throw new Error("socket hang up"); });
+    const r2 = await processGatewayRefund({ paymentId: payment.id, amount: 180_000, gateway: timeoutGw.gateway });
+    expect(r2.code).toBe("REFUND_NEEDS_RECONCILIATION");
+    expect(r2.totalRefunded).toBe(120_000); // قطعی فقط درخواست اول
+    expect(r2.reservedAmount).toBe(180_000); // درخواست دوم رزروشده ماند
+
+    let p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.confirmedRefundAmount).toBe(120_000);
+    expect(p2.refundAmount).toBe(300_000); // مواجهه = 120 قطعی + 180 رزرو
+    expect(p2.status).toBe("verified"); // refunded نشد
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("paid"); // لغو نشد
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore); // آزاد نشد
+
+    /* تا روشن شدن وضعیت درخواست دوم، رزرو سقف را گرفته → درخواست جدید رد */
+    const blocked = await tryRefund({ paymentId: payment.id, gateway: okGw.gateway });
+    expect(blocked.ok).toBe(false);
+
+    /* تطبیق دوم موفق → قطعی تکمیل، لغو سفارش، آزادسازی یک‌بار */
+    const refundRow = await db.refund.findFirst({ where: { paymentId: payment.id, status: "needs_reconciliation" } });
+    const rec = await tryReconcile({
+      refundId: refundRow.id, outcome: "success", actorId: "admin-c", reason: "پنل بانک تأیید کرد",
+    });
+    expect(rec.ok).toBe(true);
+    expect(rec.code).toBe("REFUNDED_FULL");
+
+    p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.confirmedRefundAmount).toBe(300_000);
+    expect(p2.status).toBe("refunded");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("cancelled");
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore + 1);
+  });
+
+  test("سناریو C' — موفق + Timeout → تطبیق ناموفق → رزرو آزاد، Payment همچنان verified", async () => {
+    const { order, payment } = await makePaidVerifiedOrder(300_000, 1);
+
+    const okGw = mockGateway(async () => ({ ok: true, reference: "C2-1", message: "ok" }));
+    await processGatewayRefund({ paymentId: payment.id, amount: 120_000, gateway: okGw.gateway });
+
+    const timeoutGw = mockGateway(async () => { throw new Error("ETIMEDOUT"); });
+    const r2 = await processGatewayRefund({ paymentId: payment.id, amount: 180_000, gateway: timeoutGw.gateway });
+    expect(r2.code).toBe("REFUND_NEEDS_RECONCILIATION");
+
+    const refundRow = await db.refund.findFirst({ where: { paymentId: payment.id, status: "needs_reconciliation" } });
+    const rec = await tryReconcile({ refundId: refundRow.id, outcome: "failed", reason: "پنل بانک: تراکنشی نبود" });
+    expect(rec.ok).toBe(false);
+    expect(rec.code).toBe("REFUND_RECONCILED_FAILED");
+
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.refundAmount).toBe(120_000); // رزرو 180 آزاد شد
+    expect(p2.confirmedRefundAmount).toBe(120_000);
+    expect(p2.status).toBe("verified"); // همچنان verified
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("paid");
+
+    /* مانده واقعی 180 دوباره قابل رزرو است */
+    const okGw2 = mockGateway(async () => ({ ok: true, reference: "C2-2", message: "ok" }));
+    const retry = await processGatewayRefund({ paymentId: payment.id, amount: 180_000, gateway: okGw2.gateway });
+    expect(retry.ok).toBe(true);
+    expect(retry.code).toBe("REFUNDED_FULL");
+  });
+
+  test("سناریو D — چند درخواست ترکیبی؛ سقف مجموع رزرو+قطعی هرگز از مبلغ پرداخت نمی‌گذرد", async () => {
+    const { order, payment } = await makePaidVerifiedOrder(500_000, 1);
+
+    const okGw = mockGateway(async () => ({ ok: true, reference: "D-OK", message: "ok" }));
+    const timeoutGw = mockGateway(async () => { throw new Error("timeout"); });
+    const rejectGw = mockGateway(async () => ({ ok: false, reference: null, kind: "rejected", message: "رد" }));
+
+    /* ۲۰۰k موفق */
+    expect((await tryRefund({ paymentId: payment.id, amount: 200_000, gateway: okGw.gateway })).ok).toBe(true);
+    /* ۱۵۰k نامشخص → رزرو نگه‌داشته */
+    const r2 = await tryRefund({ paymentId: payment.id, amount: 150_000, gateway: timeoutGw.gateway });
+    expect(r2.code).toBe("REFUND_NEEDS_RECONCILIATION");
+
+    /* مانده قابل رزرو = فقط ۱۵۰k؛ ۲۰۰k درخواست → رد */
+    const over = await tryRefund({ paymentId: payment.id, amount: 200_000, gateway: okGw.gateway });
+    expect(over.ok).toBe(false);
+    expect(["OVER_REFUND", "REFUND_CAP_EXCEEDED", "NO_REMAINING"]).toContain(over.code);
+
+    /* ۱۵۰k آخر موفق → مجموع قطعی ۳۵۰k (رزرو ۱۵۰k هنوز باز) */
+    const r3 = await tryRefund({ paymentId: payment.id, amount: 150_000, gateway: okGw.gateway });
+    expect(r3.ok).toBe(true);
+
+    let p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.refundAmount).toBe(500_000); // مواجهه هرگز > 500k نشد
+    expect(p.confirmedRefundAmount).toBe(350_000);
+    expect(p.status).toBe("verified");
+
+    /* تطبیق ناموفق رزرو ۱۵۰k → آزاد → دوباره قابل رزرو */
+    const stuck = await db.refund.findFirst({ where: { paymentId: payment.id, status: "needs_reconciliation" } });
+    await tryReconcile({ refundId: stuck.id, outcome: "failed", reason: "نبود" });
+    p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.refundAmount).toBe(350_000);
+    expect(p.confirmedRefundAmount).toBe(350_000);
+
+    /* بازپرداخت نهایی ۱۵۰k → کامل */
+    const r4 = await tryRefund({ paymentId: payment.id, amount: 150_000, gateway: okGw.gateway });
+    expect(r4.ok).toBe(true);
+    expect(r4.code).toBe("REFUNDED_FULL");
+    p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.confirmedRefundAmount).toBe(500_000);
+    expect(p.refundAmount).toBe(500_000);
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("cancelled");
+  });
+
+  test("سناریو E — تکرار عملیات در همه وضعیت‌ها بدون اثر مالی مضاعف", async () => {
+    /* E1: ردیف success → تکرار reconcile نتیجه duplicate بدون افزایش قطعی */
+    {
+      const { payment } = await makePaidVerifiedOrder(200_000, 1);
+      const okGw = mockGateway(async () => ({ ok: true, reference: "E1", message: "ok" }));
+      const first = await processGatewayRefund({ paymentId: payment.id, amount: 200_000, gateway: okGw.gateway });
+      expect(first.ok).toBe(true);
+      const again = await tryReconcile({ refundId: first.refundId!, outcome: "success", reason: "تکرار" });
+      expect(again.duplicate).toBe(true);
+      const p = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p.confirmedRefundAmount).toBe(200_000); // دقیقاً یک‌بار
+      expect(okGw.calls).toBe(1); // درگاه دوباره صدا زده نشد
+    }
+
+    /* E2: ردیف pending → همان idemKey = نتیجه در جریان، بدون رزرو جدید */
+    {
+      const { payment } = await makePaidVerifiedOrder(150_000, 1);
+      /* شبیه‌سازی درخواستی که درگاهش هنوز پاسخ نداده: ردیف pending با idemKey */
+      await db.$transaction(async (tx: any) => {
+        await tx.payment.update({ where: { id: payment.id }, data: { refundAmount: { increment: 150_000 } } });
+        await tx.refund.create({
+          data: {
+            paymentId: payment.id, amount: 150_000, status: "pending",
+            idemKey: "e2-pending-key", gateway: "aqaypardakht",
+          },
+        });
+      }, { timeout: 20000, maxWait: 15000 });
+      const okGw = mockGateway(async () => ({ ok: true, reference: "E2", message: "ok" }));
+      const dup = await tryRefund({ paymentId: payment.id, idemKey: "e2-pending-key", gateway: okGw.gateway });
+      expect(dup.duplicate).toBe(true);
+      expect(dup.code).toBe("REFUND_IN_PROGRESS");
+      expect(okGw.calls).toBe(0); // درگاه صدا زده نشد
+      const p = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p.refundAmount).toBe(150_000); // رزرو مضاعف نه
+      expect((await db.refund.count({ where: { paymentId: payment.id } }))).toBe(1);
+    }
+
+    /* E3: ردیف needs_reconciliation → reconcile دو بار → قطعی دقیقاً یک‌بار */
+    {
+      const { payment } = await makePaidVerifiedOrder(180_000, 1);
+      const timeoutGw = mockGateway(async () => { throw new Error("ETIMEDOUT"); });
+      const r = await processGatewayRefund({ paymentId: payment.id, gateway: timeoutGw.gateway });
+      const [a, b] = await Promise.all([
+        tryReconcile({ refundId: r.refundId!, outcome: "success", reason: "تأیید بانک" }),
+        sleep(30).then(() => tryReconcile({ refundId: r.refundId!, outcome: "success", reason: "تأیید بانک" })),
+      ]);
+      expect(a.ok || b.ok).toBe(true);
+      const p = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p.confirmedRefundAmount).toBe(180_000); // دقیقاً یک‌بار
+      expect(p.status).toBe("refunded");
+    }
+
+    /* E4: ردیف failed → تکرار آزادسازی → رزرو دوباره کم نمی‌شود */
+    {
+      const { payment } = await makePaidVerifiedOrder(120_000, 1);
+      const rejectGw = mockGateway(async () => ({ ok: false, reference: null, kind: "rejected", message: "رد" }));
+      const r = await processGatewayRefund({ paymentId: payment.id, gateway: rejectGw.gateway });
+      expect(r.code).toBe("REFUND_REJECTED");
+      const p1 = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p1.refundAmount).toBe(0);
+      /* تکرار تصمیم روی ردیف failed → duplicate، بدون اثر */
+      const again = await tryReconcile({ refundId: r.refundId!, outcome: "failed", reason: "تکرار" });
+      expect(again.duplicate).toBe(true);
+      const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p2.refundAmount).toBe(0); // زیر صفر نرفت
+      expect(p2.confirmedRefundAmount).toBe(0);
+    }
+  });
+});
+
+/* ================================================================
+   فاز ۲ — اتمی بودن + Outbox/Recovery (قابل ادامه پس از Restart)
+   ================================================================ */
+describe("فاز ۲ — یکپارچگی اتمیک و بازیابی", () => {
+  test("شکست بخش هماهنگی سفارش → کل تراکنش Rollback؛ نتیجه «موفق» گزارش نمی‌شود", async () => {
+    const { order, payment } = await makePaidVerifiedOrder(160_000, 1);
+    const timeoutGw = mockGateway(async () => { throw new Error("socket hang up"); });
+    const r = await processGatewayRefund({ paymentId: payment.id, gateway: timeoutGw.gateway });
+    expect(r.code).toBe("REFUND_NEEDS_RECONCILIATION");
+
+    /* تزریق خطا داخل تراکنش نهایی‌سازی: هر orderEvent.create fail شود */
+    const origTx = (db as any).$transaction.bind(db);
+    let injected = 0;
+    (db as any).$transaction = async (fn: any, opts: any) =>
+      origTx(async (tx: any) => {
+        const origCreate = tx.orderEvent.create.bind(tx);
+        tx.orderEvent.create = async (...args: any[]) => {
+          injected++;
+          throw new Error("SIMULATED_COORDINATION_FAILURE");
+        };
+        void origCreate;
+        return fn(tx);
+      }, opts);
+
+    let threw = false;
+    try {
+      await reconcileRefund({ refundId: r.refundId!, outcome: "success", actorId: "admin", reason: "بانک تأیید کرد" });
+    } catch (e: any) {
+      threw = true;
+      expect(String(e?.message)).toContain("SIMULATED_COORDINATION_FAILURE");
+    } finally {
+      (db as any).$transaction = origTx;
+    }
+    expect(threw).toBe(true);
+    expect(injected).toBeGreaterThan(0);
+
+    /* Rollback کامل: نه قطعی، نه refunded، نه لغو سفارش */
+    const p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.confirmedRefundAmount).toBe(0);
+    expect(p.status).toBe("verified");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("paid");
+    const row = await db.refund.findUnique({ where: { id: r.refundId! } });
+    expect(row.status).toBe("needs_reconciliation"); // هنوز قابل تطبیق
+    expect(row.gatewayOutcome).toBe("timeout");
+
+    /* پس از رفع خطا، همان عملیات موفق می‌شود — دقیقاً یک‌بار */
+    const rec = await tryReconcile({ refundId: r.refundId!, outcome: "success", reason: "بانک تأیید کرد" });
+    expect(rec.ok).toBe(true);
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.confirmedRefundAmount).toBe(160_000);
+    expect(p2.status).toBe("refunded");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("cancelled");
+  });
+
+  test("Outbox/Recovery — کرش بین درگاه و DB: نتیجه success از پیش ثبت شده → نهایی‌سازی بدون تماس با بانک", async () => {
+    const { order, product, payment } = await makePaidVerifiedOrder(220_000, 2);
+    const stockBefore = (await db.product.findUnique({ where: { id: product.id } })).stock;
+
+    /* شبیه‌سازی کرش: رزرو + ردیف pending + gatewayOutcome='success'
+       (درگاه پول را برگردانده بود ولی تراکنش نهایی هرگز اجرا نشد) */
+    await db.$transaction(async (tx: any) => {
+      await tx.payment.update({ where: { id: payment.id }, data: { refundAmount: { increment: 220_000 } } });
+      await tx.refund.create({
+        data: {
+          paymentId: payment.id, amount: 220_000, status: "pending",
+          gateway: "aqaypardakht", gatewayOutcome: "success", gatewayRef: "CRASH-REF-1",
+        },
+      }, { timeout: 20000, maxWait: 15000 });
+    });
+
+    const report = await recoverStuckRefunds();
+    expect(report.finalized.length).toBe(1);
+    expect(report.errors.length).toBe(0);
+
+    const p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.confirmedRefundAmount).toBe(220_000);
+    expect(p.status).toBe("refunded");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("cancelled");
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore + 2);
+
+    /* اجرای مجدد Recovery (تکرار Job) → Idempotent، بدون اثر دوم */
+    const report2 = await recoverStuckRefunds();
+    expect(report2.finalized.length).toBe(0);
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.confirmedRefundAmount).toBe(220_000);
+    expect((await db.product.findUnique({ where: { id: product.id } })).stock).toBe(stockBefore + 2);
+  });
+
+  test("Recovery — outcome=rejected → آزادسازی رزرو؛ outcome=null+TTL → needs_reconciliation", async () => {
+    /* بخش ۱: rejected */
+    {
+      const { payment } = await makePaidVerifiedOrder(90_000, 1);
+      await db.$transaction(async (tx: any) => {
+        await tx.payment.update({ where: { id: payment.id }, data: { refundAmount: { increment: 90_000 } } });
+        await tx.refund.create({
+          data: { paymentId: payment.id, amount: 90_000, status: "pending", gateway: "aqaypardakht", gatewayOutcome: "rejected" },
+        });
+      }, { timeout: 20000, maxWait: 15000 });
+      const report = await recoverStuckRefunds();
+      expect(report.released.length).toBe(1);
+      const p = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p.refundAmount).toBe(0);
+      expect(p.confirmedRefundAmount).toBe(0);
+      expect(p.status).toBe("verified");
+    }
+    /* بخش ۲: null + سن > TTL → needs_reconciliation (رزرو می‌ماند) */
+    {
+      const { payment } = await makePaidVerifiedOrder(70_000, 1);
+      await db.$transaction(async (tx: any) => {
+        await tx.payment.update({ where: { id: payment.id }, data: { refundAmount: { increment: 70_000 } } });
+        const row = await tx.refund.create({
+          data: { paymentId: payment.id, amount: 70_000, status: "pending", gateway: "aqaypardakht" },
+        });
+        await tx.refund.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - 20 * 60_000) } });
+      }, { timeout: 20000, maxWait: 15000 });
+      const report = await recoverStuckRefunds({ pendingTtlMs: 15 * 60_000 });
+      expect(report.markedForReconciliation.length).toBe(1);
+      const row = await db.refund.findFirst({ where: { paymentId: payment.id } });
+      expect(row.status).toBe("needs_reconciliation");
+      const p = await db.payment.findUnique({ where: { id: payment.id } });
+      expect(p.refundAmount).toBe(70_000); // رزرو تا تطبیق حفظ شد
+    }
   });
 });

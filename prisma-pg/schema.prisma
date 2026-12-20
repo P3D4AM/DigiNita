@@ -424,7 +424,12 @@ model Payment {
   expiresAt    DateTime? // انقضای نشست پرداخت (پیش‌فرض ۳۰ دقیقه)
   verifiedAt   DateTime?
   refundedAt   DateTime?
-  refundAmount Int       @default(0) // رزرو + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  refundAmount Int       @default(0) // مواجهه مالی: مجموع رزروهای باز + بازپرداخت قطعی (claim اتمیک سقف را تضمین می‌کند)
+  /** فاز اصلاح نهایی — فقط جمع Refundهایی که «قطعاً» برگشته‌اند (status=success).
+   *  مستقل از refundAmount (رزرو + قطعی) نگهداری می‌شود تا:
+   *   - رزروِ در انتظار پاسخ بانک هرگز «بازپرداخت‌شده» تلقی نشود
+   *   - فقط رسیدن این مقدار به amount، وضعیت Payment را refunded کند */
+  confirmedRefundAmount Int  @default(0) // تومان — فقط Refundهای success
   /** شناسه عددی یکتای «سفارش پذیرنده» برای درگاه‌هایی که orderId عددی می‌خواهند (ملت) */
   gatewayOrderId Int?     @unique
   refunds       Refund[]
@@ -453,11 +458,15 @@ model Refund {
   reason        String?
   message       String?
   raw           String?
-  resolvedAt    DateTime?
+  resolvedAt    DateTime? // لحظه قطعی شدن نتیجه
+  /** Outbox/Recovery (فاز ۲): نتیجه دریافتی از درگاه پیش از نهایی‌سازی —
+   *  مبنای بازیابی بدون تماس مجدد با بانک (شرح در prisma/schema.prisma) */
+  gatewayOutcome String? // success | rejected | timeout | reconciled:success | reconciled:failed
   createdAt     DateTime  @default(now())
 
   @@index([paymentId])
   @@index([status])
+  @@index([gatewayOutcome])
 }
 
 /**

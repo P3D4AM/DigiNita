@@ -131,9 +131,13 @@ export async function readGatewayCredentials(id: string): Promise<GatewayCredent
     }
   }
   if (corruptFields.length > 0) {
-    console.warn(
-      `[payment:${id}] رمزگشایی ${corruptFields.join("/")} ناموفق — کلید ENCRYPTION_KEY تغییر کرده یا داده خراب است`
-    );
+    /* فاز ۵ — وضعیت خرابی بدون ثبت Secret خام در لاگ */
+    const { structLog } = await import("@/lib/logger");
+    structLog("error", "gateway_credentials_corrupt", {
+      route: "payments/credentials",
+      gateway: id,
+      corruptFields,
+    });
   }
   return creds;
 }

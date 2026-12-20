@@ -1,37 +1,51 @@
 /* ================================================================
-   Phase 2.2 مالی — دفتر بازپرداخت (Refund Ledger)
+   دفتر بازپرداخت (Refund Ledger) — مدل دوکاناله
 
-   مشکلات مسیر قدیمی admin/payments (action=refund):
-     ۱) سقف بازپرداخت بیرون از تراکنش خوانده می‌شد → دو درخواست
-        همزمان هر دو «باقیمانده» را می‌دیدند و از سقف می‌گذشتند.
-     ۲) فراخوانی درگاه قبل از هرگونه ثبت/رزرو → در Timeout هیچ
-        اثری نمی‌ماند و «تلاش مجدد» یعنی بازپرداخت دوباره در بانک.
-     ۳) Idempotency-Key وجود نداشت → تکرار درخواست = پول دوباره.
-     ۴) سفارش/موجودی/کیف پول پس از بازپرداخت کامل هماهنگ نمی‌شد.
+   ─── اصلاح بنیادی (فاز ۱) ─────────────────────────────────────
+   Payment دو مقدار مستقل دارد:
+     • refundAmount        → «مواجهه مالی» = رزروهای باز + قطعی.
+       سقفِ claim اتمیک با همین مقدار تضمین می‌شود (رزرو بیش از
+       مبلغ پرداخت ممکن نیست).
+     • confirmedRefundAmount → «بازپرداخت قطعی» = فقط جمع Refundهایی
+       که status=success دارند.
+   قواعد الزامی:
+     - فقط رسیدن «قطعی» به amount، وضعیت Payment را refunded می‌کند.
+     - اگر مجموع قطعی < amount باشد، پرداخت refunded نمی‌شود؛ حتی
+       اگر تمام مبلغ در درخواست‌های باز رزرو شده باشد.
+     - رد بانک → فقط رزرو «همان درخواست» آزاد می‌شود.
+     - Timeout → رزرو تا تطبیق نگه‌داشته می‌شود.
+     - تطبیق موفق → مبلغ از «رزرو» به «قطعی» منتقل می‌شود.
+     - تطبیق ناموفق → رزرو آزاد و مانده واقعی قابل رزرو مجدد.
+     - همه انتقال‌ها اتمیک و Idempotent اند (claim شرطی روی ردیف
+       Refund — دوبار قطعی/دوبار آزادسازی ممکن نیست).
 
-   طراحی جدید — سه فاز جدا:
-     فاز ۱ (تراکنش کوتاه): «رزرو سقف» با claim اتمیک روی Payment:
-        UPDATE Payment SET refundAmount = refundAmount + X
-        WHERE id=? AND status='verified'
-          AND refundAmount + X <= amount
-        + ساخت ردیف Refund(pending). فقط یک برنده؛ بازنده CAP_EXCEEDED.
-     فاز ۲ (خارج تراکنش): فراخوانی درگاه — timeout بانک هیچ‌وقت
-        تراکنش DB را باز نگه نمی‌دارد.
-     فاز ۳ (تراکنش کوتاه): تعیین تکلیف:
-        - ok                         → success (+ در بازپرداخت کامل:
-                                     Payment=refunded + لغو سفارش +
-                                     آزادسازی موجودی)
-        - رد صریح بانک (rejected)    → failed + «آزادسازی رزرو»
-        - خطای شبکه/وقت‌گذشت(timeout)→ needs_reconciliation و رزرو
-                                     «نگه‌داشته» می‌ماند تا تطبیق
-                                     مدیر؛ درخواست جدید تا روشن شدن
-                                     وضعیت قابل رزرو نیست (سقف پر).
+   ─── یکپارچگی اتمیک (فاز ۲) ──────────────────────────────────
+   نهایی‌سازی موفق — یعنی: Refund→success + افزایش قطعی + تعیین
+   وضعیت Payment + لغو سفارش + آزادسازی موجودی — همه در «یک»
+   تراکنش DB انجام می‌شود (cancelOrderAfterFullRefundTx با tx
+   مشترک). شکست هر جزء = rollback کامل؛ ردیف با gatewayOutcome
+   مناسب برای بازیابی می‌ماند (Outbox).
+
+   ─── Outbox/Recovery ─────────────────────────────────────────
+   Refund.gatewayOutcome نتیجه دریافتی از درگاه را «پیش از
+   نهایی‌سازی» ثبت می‌کند. اگر فرایند بین درگاه و DB کرش کند:
+     success  → recoverStuckRefunds نهایی‌سازی را بدون تماس مجدد
+               با بانک ادامه می‌دهد (idempotent)
+     rejected → آزادسازی رزرو
+     timeout/null+TTL → needs_reconciliation (هرگز ارسال مجدد
+               خودکار به بانک نیست — فقط تصمیم مدیر)
+   عملیات نامشخص بانکی بدون تطبیق مجدداً به بانک ارسال نمی‌شود.
+
+   جریان سه‌فازی:
+     فاز ۱ (تراکنش کوتاه): رزرو سقف با claim اتمیک + ردیف pending
+     فاز ۲ (خارج تراکنش): فراخوانی درگاه + ثبت Outbox
+     فاز ۳ (تراکنش کامل): نهایی‌سازی اتمیک همه‌جانبه
    ================================================================ */
 
 import { db } from "@/lib/db";
 import { getPaymentGateway } from "@/lib/payments";
 import type { PaymentGateway } from "@/lib/payments/types";
-import { cancelOrderAfterFullRefund, withLifecycleTxRetry } from "./lifecycle";
+import { cancelOrderAfterFullRefundTx, withLifecycleTxRetry } from "./lifecycle";
 import { structLog } from "@/lib/logger";
 
 export type RefundStatus = "pending" | "success" | "failed" | "needs_reconciliation";
@@ -45,8 +59,13 @@ export interface RefundOutcome {
   refundId?: string;
   status?: RefundStatus;
   refundedAmount?: number;
+  /** جمع بازپرداخت «قطعی» (فقط Refundهای success) */
   totalRefunded?: number;
+  /** مجموع رزروهای باز (pending + needs_reconciliation) */
+  reservedAmount?: number;
+  /** مانده قابل رزرو = amount − مواجهه (رزروها لحاظ شده) */
   remaining?: number;
+  /** قطعی >= amount (فقط با مبلغ قطعی — نه رزرو) */
   fullyRefunded?: boolean;
   orderId?: string | null;
   paymentId?: string;
@@ -63,12 +82,42 @@ export class RefundError extends Error {
   }
 }
 
-/** ترجمه وضعیت ردیف Refund به خروجی یکسان */
+/** نمای خلاصه پرداخت برای محاسبه نتیجه‌ها */
+interface PaymentTotals {
+  amount: number;
+  refundAmount: number;
+  confirmedRefundAmount: number;
+  orderId: string | null;
+  status: string;
+}
+
+function totalsFromPayment(p: PaymentTotals | null | undefined, fallbackAmount = 0): {
+  confirmed: number;
+  reserved: number;
+  remaining: number;
+  fully: boolean;
+} {
+  const amount = p?.amount ?? fallbackAmount;
+  const exposure = p?.refundAmount ?? 0;
+  const confirmed = p?.confirmedRefundAmount ?? 0;
+  const reserved = Math.max(0, exposure - confirmed);
+  return {
+    confirmed,
+    reserved,
+    remaining: Math.max(0, amount - exposure),
+    fully: p ? confirmed >= amount : false,
+  };
+}
+
+/** ترجمه وضعیت ردیف Refund به خروجی یکسان (درخواست تکراری) */
 async function outcomeForRefund(refund: any, extra?: Partial<RefundOutcome>): Promise<RefundOutcome> {
-  const payment = refund.paymentId
-    ? await db.payment.findUnique({ where: { id: refund.paymentId }, select: { amount: true, refundAmount: true, orderId: true, status: true } })
+  const payment: PaymentTotals | null = refund.paymentId
+    ? await db.payment.findUnique({
+        where: { id: refund.paymentId },
+        select: { amount: true, refundAmount: true, confirmedRefundAmount: true, orderId: true, status: true },
+      })
     : null;
-  const total = payment?.refundAmount ?? refund.amount;
+  const t = totalsFromPayment(payment, refund.amount);
   return {
     ok: refund.status === "success",
     duplicate: true,
@@ -85,9 +134,10 @@ async function outcomeForRefund(refund: any, extra?: Partial<RefundOutcome>): Pr
     refundId: refund.id,
     status: refund.status,
     refundedAmount: refund.amount,
-    totalRefunded: total,
-    remaining: Math.max(0, (payment?.amount ?? refund.amount) - total),
-    fullyRefunded: payment ? total >= payment.amount : false,
+    totalRefunded: t.confirmed,
+    reservedAmount: t.reserved,
+    remaining: t.remaining,
+    fullyRefunded: t.fully,
     orderId: payment?.orderId ?? null,
     paymentId: refund.paymentId,
     ...extra,
@@ -105,7 +155,7 @@ const FULL_ONLY_GATEWAYS = new Set(["mellat"]);
    ---------------------------------------------------------------- */
 export async function processGatewayRefund(params: {
   paymentId: string;
-  /** پیش‌فرض = کل باقی‌مانده قابل بازگشت */
+  /** پیش‌فرض = کل باقی‌مانده قابل رزرو */
   amount?: number | null;
   actorId?: string | null;
   reason?: string | null;
@@ -142,6 +192,8 @@ export async function processGatewayRefund(params: {
     );
   }
 
+  /* مانده قابل رزرو = amount − «مواجهه» (رزروهای باز را هم می‌بندد
+     تا رزرو بیش از مبلغ پرداخت ممکن نباشد) */
   const remaining = payment.amount - (payment.refundAmount || 0);
   const requested = Math.floor(
     params.amount == null ? remaining : Number(params.amount)
@@ -170,8 +222,8 @@ export async function processGatewayRefund(params: {
   if (!gw) throw new RefundError("درگاه پرداخت ناشناخته است", 400, "GATEWAY_UNKNOWN");
 
   /* ---------- ۳) رزرو سقف + ردیف Refund — تراکنش کوتاه ----------
-     claim اتمیک: refundAmount شرطی increment می‌شود؛ دو درخواست
-     همزمان فقط اگر جمع‌شان در سقف جا شود هر دو رزرو می‌گیرند. */
+     claim اتمیک: refundAmount (مواجهه) شرطی increment می‌شود؛ دو
+     درخواست همزمان فقط اگر جمع‌شان در سقف جا شود هر دو رزرو می‌گیرند. */
   let refundRow: any;
   try {
     refundRow = await withLifecycleTxRetry(() =>
@@ -195,7 +247,7 @@ export async function processGatewayRefund(params: {
               throw new RefundError("این پرداخت هم‌زمان در مسیر دیگری تکلیف یافت", 409, "NOT_VERIFIED");
             }
             throw new RefundError(
-              `سقف بازپرداخت هم‌زمان پر شد (رزرو جاری: ${(fresh?.refundAmount ?? 0).toLocaleString("fa-IR")} از ${(fresh?.amount ?? payment.amount).toLocaleString("fa-IR")} تومان)`,
+              `سقف بازپرداخت هم‌زمان پر شد (مواجهه جاری: ${(fresh?.refundAmount ?? 0).toLocaleString("fa-IR")} از ${(fresh?.amount ?? payment.amount).toLocaleString("fa-IR")} تومان)`,
               409, "REFUND_CAP_EXCEEDED"
             );
           }
@@ -244,7 +296,23 @@ export async function processGatewayRefund(params: {
 
   const raw = result.raw ? JSON.stringify(result.raw).slice(0, 4000) : null;
 
-  /* ---------- ۵а) موفق — قطعی + هماهنگی سفارش/موجودی ---------- */
+  /* ---------- ۴.۵) ثبت Outbox — نتیجه درگاه «پیش از» نهایی‌سازی ----------
+     اگر فرایند بین اینجا و تراکنش نهایی کرش کند، Recovery دقیقاً
+     همین نتیجه را بدون تماس مجدد با بانک دنبال می‌کند. */
+  const outcomeKind: "success" | "rejected" | "timeout" =
+    result.ok ? "success"
+    : (result.kind === "timeout" || result.kind == null) ? "timeout"
+    : "rejected";
+  try {
+    await db.refund.updateMany({
+      where: { id: refundRow.id, status: "pending" },
+      data: { gatewayOutcome: outcomeKind },
+    });
+  } catch {
+    /* غیربحرانی — نهایی‌سازی ادامه می‌یابد؛ TTL بازیابی پوشش می‌دهد */
+  }
+
+  /* ---------- ۵а) موفق — قطعی + هماهنگی سفارش/موجودی (اتمیک) ---------- */
   if (result.ok) {
     return finalizeRefundSuccess({
       refundId: refundRow.id,
@@ -252,40 +320,22 @@ export async function processGatewayRefund(params: {
       message: result.message,
       raw,
       actorId,
+      outcomeKind: "success",
     });
   }
 
   /* ---------- ۵ب) timeout/نامشخص — نیاز به تطبیق؛ رزرو می‌ماند ---------- */
   if (result.kind === "timeout" || result.kind == null) {
-    await withLifecycleTxRetry(() =>
-      db.$transaction(async (tx) => {
-        await tx.refund.updateMany({
-          where: { id: refundRow.id, status: "pending" },
-          data: {
-            status: "needs_reconciliation",
-            message: result.message,
-            raw,
-            resolvedAt: null,
-          },
-        });
-        await tx.orderEvent.create({
-          data: {
-            orderId: payment.orderId!,
-            type: "return_refund",
-            actorId,
-            actorRole: actorId ? "admin" : "system",
-            reason: reason || "بازپرداخت نامشخص (خطای شبکه درگاه)",
-            note: `بازپرداخت ${requested.toLocaleString("fa-IR")} تومان در وضعیت «نیازمند تطبیق» — رزرو سقف نگه‌داشته شد`,
-          },
-        });
-      })
-    );
-    structLog("error", "refund_needs_reconciliation", {
-      route: "orders/refunds",
-      paymentId: payment.id,
+    await markRefundForReconciliation({
       refundId: refundRow.id,
+      paymentId: payment.id,
       amount: requested,
-      error: { message: result.message },
+      orderId: payment.orderId,
+      message: result.message,
+      raw,
+      note: `بازپرداخت ${requested.toLocaleString("fa-IR")} تومان در وضعیت «نیازمند تطبیق» — رزرو سقف نگه‌داشته شد`,
+      reason: reason || "بازپرداخت نامشخص (خطای شبکه درگاه)",
+      actorId,
     });
     return {
       ok: false,
@@ -295,9 +345,11 @@ export async function processGatewayRefund(params: {
       refundId: refundRow.id,
       status: "needs_reconciliation",
       refundedAmount: requested,
-      totalRefunded: payment.refundAmount + requested,
+      /* قطعی تغییر نکرده — رزروِ در انتظار پاسخ بانک «برگشته» نیست */
+      totalRefunded: payment.confirmedRefundAmount || 0,
+      reservedAmount: (payment.refundAmount || 0) + requested - (payment.confirmedRefundAmount || 0),
       remaining: Math.max(0, payment.amount - (payment.refundAmount + requested)),
-      fullyRefunded: payment.refundAmount + requested >= payment.amount,
+      fullyRefunded: false,
       orderId: payment.orderId,
       paymentId: payment.id,
     };
@@ -310,11 +362,18 @@ export async function processGatewayRefund(params: {
     raw,
     actorId,
     auto: true,
+    outcomeKind: "rejected",
   });
 }
 
 /* ----------------------------------------------------------------
-   قطعی‌سازی موفقیت — از مسیر موفق و reconcile مشترک است
+   قطعی‌سازی موفق — از مسیر موفق، تطبیق مدیر و Recovery مشترک است.
+
+   همه در «یک» تراکنش اتمیک:
+     Refund→success + افزایش confirmedRefundAmount + تعیین وضعیت
+     Payment + لغو سفارش + آزادسازی موجودی + رویدادهای Audit.
+   شکست هر جزء = rollback کل → خروجی خطا (نه موفق) → ردیف با
+   gatewayOutcome='success' برای بازیابی می‌ماند.
    ---------------------------------------------------------------- */
 async function finalizeRefundSuccess(params: {
   refundId: string;
@@ -322,36 +381,51 @@ async function finalizeRefundSuccess(params: {
   message?: string | null;
   raw?: string | null;
   actorId?: string | null;
+  /** منبع نتیجه: مسیر موفق درگاه یا تطبیق مدیر */
+  outcomeKind?: "success" | "reconciled:success";
 }): Promise<RefundOutcome> {
-  const { refundId, gatewayRef = null, message = null, raw = null, actorId = null } = params;
+  const { refundId, gatewayRef = null, message = null, raw = null, actorId = null, outcomeKind = "success" } = params;
 
-  const applied: { fully: boolean; orderId: string | null; total: number; amount: number } = {
-    fully: false, orderId: null, total: 0, amount: 0,
-  };
+  const applied: {
+    duplicate: boolean;
+    fully: boolean;
+    orderId: string | null;
+    confirmedTotal: number;
+    amount: number;
+    paymentId: string | null;
+  } = { duplicate: false, fully: false, orderId: null, confirmedTotal: 0, amount: 0, paymentId: null };
 
   await withLifecycleTxRetry(() =>
     db.$transaction(
       async (tx) => {
         const refund = await tx.refund.findUnique({ where: { id: refundId } });
         if (!refund) throw new RefundError("ردیف بازپرداخت یافت نشد", 404, "REFUND_NOT_FOUND");
-        if (refund.status === "success") return; // قبلاً قطعی شده (idempotent)
 
-        /* claim اتمیک ردیف — reconcile و مسیر موفق هر دو همین‌جا می‌رقصند */
+        /* claim اتمیک ردیف — مسیر موفق، reconcile و Recovery همه
+           همین‌جا می‌رقصند؛ فقط یک برنده، تکرارها duplicate. */
         const claim = await tx.refund.updateMany({
           where: { id: refundId, status: { in: ["pending", "needs_reconciliation"] } },
-          data: { status: "success", gatewayRef, message, raw, resolvedAt: new Date() },
+          data: { status: "success", gatewayRef, message, raw, resolvedAt: new Date(), gatewayOutcome: outcomeKind },
         });
-        if (claim.count === 0) return;
+        if (claim.count === 0) {
+          applied.duplicate = true; /* قبلاً قطعی شده (idempotent) */
+          return;
+        }
 
-        const payment = await tx.payment.findUnique({ where: { id: refund.paymentId } });
-        if (!payment) return;
+        /* انتقال رزرو → قطعی: افزایش confirmedRefundAmount دقیقاً
+           یک‌بار (claim ردیف فوق تضمین کرده)؛ مواجهه ثابت می‌ماند. */
+        const payment = await tx.payment.update({
+          where: { id: refund.paymentId },
+          data: { confirmedRefundAmount: { increment: refund.amount } },
+        });
+        applied.paymentId = payment.id;
+        applied.amount = refund.amount;
+        applied.confirmedTotal = payment.confirmedRefundAmount;
 
-        const total = payment.refundAmount || 0;
-        const fully = total >= payment.amount;
+        /* فقط «قطعیِ کامل» وضعیت refunded می‌دهد — رزرو کافی نیست */
+        const fully = payment.confirmedRefundAmount >= payment.amount;
         applied.fully = fully;
         applied.orderId = payment.orderId;
-        applied.total = total;
-        applied.amount = refund.amount;
 
         if (fully && payment.status === "verified") {
           await tx.payment.update({
@@ -366,11 +440,12 @@ async function finalizeRefundSuccess(params: {
           await tx.payment.update({
             where: { id: payment.id },
             data: {
-              message: `بازپرداخت جزئی ${total.toLocaleString("fa-IR")} از ${payment.amount.toLocaleString("fa-IR")} تومان`,
+              message: `بازپرداخت قطعی ${payment.confirmedRefundAmount.toLocaleString("fa-IR")} از ${payment.amount.toLocaleString("fa-IR")} تومان`,
             },
           });
         }
 
+        /* Audit Trail */
         if (payment.orderId) {
           await tx.orderEvent.create({
             data: {
@@ -378,44 +453,48 @@ async function finalizeRefundSuccess(params: {
               type: "return_refund",
               actorId,
               actorRole: actorId ? "admin" : "system",
-              reason: refund.reason || "بازپرداخت موفق از درگاه",
-              note: `${refund.amount.toLocaleString("fa-IR")} تومان برگشت — جمع بازپرداخت ${total.toLocaleString("fa-IR")} از ${payment.amount.toLocaleString("fa-IR")}${fully ? " (کامل)" : ""}`,
+              reason: refund.reason || (outcomeKind === "reconciled:success" ? "تطبیق مدیر: بانک بازپرداخت را تأیید کرد" : "بازپرداخت موفق از درگاه"),
+              note: `${refund.amount.toLocaleString("fa-IR")} تومان قطعی شد — جمع قطعی ${payment.confirmedRefundAmount.toLocaleString("fa-IR")} از ${payment.amount.toLocaleString("fa-IR")}${fully ? " (کامل)" : ""}`,
             },
           });
         }
+
+        /* هماهنگی سفارش + موجودی — «همان تراکنش» (فاز ۲).
+           سفارش shipped/delivered طبق قواعد مرجوعی حفظ می‌شود؛
+           آزادسازی موجودی دقیقاً یک‌بار (claim اتمیک داخل همان tx). */
+        if (fully && payment.orderId) {
+          await cancelOrderAfterFullRefundTx(tx, {
+            orderId: payment.orderId,
+            paymentId: payment.id,
+            refundTotal: payment.confirmedRefundAmount,
+            actor: { actorId, actorRole: actorId ? "admin" : "system" },
+          });
+        }
       },
-      { timeout: 15000, maxWait: 10000 }
+      { timeout: 20000, maxWait: 10000 }
     )
   );
-
-  /* بازپرداخت کامل سفارش آنلاین → لغو + آزادسازی موجودی (idempotent) */
-  if (applied.fully && applied.orderId) {
-    try {
-      await cancelOrderAfterFullRefund({
-        orderId: applied.orderId,
-        paymentId: (await db.refund.findUnique({ where: { id: refundId } }))!.paymentId,
-        refundTotal: applied.total,
-        actor: { actorId, actorRole: actorId ? "admin" : "system" },
-      });
-    } catch (e) {
-      /* لغو نشد (مثلاً مسیر همزمان جلو زد) — بازپرداخت قطعی است؛ خطا لاگ شد */
-      structLog("error", "refund_cancel_order_failed", {
-        route: "orders/refunds",
-        refundId,
-        orderId: applied.orderId,
-        error: { message: (e as Error)?.message, stack: (e as Error)?.stack },
-      });
-    }
-  }
 
   structLog("info", "refund_succeeded", {
     route: "orders/refunds",
     refundId,
-    paymentId: (await db.refund.findUnique({ where: { id: refundId } }))?.paymentId,
+    paymentId: applied.paymentId,
     amount: applied.amount,
-    total: applied.total,
+    totalConfirmed: applied.confirmedTotal,
     fully: applied.fully,
+    duplicate: applied.duplicate,
   });
+
+  if (applied.duplicate) {
+    /* نتیجه تکراری — وضعیت تازه را بخوان */
+    const freshRefund = await db.refund.findUnique({ where: { id: refundId } });
+    if (freshRefund) return outcomeForRefund(freshRefund);
+    return {
+      ok: true, duplicate: true, code: "REFUND_SUCCEEDED",
+      message: "این درخواست بازپرداخت قبلاً با موفقیت انجام شده است",
+      refundId, status: "success",
+    };
+  }
 
   return {
     ok: true,
@@ -423,11 +502,11 @@ async function finalizeRefundSuccess(params: {
     code: applied.fully ? "REFUNDED_FULL" : "REFUNDED_PARTIAL",
     message: applied.fully
       ? "بازپرداخت کامل ثبت شد؛ سفارش لغو و موجودی آزاد شد"
-      : `بازپرداخت جزئی ${applied.amount.toLocaleString("fa-IR")} تومان ثبت شد`,
+      : `بازپرداخت جزئی ${applied.amount.toLocaleString("fa-IR")} تومان قطعی شد`,
     refundId,
     status: "success",
     refundedAmount: applied.amount,
-    totalRefunded: applied.total,
+    totalRefunded: applied.confirmedTotal,
     remaining: 0,
     fullyRefunded: applied.fully,
     orderId: applied.orderId,
@@ -435,36 +514,50 @@ async function finalizeRefundSuccess(params: {
 }
 
 /* ----------------------------------------------------------------
-   قطعی‌سازی شکست — رد صریح بانک (خودکار) یا تطبیق مدیر
-   رزرو سقف آزاد می‌شود (اتمیک، هرگز زیر صفر نمی‌رود).
+   قطعی‌سازی شکست — رد صریح بانک (خودکار)، تطبیق مدیر یا Recovery.
+   فقط «رزرو همان درخواست» آزاد می‌شود (refundAmount/مواجهه)؛
+   مبلغ قطعی و وضعیت Payment دست‌نخورده می‌ماند.
    ---------------------------------------------------------------- */
 async function finalizeRefundFailure(params: {
   refundId: string;
   message?: string | null;
   raw?: string | null;
   actorId?: string | null;
-  /** true = رد خودکار درگاه؛ false = تصمیم مدیر پس از تطبیق */
+  /** true = رد خودکار درگاه/Recovery؛ false = تصمیم مدیر پس از تطبیق */
   auto: boolean;
+  outcomeKind?: "rejected" | "reconciled:failed";
 }): Promise<RefundOutcome> {
-  const { refundId, message = null, raw = null, actorId = null, auto } = params;
+  const { refundId, message = null, raw = null, actorId = null, auto, outcomeKind } = params;
   let released = 0;
-  let paymentAmount = 0;
+  let duplicate = false;
 
   await withLifecycleTxRetry(() =>
     db.$transaction(
       async (tx) => {
         const refund = await tx.refund.findUnique({ where: { id: refundId } });
         if (!refund) throw new RefundError("ردیف بازپرداخت یافت نشد", 404, "REFUND_NOT_FOUND");
-        if (refund.status === "failed") return;
+        if (refund.status === "failed") {
+          duplicate = true;
+          return;
+        }
 
         const claim = await tx.refund.updateMany({
           where: { id: refundId, status: { in: ["pending", "needs_reconciliation"] } },
-          data: { status: "failed", message, raw, resolvedAt: new Date() },
+          data: {
+            status: "failed",
+            message,
+            raw,
+            resolvedAt: new Date(),
+            gatewayOutcome: outcomeKind || (auto ? "rejected" : "reconciled:failed"),
+          },
         });
-        if (claim.count === 0) return;
+        if (claim.count === 0) {
+          duplicate = true;
+          return;
+        }
 
-        /* آزادسازی رزرو — شرط gte تضمین می‌کند هرگز منفی نشود و
-           دوباره‌ آزادسازی ناممکن است (رفص failed دیگر claim نمی‌شود). */
+        /* آزادسازی رزرو — شرط gte تضمین می‌کند هرگز زیر صفر نرود و
+           ردیفِ failed دیگر claim نمی‌شود → دوبار آزادسازی ناممکن. */
         const rel = await tx.payment.updateMany({
           where: { id: refund.paymentId, refundAmount: { gte: refund.amount } },
           data: { refundAmount: { decrement: refund.amount } },
@@ -473,9 +566,8 @@ async function finalizeRefundFailure(params: {
 
         const payment = await tx.payment.findUnique({
           where: { id: refund.paymentId },
-          select: { amount: true, orderId: true },
+          select: { orderId: true },
         });
-        paymentAmount = payment?.amount ?? refund.amount;
 
         if (payment?.orderId) {
           await tx.orderEvent.create({
@@ -499,16 +591,18 @@ async function finalizeRefundFailure(params: {
     refundId,
     released,
     auto,
+    duplicate,
   });
 
   const fresh = await db.payment.findUnique({
     where: { id: (await db.refund.findUnique({ where: { id: refundId } }))!.paymentId },
-    select: { refundAmount: true, orderId: true },
+    select: { amount: true, refundAmount: true, confirmedRefundAmount: true, orderId: true, status: true },
   });
+  const t = totalsFromPayment(fresh);
 
   return {
     ok: false,
-    duplicate: false,
+    duplicate,
     code: auto ? "REFUND_REJECTED" : "REFUND_RECONCILED_FAILED",
     message: auto
       ? `بازپرداخت در درگاه ناموفق بود (پول حرکت نکرده است): ${message || ""}`
@@ -516,17 +610,71 @@ async function finalizeRefundFailure(params: {
     refundId,
     status: "failed",
     refundedAmount: 0,
-    totalRefunded: fresh?.refundAmount ?? 0,
-    remaining: Math.max(0, paymentAmount - (fresh?.refundAmount ?? 0)),
+    totalRefunded: t.confirmed,
+    reservedAmount: t.reserved,
+    remaining: t.remaining,
     fullyRefunded: false,
     orderId: fresh?.orderId ?? null,
   };
 }
 
 /* ----------------------------------------------------------------
+   needs_reconciliation — درخواست‌های نامشخص (timeout/خروج از TTL)
+   رزرو نگه داشته می‌شود تا تطبیق مدیر؛ وضعیت سفارش/موجودی دست‌نخورده.
+   ---------------------------------------------------------------- */
+async function markRefundForReconciliation(params: {
+  refundId: string;
+  paymentId: string;
+  amount: number;
+  orderId: string | null;
+  message: string | null;
+  raw?: string | null;
+  note: string;
+  reason: string;
+  actorId?: string | null;
+}): Promise<void> {
+  const { refundId, paymentId, amount, orderId, message, raw = null, note, reason, actorId = null } = params;
+  await withLifecycleTxRetry(() =>
+    db.$transaction(async (tx) => {
+      await tx.refund.updateMany({
+        where: { id: refundId, status: "pending" },
+        data: {
+          status: "needs_reconciliation",
+          message,
+          raw,
+          resolvedAt: null,
+          gatewayOutcome: "timeout",
+        },
+      });
+      if (orderId) {
+        await tx.orderEvent.create({
+          data: {
+            orderId,
+            type: "return_refund",
+            actorId,
+            actorRole: actorId ? "admin" : "system",
+            reason,
+            note: `${note} (مبلغ: ${amount.toLocaleString("fa-IR")} تومان)`,
+          },
+        });
+      }
+      /* paymentId صرفاً برای انسجام امضا؛ مواجهه تغییری نمی‌کند */
+      void paymentId;
+    })
+  );
+  structLog("error", "refund_needs_reconciliation", {
+    route: "orders/refunds",
+    refundId,
+    paymentId,
+    amount,
+    error: { message: message || "unknown gateway outcome" },
+  });
+}
+
+/* ----------------------------------------------------------------
    تطبیق بازپرداخت نامشخص — تصمیم مدیر پس از بررسی درگاه/بانک
 
-   outcome="success": بانک پول را برگرانده (از پنل بانک تأیید شد)
+   outcome="success": بانک پول را برگرانده → رزرو به «قطعی» منتقل
    outcome="failed" : پول هرگز حرکت نکرده → رزرو آزاد می‌شود
    ---------------------------------------------------------------- */
 export async function reconcileRefund(params: {
@@ -551,6 +699,7 @@ export async function reconcileRefund(params: {
       gatewayRef,
       message: reason || "تطبیق مدیر: بانک بازپرداخت را تأیید کرد",
       actorId,
+      outcomeKind: "reconciled:success",
     });
   }
   return finalizeRefundFailure({
@@ -558,7 +707,104 @@ export async function reconcileRefund(params: {
     message: reason || "تطبیق مدیر: پول برگردانده نشده بود",
     actorId,
     auto: false,
+    outcomeKind: "reconciled:failed",
   });
+}
+
+/* ----------------------------------------------------------------
+   Recovery / Outbox Runner — بازیابی درخواست‌های معلق پس از
+   Crash/Restart؛ «بدون تماس مجدد با بانک»:
+     • pending + gatewayOutcome=success  → نهایی‌سازی موفق (idempotent)
+     • pending + gatewayOutcome=rejected → رد + آزادسازی رزرو
+     • pending + gatewayOutcome=timeout  → needs_reconciliation
+     • pending + outcome=null + سن > TTL → needs_reconciliation
+     • pending + outcome=null + تازه     → در جریان (دست نمی‌زنیم)
+   اجرا: Startup (entrypoint) + دستی ادمین + اسکریپت CLI. Idempotent.
+   ---------------------------------------------------------------- */
+export interface RefundRecoveryReport {
+  scanned: number;
+  finalized: string[];
+  released: string[];
+  markedForReconciliation: string[];
+  skippedInFlight: number;
+  errors: { refundId: string; error: string }[];
+}
+
+export async function recoverStuckRefunds(opts: { pendingTtlMs?: number } = {}): Promise<RefundRecoveryReport> {
+  const ttl = opts.pendingTtlMs ?? 15 * 60_000;
+  const report: RefundRecoveryReport = {
+    scanned: 0,
+    finalized: [],
+    released: [],
+    markedForReconciliation: [],
+    skippedInFlight: 0,
+    errors: [],
+  };
+
+  const pendingRows = await db.refund.findMany({ where: { status: "pending" } });
+  report.scanned = pendingRows.length;
+
+  for (const row of pendingRows) {
+    try {
+      if (row.gatewayOutcome === "success") {
+        await finalizeRefundSuccess({
+          refundId: row.id,
+          gatewayRef: row.gatewayRef,
+          message: "بازیابی خودکار پس از Crash/Restart: درگاه پیش‌تر موفق را تأیید کرده بود",
+          actorId: null,
+          outcomeKind: "success",
+        });
+        report.finalized.push(row.id);
+      } else if (row.gatewayOutcome === "rejected") {
+        await finalizeRefundFailure({
+          refundId: row.id,
+          message: "بازیابی خودکار پس از Crash/Restart: درگاه پیش‌تر رد صریح داده بود",
+          actorId: null,
+          auto: true,
+          outcomeKind: "rejected",
+        });
+        report.released.push(row.id);
+      } else if (
+        row.gatewayOutcome === "timeout" ||
+        (row.gatewayOutcome == null && Date.now() - row.createdAt.getTime() > ttl)
+      ) {
+        const payment = await db.payment.findUnique({
+          where: { id: row.paymentId },
+          select: { orderId: true },
+        });
+        await markRefundForReconciliation({
+          refundId: row.id,
+          paymentId: row.paymentId,
+          amount: row.amount,
+          orderId: payment?.orderId ?? null,
+          message: row.gatewayOutcome === "timeout"
+            ? "بازیابی: پاسخ درگاه timeout بود — تعیین تکلیف با تطبیق مدیر"
+            : "بازیابی: نتیجه درگاه ثبت نشده و TTL گذشت — تعیین تکلیف با تطبیق مدیر",
+          note: "بازیابی خودکار درخواست معلق",
+          reason: "Recovery درخواست نامشخص درگاه",
+          actorId: null,
+        });
+        report.markedForReconciliation.push(row.id);
+      } else {
+        /* تازه و بدون نتیجه — احتمالاً در جریان؛ دست نمی‌زنیم */
+        report.skippedInFlight++;
+      }
+    } catch (e: any) {
+      report.errors.push({ refundId: row.id, error: String(e?.message || e).slice(0, 300) });
+    }
+  }
+
+  structLog(report.errors.length ? "error" : "info", "refund_recovery_finished", {
+    route: "orders/refunds",
+    scanned: report.scanned,
+    finalized: report.finalized.length,
+    released: report.released.length,
+    markedForReconciliation: report.markedForReconciliation.length,
+    skippedInFlight: report.skippedInFlight,
+    errors: report.errors.length,
+  });
+
+  return report;
 }
 
 /** لیست دفتر بازپرداخت یک پرداخت (UI/گزارش ادمین) */
@@ -575,6 +821,7 @@ export async function listPaymentRefunds(paymentId: string) {
     idemKey: r.idemKey,
     gateway: r.gateway,
     gatewayRef: r.gatewayRef,
+    gatewayOutcome: r.gatewayOutcome,
     actorId: r.actorId,
     reason: r.reason,
     message: r.message,

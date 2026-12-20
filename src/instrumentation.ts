@@ -30,6 +30,26 @@ export async function register() {
     if (!process.env.WS_INTERNAL_SECRET) {
       problems.push("WS_INTERNAL_SECRET is required — با دستور «openssl rand -hex 24» بسازید و در .env قرار دهید");
     }
+    /* فاز ۷ — کلید رمزنگاری مستقل در Production اجباری است:
+       JWT_SECRET دیگر جایگزین دائمی کلید رمزنگاری نیست */
+    if (process.env.NODE_ENV === "production") {
+      const encKey = (process.env.ENCRYPTION_KEY || "").trim();
+      if (!encKey) {
+        problems.push(
+          "ENCRYPTION_KEY is required در Production — کلید مستقل رمزنگاری credentials درگاه‌ها " +
+            "(openssl rand -hex 32). نصب‌های قدیمی: ENCRYPTION_KEY جدید را تنظیم و «bun scripts/migrate-secrets.ts» " +
+            "را اجرا کنید تا داده‌های رمزشده با کلید مشتق JWT_SECRET حفظ و منتقل شوند (مستند: docs/BACKUP.md)",
+        );
+      } else {
+        try {
+          const { encryptionKeyDiagnostics } = await import("@/lib/crypto/secretBox");
+          const diag = encryptionKeyDiagnostics();
+          if (!diag.ok) problems.push(`ENCRYPTION_KEY نامعتبر است: ${diag.message}`);
+        } catch (e: any) {
+          problems.push(`ENCRYPTION_KEY نامعتبر است: ${String(e?.message || e).split("\n")[0]}`);
+        }
+      }
+    }
     if (problems.length > 0) {
       console.error(
         "\n" +
