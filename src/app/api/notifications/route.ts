@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    صف اعلان‌های کاربر — هویت فقط از JWT (Phase 1.6)
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       unread,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/notifications", e);
     return NextResponse.json({ notifications: [], unread: 0 });
   }
 }
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/notifications", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }

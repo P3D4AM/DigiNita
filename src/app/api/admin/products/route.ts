@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized, serializeProduct } from "@/lib/adminAuth";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { logRouteError } from "@/lib/logger";
 
 /** GET /api/admin/products — search / filter / sort / paginate */
 export async function GET(req: NextRequest) {
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
       pages: Math.ceil(total / perPage) || 1,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/products", e);
     return NextResponse.json({ error: "خطا در دریافت محصولات" }, { status: 500 });
   }
 }
@@ -141,7 +142,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ product: serializeProduct(product) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/products", e);
     return NextResponse.json({ error: "خطا در ایجاد محصول" }, { status: 500 });
   }
 }
@@ -202,7 +203,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ product: serializeProduct(product) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/products", e);
     return NextResponse.json({ error: "خطا در ویرایش محصول" }, { status: 500 });
   }
 }
@@ -227,7 +228,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/products", e);
     return NextResponse.json({ error: "خطا در حذف محصول" }, { status: 500 });
   }
 }

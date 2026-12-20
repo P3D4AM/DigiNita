@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    GET /api/posts/[slug] — نوشته کامل + مرتبط‌ها + نظرات تأییدشده
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/posts/[slug]", e);
     return NextResponse.json({ error: "خطا در دریافت نوشته" }, { status: 500 });
   }
 }

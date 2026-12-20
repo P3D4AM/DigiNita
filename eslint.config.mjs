@@ -23,6 +23,18 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "react/display-name": "off",
     "react/prop-types": "off",
     "react-compiler/react-compiler": "off",
+
+    /* ─── قوانین توصیه‌ای React Compiler (eslint-config-next ≥16.5) ───
+       این سه قانون «سبک نوشتاری» کامپایلر Reactاند، نه خطای درستی/امنیتی؛
+       الگوی فعلی بارگذاری داده در effect (fetch → setState) در کل پنل ادمین
+       (~۵۰ نقطه) استفاده می‌شود و رفتارش توسط تست‌های فاز ۷/۸ تأیید شده است.
+       بازنویسی یک‌جای همه نقاط در فاز سخت‌سازی = تغییر گسترده و ری‌سک
+       برگشت‌ناپذیر در صفحه‌ساز/پنل (خلاف اهداف مرحله). سطح: warn —
+       دیده می‌شوند ولی Build/CI را قرمز نمی‌کنند. پاک‌سازی تدریجی: آیتم
+       پس‌انداز فنی (tech-debt) مستند در گزارش مرحله ۴. */
+    "react-hooks/set-state-in-effect": "warn",
+    "react-hooks/preserve-manual-memoization": "warn",
+    "react-hooks/refs": "warn",
     
     // Next.js rules
     "@next/next/no-img-element": "off",

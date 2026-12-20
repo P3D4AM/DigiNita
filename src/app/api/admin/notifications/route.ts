@@ -4,6 +4,7 @@ import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import {
   getSmsSettings, saveSmsSettings, SMS_PROVIDERS, sendSms, type SmsSettings,
 } from "@/lib/sms";
+import { logRouteError } from "@/lib/logger";
 import {
   getEmailSettings, saveEmailSettings, getTemplates, saveTemplates,
   sendEmail, sendTemplateEmail, wrapEmailHtml,
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
       users,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/notifications", e);
     return NextResponse.json({ error: "خطا در دریافت تنظیمات اطلاع‌رسانی" }, { status: 500 });
   }
 }
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "عملیات نامعتبر است" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/notifications", e);
     return NextResponse.json({ error: "خطا در ارسال" }, { status: 500 });
   }
 }
@@ -217,7 +218,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/notifications", e);
     return NextResponse.json({ error: "خطا در ذخیره تنظیمات" }, { status: 500 });
   }
 }

@@ -136,7 +136,7 @@ export function MediaModule() {
     <div className="space-y-5">
       <ModuleHeader
         title="کتابخانه تصاویر"
-        subtitle="همه تصاویر سایت و محصولات در یک‌جا — افزودن، حذف و انتخاب آسان"
+        description="همه تصاویر سایت و محصولات در یک‌جا — افزودن، حذف و انتخاب آسان"
       />
 
       {/* KPI */}

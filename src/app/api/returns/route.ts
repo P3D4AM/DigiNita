@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
 import { pushNotification } from "@/lib/notify";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    سیستم مرجوعی سفارش — سمت کاربر (هویت فقط از JWT — Phase 1.6)
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ returns: returns.map(serialize) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/returns", e);
     return NextResponse.json({ returns: [] });
   }
 }
@@ -169,7 +170,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ return: serialize(created) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/returns", e);
     return NextResponse.json({ error: "خطا در ثبت درخواست مرجوعی" }, { status: 500 });
   }
 }

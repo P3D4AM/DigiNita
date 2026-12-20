@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== مدیریت کیف پول کاربران (ادمین) ===== */
 
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
       transactions: txs.map(serializeTx),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/wallet", e);
     return NextResponse.json({ error: "خطا در دریافت داده‌های کیف پول" }, { status: 500 });
   }
 }
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ transaction: serializeTx(tx) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/wallet", e);
     return NextResponse.json({ error: "خطا در تغییر موجودی" }, { status: 500 });
   }
 }

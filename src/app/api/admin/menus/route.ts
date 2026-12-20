@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { revalidateMenus } from "@/lib/ssr/revalidate";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت منوهای داینامیک (ادمین)
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/menus", e);
     return NextResponse.json({ error: "خطا در دریافت منوها" }, { status: 500 });
   }
 }
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/menus", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }
@@ -153,7 +154,7 @@ export async function DELETE(req: NextRequest) {
     revalidateMenus();
     return NextResponse.json({ ok: true, message: `منوی «${m.label}» حذف شد` });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/menus", e);
     return NextResponse.json({ error: "خطا در حذف" }, { status: 500 });
   }
 }

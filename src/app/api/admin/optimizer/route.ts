@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { OPTIMIZER_TASKS } from "@/lib/optimizer";
 import { ensureJobsSeeded, executeJob } from "@/lib/cron";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    پلاگین بهینه‌سازی و کرون‌جاب (ادمین)
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
       tasks: Object.entries(OPTIMIZER_TASKS).map(([key, t]) => ({ key, title: t.title })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/optimizer", e);
     return NextResponse.json({ error: "خطا در دریافت وضعیت بهینه‌سازی" }, { status: 500 });
   }
 }
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/optimizer", e);
     return NextResponse.json({ error: "خطا در اجرای درخواست" }, { status: 500 });
   }
 }

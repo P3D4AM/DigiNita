@@ -61,3 +61,4 @@ db/custom.db-shm
 db/custom.db-wal
 backups/
 tool-results/
+server.out

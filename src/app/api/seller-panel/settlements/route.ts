@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSellerOwner, sellerUnauthorized } from "@/lib/sellerAuth";
 import { serializeSettlement } from "@/lib/settlement";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    پنل فروشندگان — تسویه حساب و صورت‌حساب کمیسیون
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel/settlements", e);
     return NextResponse.json({ error: "خطا در دریافت تسویه‌ها" }, { status: 500 });
   }
 }

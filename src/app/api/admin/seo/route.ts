@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { htmlToText } from "@/lib/seo-analyzer";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    ماژول سئو (سبک Yoast) — سمت ادمین
@@ -156,7 +157,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/seo", e);
     return NextResponse.json({ error: "خطا در دریافت داده‌های سئو" }, { status: 500 });
   }
 }
@@ -185,7 +186,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, message: "تنظیمات سئو ذخیره شد" });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/seo", e);
     return NextResponse.json({ error: "خطا در ذخیره تنظیمات" }, { status: 500 });
   }
 }
@@ -215,7 +216,7 @@ export async function PUT(req: NextRequest) {
     }
     return NextResponse.json({ error: "نوع محتوا نامعتبر است" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/seo", e);
     return NextResponse.json({ error: "خطا در ذخیره سئوی محتوا" }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { awardXp, awardPoints, awardSpins, checkBadges } from "@/lib/gamify";
 import { LOYALTY_TIERS } from "@/lib/loyalty";
 import { levelOf } from "@/lib/levels";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== پنل مدیریت گیمیفیکیشن =====
    GET  → ماموریت‌ها + نشان‌ها + جوایز گردونه + آمار + کاربران برتر
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/gamification", e);
     return NextResponse.json({ error: "خطا در دریافت داده‌های گیمیفیکیشن" }, { status: 500 });
   }
 }
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/gamification", e);
     return NextResponse.json({ error: "خطا در عملیات گیمیفیکیشن" }, { status: 500 });
   }
 }

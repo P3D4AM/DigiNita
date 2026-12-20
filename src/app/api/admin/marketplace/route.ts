@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { revalidateSeller } from "@/lib/ssr/revalidate";
 import { notifySellerRequest } from "@/lib/notify";
 import { computeSettlement, nextInvoiceNo, serializeSettlement } from "@/lib/settlement";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت فروشندگان (ادمین) — نسخه پیشرفته
@@ -30,8 +32,18 @@ function slugify(name: string): string {
   return base || `seller-${Date.now().toString(36)}`;
 }
 
-/** فروش هر فروشنده از ردیف‌های نرمال OrderItem (Phase 4.4) */
-async function sellerSales(sellerId?: string) {
+/** اطلاعات یک سفارش داخل سبد فروش فروشنده */
+type SellerOrderInfo = {
+  order: { id: string; userId: string; payable: number; status: string; createdAt: Date; address: string };
+  gross: number;
+  items: { qty: number }[];
+  date: string;
+};
+type SellerSales = { gross: number; orders: Map<string, SellerOrderInfo> };
+
+async function sellerSales(): Promise<Map<string, SellerSales>>;
+async function sellerSales(sellerId: string): Promise<SellerSales>;
+async function sellerSales(sellerId?: string): Promise<Map<string, SellerSales> | SellerSales> {
   const rows = await db.orderItem.findMany({
     where: {
       ...(sellerId ? { sellerId } : { sellerId: { not: null } }),
@@ -41,18 +53,18 @@ async function sellerSales(sellerId?: string) {
       order: { select: { id: true, userId: true, payable: true, status: true, createdAt: true, address: true } },
     },
   });
-  const map = new Map<string, { gross: number; orders: Map<string, { order: any; gross: number; items: any[]; date: string }> }>();
+  const map = new Map<string, SellerSales>();
   for (const it of rows) {
     if (!it.sellerId) continue;
-    const bucket = map.get(it.sellerId) || { gross: 0, orders: new Map() };
+    const bucket = map.get(it.sellerId) || { gross: 0, orders: new Map<string, SellerOrderInfo>() };
     bucket.gross += it.total;
-    const cur = bucket.orders.get(it.orderId) || { order: it.order, gross: 0, items: [], date: it.order.createdAt.toISOString() };
+    const cur = bucket.orders.get(it.orderId) || { order: it.order, gross: 0, items: [] as { qty: number }[], date: it.order.createdAt.toISOString() };
     cur.gross += it.total;
     cur.items.push({ qty: it.qty });
     bucket.orders.set(it.orderId, cur);
     map.set(it.sellerId, bucket);
   }
-  if (sellerId) return map.get(sellerId) || { gross: 0, orders: new Map() };
+  if (sellerId) return map.get(sellerId) || { gross: 0, orders: new Map<string, SellerOrderInfo>() };
   return map;
 }
 
@@ -187,7 +199,7 @@ export async function GET(req: NextRequest) {
               status: info.order.status,
               payable: info.order.payable,
               sellerGross: info.gross,
-              itemsCount: info.items.reduce((a: number, b: any) => a + (Number(b.qty) || 1), 0),
+              itemsCount: info.items.reduce((a, b) => a + (Number(b.qty) || 1), 0),
               buyerName: buyer?.name || "—",
               buyerPhone: buyer?.phone || "",
               receiver: addr.receiver || "",
@@ -239,7 +251,7 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/marketplace", e);
     return NextResponse.json({ error: "خطا در دریافت اطلاعات فروشندگان" }, { status: 500 });
   }
 }
@@ -260,7 +272,8 @@ export async function POST(req: NextRequest) {
       } = body;
       if (!name?.trim()) return NextResponse.json({ error: "نام فروشگاه الزامی است" }, { status: 400 });
 
-      const data: Record<string, unknown> = {
+      /* فیلدهای عددی/رشته‌ای اعتبارسنجی و clamp شده‌اند — شکل ورودی Prisma seller */
+      const data: Omit<Prisma.SellerCreateInput, "slug" | "ownerId"> = {
         name: name.trim().slice(0, 60),
         logo: logo?.trim() || "🏬",
         color: color?.trim() || "#ef4056",
@@ -298,7 +311,7 @@ export async function POST(req: NextRequest) {
       let slug = slugify(data.name as string);
       const dup = await db.seller.findUnique({ where: { slug } });
       if (dup) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
-      const created = await db.seller.create({ data: { ...data, slug } as any });
+      const created = await db.seller.create({ data: { ...data, slug } });
       revalidateSeller(slug);
       return NextResponse.json({ ok: true, id: created.id, message: `فروشنده «${data.name}» ساخته شد` });
     }
@@ -554,8 +567,8 @@ export async function POST(req: NextRequest) {
           sellerId: s.sellerId,
           sellerName: s.seller.name,
           grossSales: s.grossSales,
-          commission: s.commission,
-          refunds: s.refunds,
+          commission: s.commissionAmount,
+          refunds: s.refundAmount,
           netPayout: s.netPayout,
         }).catch(() => {});
       }
@@ -577,7 +590,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/marketplace", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }

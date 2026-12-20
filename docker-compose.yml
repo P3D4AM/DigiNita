@@ -30,8 +30,20 @@ services:
       # از .env کنار compose خوانده می‌شود — بالاتر از .env داخل ایمیج اولویت دارد
       JWT_SECRET: ${JWT_SECRET:?در فایل .env کلید JWT_SECRET لازم است}
       WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?در فایل .env کلید WS_INTERNAL_SECRET لازم است}
+      # کلید رمزنگاری credentials درگاه‌ها (AES-256-GCM).
+      # اختیاری: بدون آن به JWT_SECRET برمی‌گردد (فاز ۱)؛ برای جداسازی کلیدها توصیه می‌شود.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       # آدرس سرویس Realtime داخل شبکه داکر (پورت داخلی ۳۰۰۴)
       WS_INTERNAL_URL: http://realtime:3004
+      # ⚠ پشت Reverse Proxy (Caddy/Nginx) قرار دهید و CIDR آن را اینجا بدهید
+      # تا IP واقعی کاربر از X-Forwarded-For خوانده شود (Rate Limit/IP-based).
+      # مثال برای Caddy همین‌جا روی هاست: TRUSTED_PROXIES=127.0.0.1/32
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # چندنمونه‌ای (scale>1): Rate Limit حافظه‌ای درون‌پروسه‌ای است و بین
+      # نمونه‌ها تقسیم نمی‌شود؛ برای اجرای چندنمونه‌ای REDIS_URL بدهید
+      # (بک‌اند Redis پیاده‌سازی شده — src/lib/rateLimit.ts) یا ترجیحاً
+      # تک‌نمونه با replica فقط برای خواندن اجرا کنید.
+      REDIS_URL: ${REDIS_URL:-}
       # ساخت مدیر اختیاری با Secret — خالی = هیچ مدیری ساخته نمی‌شود
       ADMIN_PHONE: ${ADMIN_PHONE:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -62,10 +74,19 @@ services:
     container_name: digistore-realtime
     restart: unless-stopped
     ports:
-      - "3003:3003"
+      # فقط loopback هاست — WebSocket از طریق Reverse Proxy هاست (مثل Caddy
+      # با فایل Caddyfile این پروژه: localhost:3003) سرو می‌شود؛ پورت عمومی
+      # مستقیم روی اینترنت باز نیست (الزام Phase 4).
+      - "127.0.0.1:3003:3003"
     environment:
       JWT_SECRET: ${JWT_SECRET:?}
       WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?}
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e \"fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
 
 volumes:
   digistore-data:

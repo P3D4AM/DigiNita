@@ -23,6 +23,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import crypto from "node:crypto";
+import { Database } from "bun:sqlite";
 
 const ROOT = process.cwd();
 const WORK = mkdtempSync(join(tmpdir(), "digi-mig-"));
@@ -47,7 +48,6 @@ const runOk = (cmd: string, args: string[], env: Record<string, string> = {}) =>
 };
 
 const sqlite = (file: string, sql: string, readonly = false) => {
-  const { Database } = require("bun:sqlite");
   const db = readonly ? new Database(file, { readonly: true }) : new Database(file);
   try {
     return db.query(sql).get();
@@ -56,7 +56,6 @@ const sqlite = (file: string, sql: string, readonly = false) => {
   }
 };
 const sqliteAll = (file: string, sql: string) => {
-  const { Database } = require("bun:sqlite");
   const db = new Database(file, { readonly: true });
   try {
     return db.query(sql).all();
@@ -80,7 +79,6 @@ try {
 
 /* درج داده واقعی در دیتابیس قدیمی — مطابق ستون‌های نسخه اولیه */
 function seedLegacyData(file: string) {
-  const { Database } = require("bun:sqlite");
   const db = new Database(file);
   db.exec("PRAGMA foreign_keys=ON;");
   db.exec(`INSERT INTO User (id, phone, password, role, walletBalance, createdAt) VALUES
@@ -105,7 +103,6 @@ function seedLegacyData(file: string) {
 
 /* داده سازگار برای Backup (شماره‌ها با دفتر کل هم‌خوان) */
 function seedBackupData(file: string) {
-  const { Database } = require("bun:sqlite");
   const db = new Database(file);
   db.exec(`INSERT INTO User (id, phone, password, role, walletBalance) VALUES
     ("u1","09121110000","$argon2id$hash","admin",0),
@@ -224,7 +221,6 @@ describe("T4 — شکست Migration = توقف", () => {
       DATABASE_URL: `file:${db}`,
     });
     /* حذف تاریخچه‌ی 1_finance_ledger تا دوباره pending شود */
-    const { Database } = require("bun:sqlite");
     {
       const d = new Database(db);
       d.exec("DELETE FROM _prisma_migrations WHERE migration_name='1_finance_ledger'");
@@ -269,7 +265,6 @@ describe("T4 — شکست Migration = توقف", () => {
     runOk("./node_modules/.bin/prisma", ["migrate", "deploy", "--schema", "prisma/schema.prisma"], {
       DATABASE_URL: `file:${db}`,
     });
-    const { Database } = require("bun:sqlite");
     {
       const d = new Database(db);
       d.exec("DELETE FROM _prisma_migrations");
@@ -344,7 +339,6 @@ describe("T5 — جلوگیری از Migration/db push مخرب", () => {
   test("runner دیتابیس LEGACY ناشناخته را رد می‌کند (بدون هیچ عملی)", () => {
     const db = join(WORK, "unknown.db");
     /* دیتابیس فقط با جدول‌های بی‌ربط — با هیچ امضایی مطابقت ندارد */
-    const { Database } = require("bun:sqlite");
     const d = new Database(db);
     d.exec('CREATE TABLE "Something" (id TEXT PRIMARY KEY); INSERT INTO "Something" VALUES ("x");');
     d.close();
@@ -480,8 +474,8 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
         runOk("bash", ["-c", `command -v psql || [ -x "${join(PG_BIN_DIR, "psql")}" ]`]);
         const psql = PG_BIN_DIR ? join(PG_BIN_DIR, "psql") : "psql";
         const conn = new URL(PG_URL);
-        const env: Record<string, string> = {
-          ...(process.env as Record<string, string>),
+        const env: NodeJS.ProcessEnv = {
+          ...process.env,
           PGHOST: conn.hostname,
           PGPORT: conn.port,
           PGUSER: decodeURIComponent(conn.username || "postgres"),
@@ -500,8 +494,8 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
     const psql = PG_BIN_DIR ? join(PG_BIN_DIR, "psql") : "psql";
     const conn = new URL(PG_URL);
     const pgEnv = () => {
-      const env: Record<string, string> = {
-        ...(process.env as Record<string, string>),
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
         PGHOST: conn.hostname,
         PGPORT: conn.port,
         PGUSER: decodeURIComponent(conn.username || "postgres"),

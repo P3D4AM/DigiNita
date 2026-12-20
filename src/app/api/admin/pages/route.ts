@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { revalidateHome } from "@/lib/ssr/revalidate";
 import { SYSTEM_PAGES, SYSTEM_PAGE_MAP, isSystemSlug } from "@/components/digistore/builder/systemPages";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    صفحه‌ساز v2 (ادمین) — /api/admin/pages
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
     const pages = await db.page.findMany({ orderBy: { updatedAt: "desc" } });
     return NextResponse.json({ pages: pages.map(serialize) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/pages", e);
     return NextResponse.json({ error: "خطا در دریافت صفحات" }, { status: 500 });
   }
 }
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, page: serialize(page), message: "صفحه ساخته شد" });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/pages", e);
     return NextResponse.json({ error: "خطا در ساخت صفحه" }, { status: 500 });
   }
 }
@@ -187,7 +188,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ ok: true, page: serialize(updated), message: "ذخیره شد" });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/pages", e);
     return NextResponse.json({ error: "خطا در ذخیره صفحه" }, { status: 500 });
   }
 }
@@ -219,7 +220,7 @@ export async function DELETE(req: NextRequest) {
       message: slug === "home" ? "خانه به چیدمان پیش‌فرض بازگشت" : "صفحه حذف شد",
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/pages", e);
     return NextResponse.json({ error: "خطا در حذف صفحه" }, { status: 500 });
   }
 }

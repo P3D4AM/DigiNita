@@ -50,8 +50,8 @@ export function Header({ categories }: { categories: Category[] }) {
 
   useEffect(() => {
     if (!user?.id) return;
-    fetchChats(user.id);
-    const t = setInterval(() => fetchChats(user.id), 15000);
+    fetchChats();
+    const t = setInterval(() => fetchChats(), 15000);
     return () => clearInterval(t);
   }, [user?.id, fetchChats]);
   const { theme, setTheme } = useTheme();

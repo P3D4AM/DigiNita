@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { logRouteError } from "@/lib/logger";
 
 /**
  * POST /api/coupons — validate a discount code against a payable amount.
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/coupons", e);
     return NextResponse.json({ error: "خطا در بررسی کد تخفیف" }, { status: 500 });
   }
 }

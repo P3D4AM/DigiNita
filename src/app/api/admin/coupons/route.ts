@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { logRouteError } from "@/lib/logger";
 
 /**
  * /api/admin/coupons — discount code management module
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/coupons", e);
     return Response.json({ error: "خطا در دریافت کدهای تخفیف" }, { status: 500 });
   }
 }
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
     });
     return Response.json({ coupon });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/coupons", e);
     return Response.json({ error: "ایجاد کد تخفیف ناموفق بود" }, { status: 500 });
   }
 }
@@ -111,7 +112,7 @@ export async function PATCH(req: NextRequest) {
     const coupon = await db.coupon.update({ where: { id }, data });
     return Response.json({ coupon });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/coupons", e);
     return Response.json({ error: "ویرایش کد تخفیف ناموفق بود" }, { status: 500 });
   }
 }
@@ -125,7 +126,7 @@ export async function DELETE(req: NextRequest) {
     await db.coupon.delete({ where: { id } });
     return Response.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/coupons", e);
     return Response.json({ error: "حذف کد تخفیف ناموفق بود" }, { status: 500 });
   }
 }

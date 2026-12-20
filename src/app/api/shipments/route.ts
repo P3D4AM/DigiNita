@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { CARRIERS, SHIPPING_METHODS } from "@/lib/shipping";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
 import { verifyApiKey } from "@/lib/authGuards";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    حمل و نقل — سمت کاربر (هویت فقط از JWT — Phase 1.6)
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ shipments: shipments.map(serialize) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/shipments", e);
     return NextResponse.json({ shipments: [] });
   }
 }

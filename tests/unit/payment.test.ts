@@ -131,7 +131,7 @@ describe("هسته simulated درگاه‌ها (بدون شبکه)", () => {
     expect(create.ok).toBe(true);
     expect(create.authority).toBeTruthy();
 
-    const verify = await gw.verifyPayment({ authority: create.authority!, amount: 250_000 });
+    const verify = await gw.verifyPayment({ authority: create.authority!, amount: 250_000, orderId: null });
     expect(verify.ok).toBe(true);
   });
 });

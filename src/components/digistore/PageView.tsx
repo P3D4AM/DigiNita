@@ -14,7 +14,7 @@ import { useBuilderData } from "./builder/data";
 
 export function PageView({ slug }: { slug: string }) {
   /* state اولیه loading — ریست با key=slug از والد (remount) */
-  const [page, setPage] = useState<{ doc: PageDoc | null; title: string } | "loading" | "404">("loading");
+  const [page, setPage] = useState<{ doc: PageDoc; title: string } | "loading" | "404">("loading");
   const ctx = useBuilderData(true);
 
   useEffect(() => {

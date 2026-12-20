@@ -109,7 +109,7 @@ export default async function PostPage({ params }: PageProps) {
             <header className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 {post.category && (
-                  <span className="px-2.5 py-1 rounded-md text-[12px] font-bold text-white" style={{ background: post.category.color }}>
+                  <span className="px-2.5 py-1 rounded-md text-[12px] font-bold text-white" style={{ background: post.category.color || undefined }}>
                     {post.category.icon} {post.category.title}
                   </span>
                 )}

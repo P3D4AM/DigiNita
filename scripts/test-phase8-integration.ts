@@ -332,10 +332,10 @@ async function main() {
   check("12. Refund: ردیف دفتر کل ثبت شد", !!refundTx && refundTx.amount === 22_500_000);
 
   /* دفتر کل با مانده سازگار است */
-  const led = await db.$queryRawUnsafe(
+  const led = await db.$queryRawUnsafe<{ c: number | bigint }[]>(
     `SELECT COUNT(*) AS c FROM "User" u WHERE u.id = '${userId}' AND u.walletBalance <> COALESCE((SELECT SUM(amount) FROM "WalletTransaction" w WHERE w.userId = u.id), 0)`
-  ) as any[];
-  check("12. Refund: دفتر کل = مانده (نامغیورت مالی)", Number(led[0]?.c ?? led?.c ?? 1) === 0);
+  );
+  check("12. Refund: دفتر کل = مانده (نامغیورت مالی)", Number(led[0]?.c ?? 1) === 0);
 
   /* ==================================================================
      جمع‌بندی

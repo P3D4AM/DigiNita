@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { revalidatePost } from "@/lib/ssr/revalidate";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت بلاگ (ادمین) — /api/admin/blog
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest) {
       settings: settingsRow ? JSON.parse(settingsRow.value) : { blogTitle: "مجله دیجی‌استور", postsPerPage: 12, showOnHome: true },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/blog", e);
     return NextResponse.json({ error: "خطا در دریافت داده‌های بلاگ" }, { status: 500 });
   }
 }
@@ -274,7 +275,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "عملیات ناشناخته" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/blog", e);
     return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
   }
 }

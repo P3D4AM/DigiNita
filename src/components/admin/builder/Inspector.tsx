@@ -59,9 +59,10 @@ export function Inspector(p: InspectorProps) {
     );
   }
 
-  const isWidget = p.sel.kind === "widget";
-  const meta = isWidget ? WIDGET_MAP[p.sel.node.type] : null;
-  const node = p.sel.node;
+  const sel = p.sel;
+  const isWidget = sel.kind === "widget";
+  const meta = isWidget ? WIDGET_MAP[sel.node.type] : null;
+  const node = sel.node;
   const style = node.style || {};
   const overrides = node.overrides || {};
   const activeStyle: Partial<NodeStyle> =
@@ -72,9 +73,9 @@ export function Inspector(p: InspectorProps) {
       {/* هدر */}
       <div className="rounded-2xl border border-border bg-card p-3">
         <div className="text-xs font-extrabold mb-0.5">
-          {isWidget ? meta?.title || node.type : p.sel.kind === "section" ? "سکشن" : "ستون"}
+          {isWidget ? meta?.title || sel.node.type : sel.kind === "section" ? "سکشن" : "ستون"}
         </div>
-        <div className="text-[10px] text-muted-foreground">{isWidget ? meta?.description : p.sel.kind === "section" ? "ظرف ستون‌ها" : "ظرف ویجت‌ها"}</div>
+        <div className="text-[10px] text-muted-foreground">{isWidget ? meta?.description : sel.kind === "section" ? "ظرف ستون‌ها" : "ظرف ویجت‌ها"}</div>
       </div>
 
       {/* تب‌ها */}
@@ -97,7 +98,7 @@ export function Inspector(p: InspectorProps) {
             )}
             {meta.schema.map((f) => (
               <FieldCard key={f.key} label={f.label} hint={f.hint}>
-                <FieldRenderer field={f} value={p.sel!.kind === "widget" ? p.sel.node.props[f.key] : undefined} ctx={p.ctx}
+                <FieldRenderer field={f} value={sel.kind === "widget" ? sel.node.props[f.key] : undefined} ctx={p.ctx}
                   onChange={(v) => p.onProps({ [f.key]: v })} />
               </FieldCard>
             ))}
@@ -254,16 +255,16 @@ export function Inspector(p: InspectorProps) {
             {isWidget && (
               <>
                 <FieldCard label="کلاس CSS اضافه">
-                  <Input dir="ltr" value={node.customClass || ""} onChange={(e) => p.onMeta({ customClass: e.target.value } as any)} className="h-8 text-[11px]" placeholder="my-class" />
+                  <Input dir="ltr" value={sel.node.customClass || ""} onChange={(e) => p.onMeta({ customClass: e.target.value } as any)} className="h-8 text-[11px]" placeholder="my-class" />
                 </FieldCard>
                 <FieldCard label="شناسه لنگر (anchor)" hint="برای لینک #بخش از منوها">
-                  <Input dir="ltr" value={node.anchor || ""} onChange={(e) => p.onMeta({ anchor: e.target.value } as any)} className="h-8 text-[11px]" placeholder="about-section" />
+                  <Input dir="ltr" value={sel.node.anchor || ""} onChange={(e) => p.onMeta({ anchor: e.target.value } as any)} className="h-8 text-[11px]" placeholder="about-section" />
                 </FieldCard>
               </>
             )}
-            {p.sel.kind === "column" && (
+            {sel.kind === "column" && (
               <FieldCard label="عرض ستون (از ۱۲)">
-                <Select value={String(p.sel.node.span)} onValueChange={(v) => p.onColumnSpan(Number(v))}>
+                <Select value={String(sel.node.span)} onValueChange={(v) => p.onColumnSpan(Number(v))}>
                   <SelectTrigger className="h-8 text-[11px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {[3, 4, 6, 8, 9, 12].map((n) => (
@@ -273,9 +274,9 @@ export function Inspector(p: InspectorProps) {
                 </Select>
               </FieldCard>
             )}
-            {p.sel.kind === "section" && (
+            {sel.kind === "section" && (
               <FieldCard label="عرض محتوا">
-                <Select value={p.sel.node.width || "boxed"} onValueChange={(v) => p.onSectionWidth(v as any, p.sel!.kind === "section" ? p.sel.node.boxedMax || "1320px" : "1320px")}>
+                <Select value={sel.node.width || "boxed"} onValueChange={(v) => p.onSectionWidth(v as any, sel.kind === "section" ? sel.node.boxedMax || "1320px" : "1320px")}>
                   <SelectTrigger className="h-8 text-[11px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="boxed">جعبه‌ای (۱۳۲۰px)</SelectItem>

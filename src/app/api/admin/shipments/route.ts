@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { CARRIERS, generateTrackingCode, shipmentStatusInfo, getShippingMethod } from "@/lib/shipping";
 import { notifyShipmentStatus } from "@/lib/notify";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت حمل و نقل (ادمین)
@@ -104,7 +105,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/shipments", e);
     return NextResponse.json({ error: "خطا در دریافت مرسوله‌ها" }, { status: 500 });
   }
 }
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
     });
     const maxPrep = prepRow?._max?.preparationDays ?? 0;
     const snap = await db.orderShippingAddress.findUnique({ where: { orderId: order.id } });
-    const province = snap?.province || (JSON.parse(order.address || "{}") as any)?.province;
+    const province = snap?.province || (JSON.parse(order.address || "{}") as { province?: string })?.province;
     const [minDays, maxDays] = province && province !== "تهران" ? method.otherDays : method.tehranDays;
     const from = new Date();
     from.setDate(from.getDate() + maxPrep + minDays);
@@ -182,7 +183,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, trackingCode: shipment.trackingCode });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/shipments", e);
     return NextResponse.json({ error: "خطا در ثبت مرسوله" }, { status: 500 });
   }
 }
@@ -228,7 +229,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ ok: true, status: updated.status, message: `وضعیت مرسوله به «${st.label}» تغییر کرد و کاربر مطلع شد` });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/shipments", e);
     return NextResponse.json({ error: "خطا در بروزرسانی مرسوله" }, { status: 500 });
   }
 }

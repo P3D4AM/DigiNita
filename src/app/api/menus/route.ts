@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    منوهای داینامیک سایت — سمت عمومی
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
       headers: { "Cache-Control": "public, max-age=120, stale-while-revalidate=600" },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/menus", e);
     return NextResponse.json({ header: [], "footer-corp": [], "footer-help": [], "footer-guide": [], mobile: [] });
   }
 }

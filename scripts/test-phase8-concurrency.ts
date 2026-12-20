@@ -209,7 +209,7 @@ async function main() {
     Array.from({ length: 10 }, () => placeOrder(users[0].token, p4.id, "cod", sameKey))
   );
   const idemOk = idemAttempts.filter((a) => a.status === 200 || a.status === 201);
-  const uniqueOrders = new Set(idemOk.map((a) => a.orderId).filter(Boolean));
+  const uniqueOrders = new Set(idemOk.map((a) => a.orderId).filter((v): v is string => Boolean(v)));
   const stock4 = await db.product.findUnique({ where: { id: p4.id }, select: { stock: true } });
 
   check("۴-الف. فقط ۱ سفارش یکتا ساخته شد", uniqueOrders.size === 1, `${uniqueOrders.size} سفارش یکتا از ${idemOk.length} پاسخ OK`);

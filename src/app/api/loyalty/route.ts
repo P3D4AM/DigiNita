@@ -5,6 +5,7 @@ import {
   getLoyaltyRules, tierOf, nextTierOf, LOYALTY_TIERS, EARN_CATALOG,
 } from "@/lib/loyalty";
 import { levelOf, ensureReferralCode } from "@/lib/gamify";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== باشگاه مشتریان (سیستم امتیاز Loyalty) ===== */
 
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
       transactions: txs.map(serializeTx),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/loyalty", e);
     return NextResponse.json({ error: "خطا در دریافت باشگاه مشتریان" }, { status: 500 });
   }
 }

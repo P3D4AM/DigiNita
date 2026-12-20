@@ -1,12 +1,41 @@
-import { db } from "@/lib/db";
+import type { Product, Category, BlogCategory, Comment, Question, Poll, Post, Seller } from "@prisma/client";
 
 /* ================================================================
    سریالایزرهای مشترک سمت سرور — همان شکل پاسخ API عمومی،
    تا کامپوننت‌های موجود (ProductCard و…) بدون تغییر کار کنند.
    (Phase 5.3 — صفحات سئو مستقیم از Prisma می‌خوانند، نه API)
+   Phase 4: تایپ دقیق Prisma برای ورودی و خروجی — بدون any
    ================================================================ */
 
-export function serializeProduct(p: any, category?: any) {
+/** JSON.parse امن برای فیلدهای JSON ذخیره‌شده در DB (خارجی/نامعتبر → fallback) */
+function parseJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+const EMPTY_ARRAY: readonly never[] = [];
+
+/* ---------- اشکال داده‌ی فیلدهای JSON محصول/نظر ---------- */
+export interface ProductSpec {
+  key: string;
+  value: string;
+}
+export interface ProductColor {
+  name: string;
+  hex: string;
+}
+export interface SerializedCommentUser {
+  name: string;
+}
+
+export function serializeProduct(
+  p: Product & { seller?: Pick<Seller, "name" | "isMarketplace" | "active"> | null },
+  category?: Category | null,
+) {
   return {
     id: p.id,
     title: p.title,
@@ -21,9 +50,9 @@ export function serializeProduct(p: any, category?: any) {
     stock: p.stock,
     sold: p.sold,
     viewed: p.viewed,
-    images: JSON.parse(p.images || "[]"),
-    colors: p.colors ? JSON.parse(p.colors) : [],
-    specs: p.specs ? JSON.parse(p.specs) : [],
+    images: parseJson<string[]>(p.images, [...EMPTY_ARRAY]),
+    colors: parseJson<ProductColor[]>(p.colors, [...EMPTY_ARRAY]),
+    specs: parseJson<ProductSpec[]>(p.specs, [...EMPTY_ARRAY]),
     isAmazing: p.isAmazing,
     freeShipping: p.freeShipping,
     categoryId: p.categoryId,
@@ -35,7 +64,7 @@ export function serializeProduct(p: any, category?: any) {
     sellerIsMarketplace: p.seller?.isMarketplace ?? false,
     sellerActive: p.sellerId ? (p.seller?.active ?? true) : true,
     preparationDays: p.preparationDays || 0,
-    keyFeatures: p.keyFeatures ? JSON.parse(p.keyFeatures) : [],
+    keyFeatures: parseJson<string[]>(p.keyFeatures, [...EMPTY_ARRAY]),
     warranty: p.warranty || null,
     returnPolicy: p.returnPolicy || null,
     metaTitle: p.metaTitle || null,
@@ -44,24 +73,24 @@ export function serializeProduct(p: any, category?: any) {
   };
 }
 
-export function serializeComment(c: any) {
+export function serializeComment(c: Comment & { user?: { name: string | null } | null }) {
   return {
     id: c.id,
     rating: c.rating,
     title: c.title,
     body: c.body,
-    positives: c.positives ? JSON.parse(c.positives) : [],
-    negatives: c.negatives ? JSON.parse(c.negatives) : [],
+    positives: parseJson<string[]>(c.positives, [...EMPTY_ARRAY]),
+    negatives: parseJson<string[]>(c.negatives, [...EMPTY_ARRAY]),
     recommends: c.recommends,
     likes: c.likes,
     createdAt: c.createdAt instanceof Date ? c.createdAt.toISOString() : c.createdAt,
-    images: c.images ? JSON.parse(c.images) : [],
+    images: parseJson<string[]>(c.images, [...EMPTY_ARRAY]),
     verifiedPurchase: c.verifiedPurchase === true,
     user: { name: c.user?.name || "کاربر دیجی‌استور" },
   };
 }
 
-export function serializeQuestion(q: any) {
+export function serializeQuestion(q: Question & { user?: { name: string | null } | null }) {
   return {
     id: q.id,
     body: q.body,
@@ -73,9 +102,9 @@ export function serializeQuestion(q: any) {
   };
 }
 
-export function serializePoll(pl: any) {
-  const options: { id: string; text: string }[] = JSON.parse(pl.options);
-  const votes: Record<string, number> = JSON.parse(pl.votes);
+export function serializePoll(pl: Poll) {
+  const options: { id: string; text: string }[] = parseJson(pl.options, [...EMPTY_ARRAY]);
+  const votes: Record<string, number> = parseJson(pl.votes, {});
   const total = pl.totalVotes;
   return {
     id: pl.id,
@@ -97,11 +126,14 @@ export interface SerializedPost {
   views: number; readingMinutes: number; isFeatured: boolean; pinned: boolean;
   publishedAt: string; commentCount: number;
   focusKeyword?: string | null; seoTitle?: string | null; seoDescription?: string | null;
-  category: { id: string; title: string; slug: string; icon: string; color: string; kind: string } | null;
+  category: { id: string; title: string; slug: string; icon: string | null; color: string | null; kind: string } | null;
   content?: string; pros?: string[] | null; cons?: string[] | null;
 }
 
-export function serializePost(p: any, withContent = false): SerializedPost {
+export function serializePost(
+  p: Post & { _count?: { comments?: number }; comments?: unknown[]; category?: BlogCategory | null },
+  withContent = false,
+): SerializedPost {
   const base: SerializedPost = {
     id: p.id,
     title: p.title,
@@ -110,7 +142,7 @@ export function serializePost(p: any, withContent = false): SerializedPost {
     excerpt: p.excerpt,
     coverImage: p.coverImage,
     authorName: p.authorName,
-    tags: JSON.parse(p.tags || "[]"),
+    tags: parseJson<string[]>(p.tags, [...EMPTY_ARRAY]),
     kind: p.kind,
     videoUrl: p.videoUrl,
     reviewScore: p.reviewScore,
@@ -130,13 +162,13 @@ export function serializePost(p: any, withContent = false): SerializedPost {
   };
   if (withContent) {
     base.content = p.content;
-    base.pros = p.pros ? JSON.parse(p.pros) : null;
-    base.cons = p.cons ? JSON.parse(p.cons) : null;
+    base.pros = p.pros ? parseJson<string[]>(p.pros, [...EMPTY_ARRAY]) : null;
+    base.cons = p.cons ? parseJson<string[]>(p.cons, [...EMPTY_ARRAY]) : null;
   }
   return base;
 }
 
-export function serializeSellerPage(s: any, productCount: number, totalSold: number) {
+export function serializeSellerPage(s: Seller, productCount: number, totalSold: number) {
   return {
     id: s.id,
     name: s.name,

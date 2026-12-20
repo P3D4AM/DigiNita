@@ -8,6 +8,7 @@ import {
   maskApiKey,
   API_SCOPES,
 } from "@/lib/auth/apiKey";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    API Keys — /api/admin/apikeys  (گارد JWT ادمین)
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/apikeys", e);
     return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
   }
 }

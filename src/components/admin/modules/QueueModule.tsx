@@ -108,9 +108,8 @@ export function QueueModule() {
   return (
     <div className="space-y-5">
       <ModuleHeader
-        icon={Layers}
         title="صف پردازش (Message Queue)"
-        desc="کارهای پس‌زمینه — پیامک، ایمیل، تحویل وب‌هوک و پوش اعلان — با retry نمایی و سکوی مرگ؛ سازگار با الگوی Redis/BullMQ"
+        description="کارهای پس‌زمینه — پیامک، ایمیل، تحویل وب‌هوک و پوش اعلان — با retry نمایی و سکوی مرگ؛ سازگار با الگوی Redis/BullMQ"
         action={
           <Button variant="outline" onClick={() => action({ action: "wake-worker" }, "کارگر صف بیدار شد")} className="gap-1.5">
             <Play className="w-4 h-4" /> بیدار کردن کارگر
@@ -257,9 +256,9 @@ export function QueueModule() {
             {(() => { try { return JSON.stringify(JSON.parse(detail?.payload || "{}"), null, 2); } catch { return detail?.payload; } })()}
           </pre>
           {detail?.error && <p className="text-xs text-digi">خطا: {detail.error}</p>}
-          {detail?.attempts > 1 && (
+          {detail && (detail.attempts ?? 0) > 1 && (
             <p className="text-[11px] text-muted-foreground">
-              تلاش {fa(detail.attempts)} از {fa(detail.maxAttempts)} — زمان‌بندی retry با backoff نمایی (۳۰ث → ۲د → ۱۰د → ۳۰د)
+              تلاش {fa(detail.attempts ?? 0)} از {fa(detail.maxAttempts ?? 0)} — زمان‌بندی retry با backoff نمایی (۳۰ث → ۲د → ۱۰د → ۳۰د)
             </p>
           )}
         </DialogContent>

@@ -41,13 +41,15 @@ function soapReturn(code: string) {
   return `<soap:Envelope><soap:Body><ns1:Response><return>${code}</return></ns1:Response></soap:Body></soap:Envelope>`;
 }
 
-const originalFetch = globalThis.fetch;
+type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-function installSoapMock(returnCode = "0") {
+const originalFetch: FetchLike = globalThis.fetch;
+
+function installSoapMock(returnValue = "0") {
   captured = [];
-  (globalThis as any).fetch = async (url: string, init: any) => {
-    captured.push({ url: String(url), body: String(init?.body || ""), action: "" });
-    return new Response(soapReturn(returnCode), {
+  (globalThis as { fetch: FetchLike }).fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    captured.push({ url: String(input), body: String(init?.body || ""), action: "" });
+    return new Response(soapReturn(returnValue), {
       status: 200,
       headers: { "Content-Type": "text/xml" },
     });
@@ -55,22 +57,11 @@ function installSoapMock(returnCode = "0") {
 }
 
 function restoreFetch() {
-  (globalThis as any).fetch = originalFetch;
+  (globalThis as { fetch: FetchLike }).fetch = originalFetch;
 }
 
 beforeEach(() => restoreFetch());
 afterEach(() => restoreFetch());
-
-function installSoapMock(returnValue = "0") {
-  captured = [];
-  (globalThis as any).fetch = async (url: string, init: any) => {
-    captured.push({ url: String(url), body: String(init?.body || ""), action: "" });
-    return new Response(soapReturn(returnValue), {
-      status: 200,
-      headers: { "Content-Type": "text/xml" },
-    });
-  };
-}
 
 /** استخراج مقدار یک فیلد XML از body ضبط‌شده (پیشوند namespace اختیاری) */
 function xmlField(body: string, tag: string): string | null {

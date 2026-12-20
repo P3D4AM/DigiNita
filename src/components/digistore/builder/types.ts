@@ -92,6 +92,9 @@ export interface ColumnNode {
   widgets: WidgetNode[];
   style: NodeStyle;
   overrides?: StyleOverrides;
+  /* متای نمایش (پنل پیشرفته) — مانند ویجت/سکشن */
+  hidden?: boolean;
+  name?: string;
 }
 
 /* ---------- سکشن ---------- */

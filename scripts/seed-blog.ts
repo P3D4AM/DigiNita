@@ -90,7 +90,7 @@ async function main() {
   interface P {
     title: string; slug: string; subtitle: string; excerpt: string; cover: string; cat: string;
     author: string; tags: string[]; kind: string; score?: number; verdict?: string;
-    pros?: string[]; cons?: string[]; views: number; read: number; featured: boolean; pin?: boolean;
+    pros?: string[]; cons?: string[]; views: number; read: number; featured?: boolean; pin?: boolean;
     published: Date; video?: string; content: string;
   }
 
@@ -496,7 +496,7 @@ async function main() {
         cons: post.cons ? JSON.stringify(post.cons) : null,
         views: post.views,
         readingMinutes: post.read,
-        isFeatured: post.featured,
+        isFeatured: post.featured ?? false,
         pinned: post.pin || false,
         publishedAt: post.published,
       },

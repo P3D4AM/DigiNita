@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { requireSellerOwner, sellerUnauthorized } from "@/lib/sellerAuth";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    پنل فروشندگان — نمای کلی داشبورد (Phase 4.1: SQL aggregates)
@@ -113,7 +114,7 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel", e);
     return NextResponse.json({ error: "خطا در دریافت اطلاعات پنل فروشندگی" }, { status: 500 });
   }
 }
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }

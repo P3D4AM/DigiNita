@@ -1,0 +1,160 @@
+# ================================================================
+#  دیجی‌استور — CI (GitHub Actions) — مرحله ۴ سخت‌سازی
+# ----------------------------------------------------------------
+#  اجرا روی: هر Pull Request + Push به شاخه‌های توسعه
+#  (شاخه main عمداً مستثناست — merge آن پس از بازبینی دستی)
+#
+#  زنجیره (شکست هر مرحله = شکست کل Workflow — بدون continue-on-error):
+#    ۱) نصب وابستگی‌ها با Package Manager رسمی پروژه (Bun) + اعتبارسنجی Lock
+#    ۲) تولید Prisma Client
+#    ۳) بررسی TypeScript (strict — بدون ignoreBuildErrors)
+#    ۴) ESLint
+#    ۵) تست‌های Unit
+#    ۶) تست‌های دیتابیس/امنیتی/مالی (SQLite موقت واقعی + Migration واقعی)
+#    ۷) تست‌های امنیت + هم‌زمانی + پرداخت + یکپارچگی (سرور dev واقعی + دیتای seed)
+#    ۸) Build پروداکشن (تایپ‌چک کامل Next)
+#    ۹) ساخت Docker Image + بوت و سلامت‌سنجی کانتینر
+#
+#  Permission حداقلی: contents:read — هیچ Secret واقعی استفاده نمی‌شود
+#  (مقادیر env زیر کلیدهای تست موقت‌اند، تولیدشده فقط برای CI).
+#  این Workflow هیچ‌چیز Deploy/Release نمی‌کند.
+# ================================================================
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    name: کیفیت — Build/Test/Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      # کلیدهای موقت CI — مقدار واقعی ندارند و فقط برای تست تولید شده‌اند
+      DATABASE_URL: file:${{ github.workspace }}/db/custom.db
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123456789abcdef
+      WS_INTERNAL_SECRET: ci-only-ws-secret-0123456789abcdef
+      ENCRYPTION_KEY: ci-only-encryption-key-0123456789abcdef0123456789
+      NODE_ENV: development
+      SKIP_DB_GUARD: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      TEST_BASE_URL: http://localhost:3000
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Bun (Package Manager رسمی پروژه)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: نصب وابستگی‌ها + اعتبارسنجی فایل Lock (bun.lock)
+        run: bun install --frozen-lockfile
+
+      - name: تولید Prisma Client
+        run: bunx prisma generate
+
+      - name: بررسی TypeScript (strict — بدون چشم‌پوشی از خطاها)
+        run: bunx tsc --noEmit
+
+      - name: اجرای ESLint
+        run: bunx eslint .
+
+      - name: تست‌های Unit
+        run: bun test tests/unit
+
+      - name: تست‌های دیتابیس — Migration/امنیت/سفارش/بازپرداخت (SQLite + Migration واقعی)
+        run: |
+          bun test --timeout 60000 tests/db/migration.test.ts
+          bun test --timeout 60000 tests/db/security-db.test.ts
+          bun test --timeout 60000 tests/db/order-lifecycle.test.ts
+          bun test --timeout 60000 tests/db/refunds.test.ts
+
+      - name: آماده‌سازی دیتابیس تست (Migration + Seed)
+        run: |
+          bun scripts/db/migrate.ts
+          bun scripts/seed.ts
+          bun scripts/seed-blog.ts
+
+      - name: راه‌اندازی سرور dev برای تست‌های یکپارچگی
+        run: |
+          nohup bun run dev > server.out 2>&1 &
+          echo "در انتظار بالا آمدن سرور…"
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/ || true)
+            if [ "$code" = "200" ]; then echo "سرور بالا آمد (پاسخ 200)"; exit 0; fi
+            sleep 2
+          done
+          echo "⛔ سرور dev در زمان مقرر بالا نیامد — آخرین لاگ:"
+          tail -n 60 server.out
+          exit 1
+
+      - name: تست فاز ۷ — Hardening و هدرهای امنیتی
+        run: bun scripts/test-phase7-hardening.ts
+
+      - name: تست فاز ۸ — امنیت (دسترسی متقاطع)
+        run: bun scripts/test-phase8-security.ts
+
+      - name: تست فاز ۸ — یکپارچگی (چرخه کامل سفارش)
+        run: bun scripts/test-phase8-integration.ts
+
+      - name: تست فاز ۸ — هم‌زمانی (idempotency/موجودی/کیف پول)
+        run: bun scripts/test-phase8-concurrency.ts
+
+      - name: تست فاز ۸ — پرداخت (۱۰ سناریوی خطا و لبه)
+        run: bun scripts/test-phase8-payment.ts
+
+      - name: Backup/Restore — صحت نسخه پشتیبان
+        run: |
+          bun scripts/backup/backup.ts daily
+          bun scripts/backup/restore-test.ts
+
+      - name: اسکن استاتیک اسکریپت‌های ویزارد نصب (نبود db push/accept-data-loss)
+        run: bun scripts/test-wizard-scripts.ts
+
+      - name: توقف سرور dev
+        if: always()
+        run: |
+          pkill -f "next dev" || true
+          pkill -f "next-server" || true
+
+      - name: Build پروداکشن (تایپ‌چک کامل Next.js — بدون ignoreBuildErrors)
+        run: bun run build
+
+      - name: ساخت Docker Image
+        run: docker build -t digistore-ci:${{ github.sha }} .
+
+      - name: سلامت‌سنجی کانتینر Docker (بوت + پاسخ HTTP)
+        run: |
+          docker run -d --name digistore-ci-smoke -p 3100:3000 \
+            -e JWT_SECRET=ci-smoke-jwt-secret-0123456789abcdef0123456789abcdef \
+            -e WS_INTERNAL_SECRET=ci-smoke-ws-secret-0123456789abcdef \
+            -e ENCRYPTION_KEY=ci-smoke-encryption-key-0123456789abcdef0123456789 \
+            digistore-ci:${{ github.sha }}
+          code=000
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/ || true)
+            if [ "$code" = "200" ]; then break; fi
+            sleep 2
+          done
+          if [ "$code" != "200" ]; then
+            echo "⛔ کانتینر سلامت را تایید نکرد (آخرین کد: $code) — لاگ کانتینر:"
+            docker logs --tail 60 digistore-ci-smoke
+            docker rm -f digistore-ci-smoke
+            exit 1
+          fi
+          echo "✅ کانتینر بوت شد، Migration اجرا شد و صفحه اصلی 200 برگرداند"
+          docker rm -f digistore-ci-smoke

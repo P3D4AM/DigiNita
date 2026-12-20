@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { notifyReturnStatus } from "@/lib/notify";
 import { formatPrice } from "@/lib/persian";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت مرجوعی‌ها (ادمین)
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/returns", e);
     return NextResponse.json({ error: "خطا در دریافت مرجوعی‌ها" }, { status: 500 });
   }
 }
@@ -169,7 +170,7 @@ export async function PATCH(req: NextRequest) {
         : `وضعیت به «${STATUS_LABELS[status]}» تغییر کرد`,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/returns", e);
     return NextResponse.json({ error: "خطا در بروزرسانی مرجوعی" }, { status: 500 });
   }
 }

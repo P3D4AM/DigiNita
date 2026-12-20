@@ -106,7 +106,10 @@ async function main() {
   const phoneB = "09138000" + String(Math.floor(100 + Math.random() * 890)) + String(Math.floor(10 + Math.random() * 89));
   const regA = await register("09137" + String(Math.floor(1000000 + Math.random() * 8999999)).slice(0, 7));
   const regB = await register("09138" + String(Math.floor(1000000 + Math.random() * 8999999)).slice(0, 7));
-  if (!regA.token || !regB.token) { console.error("❌ ثبت‌نام A/B ناموفق", regA.status, regB.status); process.exit(1); }
+  if (!regA.token || !regB.token || !regA.userId || !regB.userId) {
+    console.error("❌ ثبت‌نام A/B ناموفق", regA.status, regB.status);
+    process.exit(1);
+  }
   ids.userA = regA.userId; ids.userB = regB.userId;
   const tokenA = regA.token, tokenB = regB.token;
   void phoneA; void phoneB;
@@ -171,7 +174,7 @@ async function main() {
   });
   check("3. ویرایش کالای فروشنده B توسط فروشنده A → 403", editB.status === 403, `status=${editB.status}`);
   const stillB = await db.product.findUnique({ where: { id: productB.id } });
-  check("3b. عنوان کالا دست‌نخورده ماند", stillB?.title.startsWith("کالای ب"));
+  check("3b. عنوان کالا دست‌نخورده ماند", stillB?.title.startsWith("کالای ب") ?? false);
 
   /* ========== ۴) delete product B — فروشنده A ========== */
   const delB = await j(`/api/seller-panel/products?id=${productB.id}`, { method: "DELETE", headers: auth(tokenA) });

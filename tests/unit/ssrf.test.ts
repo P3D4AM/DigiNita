@@ -107,10 +107,10 @@ describe("validateOutboundUrl — literalها و bypassها", () => {
   test("0.0.0.0 و 169.254.169.254 (metadata) بلاک", async () => {
     const zero = await validateOutboundUrl("http://0.0.0.0/");
     expect(zero.ok).toBe(false);
-    expect(["IP_UNSAFE", "HOSTNAME_UNSAFE"]).toContain(zero.reason);
+    expect(["IP_UNSAFE", "HOSTNAME_UNSAFE"]).toContain(zero.reason ?? "");
     const meta = await validateOutboundUrl("http://169.254.169.254/latest/meta-data/");
     expect(meta.ok).toBe(false);
-    expect(["IP_UNSAFE", "HOSTNAME_UNSAFE"]).toContain(meta.reason);
+    expect(["IP_UNSAFE", "HOSTNAME_UNSAFE"]).toContain(meta.reason ?? "");
   });
 
   test("پروتکل غیر http/https و userinfo بلاک", async () => {

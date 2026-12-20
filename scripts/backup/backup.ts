@@ -111,8 +111,8 @@ async function schemaVersionSqlite(dbPath: string): Promise<string | null> {
 function schemaVersionPostgres(conn: URL): string | null {
   const pgBin = process.env.PG_BIN_DIR || "";
   const psql = process.env.PG_PSQL_BIN || (pgBin ? path.join(pgBin, "psql") : "psql");
-  const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
     PGHOST: conn.hostname || "127.0.0.1",
     PGPORT: conn.port || "5432",
     PGUSER: decodeURIComponent(conn.username || "postgres"),
@@ -145,8 +145,8 @@ function schemaVersionPostgres(conn: URL): string | null {
 function countsPostgres(conn: URL): Record<string, number> {
   const pgBin = process.env.PG_BIN_DIR || "";
   const psql = process.env.PG_PSQL_BIN || (pgBin ? path.join(pgBin, "psql") : "psql");
-  const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
     PGHOST: conn.hostname || "127.0.0.1",
     PGPORT: conn.port || "5432",
     PGUSER: decodeURIComponent(conn.username || "postgres"),
@@ -255,8 +255,8 @@ async function backupSqlite(dbPath: string): Promise<string> {
 function backupPostgres(conn: URL): string {
   const out = path.join(kindDir, `digistore-${stamp}.dump`);
   const pgDumpBin = process.env.PG_DUMP_BIN || (process.env.PG_BIN_DIR ? path.join(process.env.PG_BIN_DIR, "pg_dump") : "pg_dump");
-  const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
     PGHOST: conn.hostname || "127.0.0.1",
     PGPORT: conn.port || "5432",
     PGUSER: decodeURIComponent(conn.username || "postgres"),

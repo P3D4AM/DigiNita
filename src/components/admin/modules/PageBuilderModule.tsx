@@ -6,6 +6,7 @@
    (درخت ساختار + بوم سه‌حالته + بازرس) + Undo/Redo + میانبرها
    ================================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ExternalLink, FileStack, Loader2, Maximize2, MonitorSmartphone, Rocket, RotateCcw, Save, Sparkles, Minimize2,
 } from "lucide-react";
@@ -38,6 +39,7 @@ const EMPTY_DOC: PageDoc = { version: 2, sections: [] };
 export function PageBuilderModule({
   fullscreen = false, initialSlug,
 }: { fullscreen?: boolean; initialSlug?: string } = {}) {
+  const router = useRouter();
   const user = useAuth((s) => s.user);
   const api = useCallback((url: string, init?: RequestInit) => adminFetch(user)(url, init), [user?.id]);
 
@@ -253,7 +255,7 @@ export function PageBuilderModule({
       const reid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const si = next.sections.findIndex((x) => x.id === id);
       if (si >= 0) {
-        const cp = JSON.parse(JSON.stringify(next.sections[si]));
+        const cp = JSON.parse(JSON.stringify(next.sections[si])) as typeof next.sections[number];
         cp.id = reid("s");
         cp.columns = cp.columns.map((c) => ({
           ...c, id: reid("c"), widgets: c.widgets.map((w) => ({ ...w, id: reid("w") })),
@@ -341,18 +343,22 @@ export function PageBuilderModule({
     setDocCommit((d) => {
       const next = JSON.parse(JSON.stringify(d)) as PageDoc;
       const sec = next.sections[sel.path.s];
-      const col = sec.columns[sel.path.c];
-      const node: any = sel.kind === "section" ? sec : sel.kind === "column" ? col : col.widgets[sel.path.w];
+      const node =
+        sel.kind === "section"
+          ? sec
+          : sel.kind === "column"
+            ? sec.columns[sel.path.c]
+            : sec.columns[sel.path.c].widgets[sel.path.w];
       if (bp === "base") {
         node.style = { ...(node.style || {}), ...patch };
         /* پاک‌سازی فیلدهای خالی */
-        for (const k of Object.keys(node.style)) {
+        for (const k of Object.keys(node.style) as (keyof NodeStyle)[]) {
           if (node.style[k] === "" || node.style[k] === undefined) delete node.style[k];
         }
       } else {
         node.overrides = { ...(node.overrides || {}) };
         node.overrides[bp] = { ...(node.overrides[bp] || {}), ...patch };
-        for (const k of Object.keys(node.overrides[bp])) {
+        for (const k of Object.keys(node.overrides[bp]) as (keyof NodeStyle)[]) {
           if (node.overrides[bp][k] === "" || node.overrides[bp][k] === undefined) delete node.overrides[bp][k];
         }
         if (!Object.keys(node.overrides[bp]).length) delete node.overrides[bp];
@@ -366,8 +372,12 @@ export function PageBuilderModule({
     setDocCommit((d) => {
       const next = JSON.parse(JSON.stringify(d)) as PageDoc;
       const sec = next.sections[sel.path.s];
-      const col = sec.columns[sel.path.c];
-      const node = sel.kind === "section" ? sec : sel.kind === "column" ? col : col.widgets[sel.path.w];
+      const node =
+        sel.kind === "section"
+          ? sec
+          : sel.kind === "column"
+            ? sec.columns[sel.path.c]
+            : sec.columns[sel.path.c].widgets[sel.path.w];
       Object.assign(node, patch);
       return next;
     });
@@ -478,7 +488,9 @@ export function PageBuilderModule({
   const breadcrumb = useMemo(() => {
     if (!sel) return [];
     const sec = doc.sections[sel.path.s];
-    const items = [{ id: sec.id, label: sel.kind === "section" ? (sec.name || `سکشن ${sel.path.s + 1}`) : `سکشن ${sel.path.s + 1}`, kind: "section" as const }];
+    const items: { id: string; label: string; kind: "section" | "column" | "widget" }[] = [
+      { id: sec.id, label: sec.name || `سکشن ${sel.path.s + 1}`, kind: "section" },
+    ];
     if (sel.kind !== "section") {
       const col = sec.columns[sel.path.c];
       items.push({ id: col.id, label: `ستون ${sel.path.c + 1}`, kind: "column" as const });
@@ -542,7 +554,7 @@ export function PageBuilderModule({
               </SelectContent>
             </Select>
             {fullscreen ? (
-              <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={() => window.location.assign("/admin")}>
+              <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={() => router.push("/admin")}>
                 <Minimize2 className="w-4 h-4" />
                 بازگشت به پنل
               </Button>

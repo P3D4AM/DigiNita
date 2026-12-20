@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { logRouteError } from "@/lib/logger";
 
 function serializeProduct(p: any) {
   return {
@@ -137,7 +138,7 @@ export async function GET(
       }),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/products/[id]", e);
     return NextResponse.json({ error: "خطا در دریافت محصول" }, { status: 500 });
   }
 }

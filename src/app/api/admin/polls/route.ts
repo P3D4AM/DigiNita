@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== مدیریت نظرسنجی‌ها (ادمین) ===== */
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
       products,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/polls", e);
     return NextResponse.json({ error: "خطا در دریافت نظرسنجی‌ها" }, { status: 500 });
   }
 }
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ poll: serializePoll(poll) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/polls", e);
     return NextResponse.json({ error: "خطا در ایجاد نظرسنجی" }, { status: 500 });
   }
 }
@@ -104,7 +105,7 @@ export async function PATCH(req: NextRequest) {
     });
     return NextResponse.json({ poll: serializePoll(poll) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/polls", e);
     return NextResponse.json({ error: "خطا در تغییر وضعیت نظرسنجی" }, { status: 500 });
   }
 }
@@ -118,7 +119,7 @@ export async function DELETE(req: NextRequest) {
     await db.poll.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/polls", e);
     return NextResponse.json({ error: "خطا در حذف نظرسنجی" }, { status: 500 });
   }
 }

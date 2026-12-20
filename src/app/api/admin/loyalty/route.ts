@@ -4,6 +4,7 @@ import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import {
   getLoyaltyRules, saveLoyaltyRules, tierOf, LOYALTY_TIERS, DEFAULT_LOYALTY_RULES,
 } from "@/lib/loyalty";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== مدیریت باشگاه مشتریان (ادمین) ===== */
 
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
       transactions: txs.map(serializeTx),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/loyalty", e);
     return NextResponse.json({ error: "خطا در دریافت داده‌های باشگاه مشتریان" }, { status: 500 });
   }
 }
@@ -97,7 +98,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ transaction: serializeTx(tx) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/loyalty", e);
     return NextResponse.json({ error: "خطا در تغییر امتیاز" }, { status: 500 });
   }
 }
@@ -116,7 +117,7 @@ export async function PUT(req: NextRequest) {
     await saveLoyaltyRules(rules);
     return NextResponse.json({ rules });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/loyalty", e);
     return NextResponse.json({ error: "خطا در ذخیره قواعد" }, { status: 500 });
   }
 }

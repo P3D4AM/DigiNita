@@ -7,9 +7,21 @@ import { hashPassword } from "../src/lib/password";
 
 const db = new PrismaClient();
 
-const imgs = JSON.parse(
-  readFileSync("/home/z/my-project/scripts/images/all-images.json", "utf-8")
-) as Record<string, string[]>;
+/* فایل تصاویر قالب (در محیط اصلی پروژه) — اگر نبود، از placeholder محلی استفاده می‌کنیم
+   تا seed در هر محیطی کار کند (CI/بررسی محلی) */
+function loadImages(): Record<string, string[]> {
+  try {
+    return JSON.parse(
+      readFileSync("/home/z/my-project/scripts/images/all-images.json", "utf-8")
+    ) as Record<string, string[]>;
+  } catch {
+    const placeholder = ["/placeholder.png"];
+    return new Proxy({} as Record<string, string[]>, {
+      get: (t, k: string) => (k in t ? t[k] : placeholder),
+    });
+  }
+}
+const imgs = loadImages();
 
 const pick = (cat: string, ...idx: number[]) =>
   (imgs[cat] || []).filter((_, i) => idx.includes(i));

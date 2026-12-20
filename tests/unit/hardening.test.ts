@@ -6,6 +6,12 @@ import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 
 const ENV = process.env;
 
+
+/** NODE_ENV در تایپ‌های Next فقط‌خواندنی است؛ در تست با Object.assign تغییرش می‌دهیم */
+function setNodeEnv(v: "development" | "production" | "test") {
+  Object.assign(process.env, { NODE_ENV: v });
+}
+
 describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)", () => {
   beforeEach(() => {
     process.env = { ...ENV };
@@ -21,7 +27,7 @@ describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)"
   }
 
   test("development: همه پیش‌فرض روشن", async () => {
-    process.env.NODE_ENV = "development";
+    setNodeEnv("development");
     const f = await flags();
     expect(f.installWizardEnabled()).toBe(true);
     expect(f.devApiEnabled()).toBe(true);
@@ -29,7 +35,7 @@ describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)"
   });
 
   test("production: پیش‌فرض fail-closed (install/dev-api بسته)", async () => {
-    process.env.NODE_ENV = "production";
+    setNodeEnv("production");
     delete process.env.INSTALL_ENABLED;
     delete process.env.DEV_API_ENABLED;
     const f = await flags();
@@ -40,7 +46,7 @@ describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)"
   });
 
   test("production + فعال‌سازی صریح =true", async () => {
-    process.env.NODE_ENV = "production";
+    setNodeEnv("production");
     process.env.INSTALL_ENABLED = "true";
     process.env.DEV_API_ENABLED = "true";
     const f = await flags();
@@ -49,14 +55,14 @@ describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)"
   });
 
   test("kill-switch simulate در production", async () => {
-    process.env.NODE_ENV = "production";
+    setNodeEnv("production");
     process.env.SIMULATE_PAYMENTS = "false";
     const f = await flags();
     expect(f.simulatePaymentsEnabled()).toBe(false);
   });
 
   test("development + خاموش کردن صریح", async () => {
-    process.env.NODE_ENV = "development";
+    setNodeEnv("development");
     process.env.INSTALL_ENABLED = "false";
     process.env.DEV_API_ENABLED = "0";
     const f = await flags();
@@ -65,7 +71,7 @@ describe("runtimeFlags — گارد سطح‌های فقط-توسعه (7.2/7.3)"
   });
 
   test("مقادیر بی‌معنی (yes/on/1) هم «روشن» هستند، بقیه خاموش", async () => {
-    process.env.NODE_ENV = "development";
+    setNodeEnv("development");
     for (const v of ["1", "true", "YES", "On"]) {
       process.env.INSTALL_ENABLED = v;
       const f = await flags();
@@ -114,7 +120,7 @@ describe("logger — ساختار JSON و redaction (7.4)", () => {
   test("withApi در production پیام عمومی می‌دهد و stack را بیرون نمی‌دهد", async () => {
     const { withApi } = await import("../../src/lib/logger");
     const prev = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    setNodeEnv("production");
     try {
       const handler = withApi("/api/boom", async () => {
         throw new Error("SECRET: internal db password is xyz");
@@ -127,14 +133,14 @@ describe("logger — ساختار JSON و redaction (7.4)", () => {
       expect(JSON.stringify(body)).not.toContain("SECRET");
       expect(res.headers.get("x-request-id")).toBeTruthy(); // برای پیگیری پشتیبانی
     } finally {
-      process.env.NODE_ENV = prev;
+      Object.assign(process.env, { NODE_ENV: prev });
     }
   });
 
   test("withApi در development پیام واقعی را برای دیباگ نشان می‌دهد", async () => {
     const { withApi } = await import("../../src/lib/logger");
     const prev = process.env.NODE_ENV;
-    process.env.NODE_ENV = "development";
+    setNodeEnv("development");
     try {
       const handler = withApi("/api/boom-dev", async () => {
         throw new Error("boom-reason");
@@ -143,7 +149,7 @@ describe("logger — ساختار JSON و redaction (7.4)", () => {
       const body: any = await res.json();
       expect(body.error).toContain("boom-reason");
     } finally {
-      process.env.NODE_ENV = prev;
+      Object.assign(process.env, { NODE_ENV: prev });
     }
   });
 

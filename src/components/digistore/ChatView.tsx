@@ -29,10 +29,10 @@ export function ChatView() {
 
   useEffect(() => {
     if (!user) return;
-    fetchConversations(user.id);
+    fetchConversations();
     // کانال بلادرنگ WebSocket — پیام‌ها بدون تاخیر می‌رسند
     connectRealtime(user.id);
-    const t = setInterval(() => fetchConversations(user.id), 8000);
+    const t = setInterval(() => fetchConversations(), 8000);
     return () => clearInterval(t);
   }, [user, fetchConversations, connectRealtime]);
 
@@ -42,7 +42,7 @@ export function ChatView() {
 
   const submit = useCallback(async () => {
     if (!user || !activeThread || !draft.trim()) return;
-    const ok = await sendMessage(user.id, activeThread.id, draft);
+    const ok = await sendMessage(activeThread.id, draft);
     if (ok) setDraft("");
   }, [user, activeThread, draft, sendMessage]);
 
@@ -184,7 +184,7 @@ export function ChatView() {
             {conversations.map((c) => (
               <button
                 key={c.id}
-                onClick={() => openThread(user.id, c.id)}
+                onClick={() => openThread(c.id)}
                 className="w-full flex items-center gap-3 p-3.5 hover:bg-secondary/40 transition-colors text-right"
               >
                 <span className="relative w-11 h-11 rounded-xl bg-digi/10 grid place-items-center text-xl shrink-0">
@@ -255,14 +255,14 @@ export function SellerChatDialog({
     let cancelled = false;
     let poll: ReturnType<typeof setInterval> | null = null;
     let stopPoll: ReturnType<typeof setTimeout> | null = null;
-    startConversation(user.id, sellerId, productId).then((convId) => {
+    startConversation(sellerId, productId).then((convId) => {
       if (cancelled) return;
       if (!convId) {
         setStartError("شروع گفتگو ناموفق بود — دوباره تلاش کنید");
         return;
       }
-      openThread(user.id, convId);
-      poll = setInterval(() => openThread(user.id, convId), 5000);
+      openThread(convId);
+      poll = setInterval(() => openThread(convId), 5000);
       stopPoll = setTimeout(() => { if (poll) clearInterval(poll); }, 5 * 60 * 1000);
     });
     return () => {
@@ -280,7 +280,7 @@ export function SellerChatDialog({
 
   const submit = async () => {
     if (!user || !activeThread || !draft.trim()) return;
-    const ok = await sendMessage(user.id, activeThread.id, draft);
+    const ok = await sendMessage(activeThread.id, draft);
     if (ok) setDraft("");
   };
 

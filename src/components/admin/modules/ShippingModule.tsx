@@ -161,7 +161,7 @@ export function ShippingModule() {
     <div className="space-y-5">
       <ModuleHeader
         title="مدیریت حمل و نقل"
-        subtitle="ثبت مرسوله، رهگیری و اطلاع‌رسانی خودکار وضعیت به مشتری (اعلان + پیامک + ایمیل)"
+        description="ثبت مرسوله، رهگیری و اطلاع‌رسانی خودکار وضعیت به مشتری (اعلان + پیامک + ایمیل)"
       />
 
       {/* KPI */}
@@ -226,7 +226,7 @@ export function ShippingModule() {
             >
               {t.label}
               {t.id && (data?.statusCounts?.[t.id] ?? 0) > 0 && (
-                <span className="ms-1.5 opacity-80 tnum">{formatPrice(data.statusCounts[t.id])}</span>
+                <span className="ms-1.5 opacity-80 tnum">{formatPrice(data?.statusCounts?.[t.id] ?? 0)}</span>
               )}
             </button>
           ))}
@@ -406,7 +406,7 @@ export function ShippingModule() {
                 )}
                 {detail.estimatedFrom && !["delivered", "failed"].includes(detail.status) && (
                   <p className="text-[11px] text-muted-foreground">
-                    تحویل تقریبی: {formatDate(detail.estimatedFrom)} تا {formatDate(detail.estimatedTo)}
+                    تحویل تقریبی: {formatDate(detail.estimatedFrom)} تا {formatDate(detail.estimatedTo ?? detail.estimatedFrom)}
                   </p>
                 )}
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/authGuards";
 import { queueStats, ensureWorker, JOB_TYPE_LABELS } from "@/lib/queue";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    صف پردازش (Message Queue) — /api/admin/queue  (گارد JWT ادمین)
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/queue", e);
     return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
   }
 }

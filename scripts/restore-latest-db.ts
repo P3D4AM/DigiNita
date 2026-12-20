@@ -50,7 +50,7 @@ function counts(): string {
       stdio: ['ignore', 'pipe', 'ignore'],
     })
       .split('\n')
-      .find((l) => l.trim().startsWith('{'));
+      .find((l) => l.trim().startsWith('{')) ?? '(خروجی JSON شمارش پیدا نشد)';
   } catch {
     return '(شمارش ناموفق — دستی بررسی کنید)';
   }

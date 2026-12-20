@@ -72,5 +72,10 @@ WORKDIR /app/realtime
 COPY mini-services/realtime/package.json mini-services/realtime/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY mini-services/realtime/index.ts ./
+# کاربر غیر root — مانند سرویس فروشگاه (الزام Phase 4)
+RUN addgroup --system --gid 1001 digistore \
+ && adduser --system --uid 1001 digistore \
+ && chown -R digistore:digistore /app/realtime
+USER digistore
 EXPOSE 3003 3004
 CMD ["bun", "index.ts"]

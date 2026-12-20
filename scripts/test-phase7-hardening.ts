@@ -35,6 +35,8 @@ async function main() {
     check("7.5 صفحه اصلی 200", status === 200);
     check("7.5 Content-Security-Policy موجود", csp.includes("default-src 'self'"));
     check("7.5 CSP: object-src 'none' + base-uri 'self'", csp.includes("object-src 'none'") && csp.includes("base-uri 'self'"));
+    /* فاز ۴: connect-src تنگ شد — WebSocket فقط هم‌مبدأ (میان‌پراکسی) */
+    check("7.5 CSP: connect-src 'self' (بدون wildcard ws/wss)", csp.includes("connect-src 'self'") && !csp.includes("ws:"));
     check("7.5 CSP: frame-ancestors 'none' (ضد clickjacking)", csp.includes("frame-ancestors 'none'"));
     check("7.5 CSP در dev شامل unsafe-eval (React Refresh)", csp.includes("'unsafe-eval'"), "در production حذف می‌شود");
     check("7.5 X-Content-Type-Options: nosniff", headers.get("x-content-type-options") === "nosniff");

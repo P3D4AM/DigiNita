@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    API عمومی بلاگ — GET /api/posts
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/posts", e);
     return NextResponse.json({ posts: [], total: 0, categories: [], error: "خطا در دریافت نوشته‌ها" }, { status: 500 });
   }
 }

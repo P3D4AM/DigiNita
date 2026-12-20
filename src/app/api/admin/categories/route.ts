@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { revalidateCategory } from "@/lib/ssr/revalidate";
+import { logRouteError } from "@/lib/logger";
 
 /** GET /api/admin/categories — full tree with product counts */
 export async function GET(req: NextRequest) {
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ categories: nodes, tree });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/categories", e);
     return NextResponse.json({ error: "خطا در دریافت دسته‌بندی‌ها" }, { status: 500 });
   }
 }
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
     revalidateCategory(category.id);
     return NextResponse.json({ category });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/categories", e);
     return NextResponse.json({ error: "خطا در ایجاد دسته‌بندی" }, { status: 500 });
   }
 }
@@ -104,7 +105,7 @@ export async function PATCH(req: NextRequest) {
     revalidateCategory(category.id);
     return NextResponse.json({ category });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/categories", e);
     return NextResponse.json({ error: "خطا در ویرایش دسته‌بندی" }, { status: 500 });
   }
 }
@@ -131,7 +132,7 @@ export async function DELETE(req: NextRequest) {
     revalidateCategory(id);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/categories", e);
     return NextResponse.json({ error: "خطا در حذف دسته‌بندی" }, { status: 500 });
   }
 }

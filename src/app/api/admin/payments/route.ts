@@ -5,6 +5,7 @@ import { listGatewayStatuses, invalidateGatewayCredentialsCache } from "@/lib/pa
 import { writeGatewayCredentials } from "@/lib/payments/credentials";
 import { processGatewayRefund, reconcileRefund, listPaymentRefunds, RefundError } from "@/lib/orders/refunds";
 import { runUnpaidOrderCleanup } from "@/lib/orders/cleanup";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    /api/admin/payments — مدیریت پرداخت‌ها (Phase 3 + 2.2 مالی)
@@ -136,7 +137,7 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/payments", e);
     return NextResponse.json({ error: "خطا در دریافت پرداخت‌ها" }, { status: 500 });
   }
 }
@@ -272,7 +273,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "action نامعتبر است" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/payments", e);
     return NextResponse.json({ error: "خطا در پردازش درخواست" }, { status: 500 });
   }
 }

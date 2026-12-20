@@ -172,9 +172,8 @@ export function WebhooksModule() {
   return (
     <div className="space-y-5">
       <ModuleHeader
-        icon={Webhook}
         title="وب‌هوک‌ها"
-        desc="ارسال خودکار رویدادهای فروشگاه به سیستم‌های خارجی با امضای HMAC-SHA256 و تلاش مجدد خودکار"
+        description="ارسال خودکار رویدادهای فروشگاه به سیستم‌های خارجی با امضای HMAC-SHA256 و تلاش مجدد خودکار"
         action={
           <Button onClick={() => { setForm(emptyForm); setDialogOpen(true); }} className="gap-1.5">
             <Plus className="w-4 h-4" /> وب‌هوک جدید

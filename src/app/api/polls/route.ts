@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { optionalAuth, identityMismatch } from "@/lib/auth/authenticate";
 import { awardPoints, awardXp, recordEvent, checkBadges, bumpUserStat } from "@/lib/gamify";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== نظرسنجی محصولات ===== */
 
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ polls: polls.map(serializePoll) });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/polls", e);
     return NextResponse.json({ error: "خطا در دریافت نظرسنجی‌ها" }, { status: 500 });
   }
 }
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ poll: serializePoll(updated), gamify });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/polls", e);
     return NextResponse.json({ error: "خطا در ثبت رأی" }, { status: 500 });
   }
 }

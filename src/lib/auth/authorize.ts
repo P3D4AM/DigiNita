@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import type { Seller } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth, forbidden, type AuthResult, type AuthenticatedUser } from "./authenticate";
 import { isAdminRole, hasAnyRole, ADMIN_PANEL_ROLES, ROLES, ROLE_LABELS } from "./roles";
@@ -59,14 +60,8 @@ export async function requireRoles(
 
 export interface SellerContext {
   user: AuthenticatedUser;
-  seller: {
-    id: string;
-    name: string;
-    ownerId: string;
-    active: boolean;
-    commission: number;
-    [key: string]: unknown;
-  };
+  /* نمونه کامل Seller از Prisma — تایپ دقیق، بدون index-signature unknown */
+  seller: Seller;
 }
 
 export type SellerAuthResult =
@@ -91,7 +86,7 @@ export async function requireSellerAuth(req: NextRequest): Promise<SellerAuthRes
       response: forbidden("دسترسی غیرمجاز — حساب شما مالک هیچ فروشگاهی نیست", "SELLER_REQUIRED"),
     };
   }
-  return { ok: true, user: auth.user, seller: seller as unknown as SellerContext["seller"] };
+  return { ok: true, user: auth.user, seller };
 }
 
 /** مالکیت محصول توسط فروشنده — Product.sellerId === Seller.id */

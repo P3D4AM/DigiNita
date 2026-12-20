@@ -186,7 +186,7 @@ export function MarketplaceModule() {
     <div className="space-y-5">
       <ModuleHeader
         title="مدیریت فروشندگان"
-        subtitle="کنترل کامل فروشندگان، کمیسیون و تسویه حساب"
+        description="کنترل کامل فروشندگان، کمیسیون و تسویه حساب"
       />
 
       {/* KPI */}
@@ -371,7 +371,7 @@ export function MarketplaceModule() {
                             {s.active ? "فعال" : "غیرفعال"}
                           </span>
                         </Td>
-                        <Td onClick={(e: any) => e.stopPropagation()}>
+                        <Td onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => setDetailId(s.id)}

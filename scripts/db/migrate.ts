@@ -46,14 +46,14 @@ const SKIP_BACKUP = ARGS.has("--skip-backup") || process.env.MIGRATION_SKIP_BACK
 const log = (msg: string) => {
   if (!JSON_OUT) console.log(`[migrate] ${msg}`);
 };
-const fail = (msg: string): never => {
+function fail(msg: string): never {
   if (JSON_OUT) {
     console.log(JSON.stringify({ ok: false, error: msg }));
   } else {
     console.error(`[migrate] ⛔ ${msg}`);
   }
   process.exit(1);
-};
+}
 
 /* ---------- تشخیص Provider ---------- */
 const DB_URL = process.env.DATABASE_URL || "";
@@ -136,13 +136,13 @@ async function detectStateSqlite(): Promise<State> {
 }
 
 /* PG: با psql (باینری کلاینت) — استقرارهای PostgreSQL ابزار کلاینت دارند */
-function pgEnv(): { env: Record<string, string>; psqlBin: string; pgDumpBin: string } {
+function pgEnv(): { env: NodeJS.ProcessEnv; psqlBin: string; pgDumpBin: string } {
   const conn = new URL(DB_URL);
   const binDir = process.env.PG_BIN_DIR || "";
   const psqlBin = process.env.PG_PSQL_BIN || (binDir ? path.join(binDir, "psql") : "psql");
   const pgDumpBin = process.env.PG_DUMP_BIN || (binDir ? path.join(binDir, "pg_dump") : "pg_dump");
-  const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
     PGHOST: conn.hostname || "127.0.0.1",
     PGPORT: conn.port || "5432",
     PGUSER: decodeURIComponent(conn.username || "postgres"),

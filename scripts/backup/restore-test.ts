@@ -291,8 +291,8 @@ function restoreTestPostgres(conn: URL) {
   const createdb = process.env.PG_CREATEDB_BIN || (pgBin ? path.join(pgBin, "createdb") : "createdb");
   const dropdb = process.env.PG_DROPDB_BIN || (pgBin ? path.join(pgBin, "dropdb") : "dropdb");
 
-  const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
     PGHOST: conn.hostname || "127.0.0.1",
     PGPORT: conn.port || "5432",
     PGUSER: decodeURIComponent(conn.username || "postgres"),

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { logRouteError } from "@/lib/logger";
 
 /**
  * /api/admin/questions — Q&A moderation module
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
       stats: { answered: answeredCount, pending: total - answeredCount },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/questions", e);
     return Response.json({ error: "خطا در دریافت پرسش‌ها" }, { status: 500 });
   }
 }
@@ -89,7 +90,7 @@ export async function PATCH(req: NextRequest) {
     });
     return Response.json({ question: { id: updated.id, answer: updated.answer } });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/questions", e);
     return Response.json({ error: "پرسش یافت نشد" }, { status: 404 });
   }
 }
@@ -103,7 +104,7 @@ export async function DELETE(req: NextRequest) {
     await db.question.delete({ where: { id } });
     return Response.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/questions", e);
     return Response.json({ error: "حذف پرسش ناموفق بود" }, { status: 500 });
   }
 }

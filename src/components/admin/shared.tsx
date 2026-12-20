@@ -179,8 +179,20 @@ export function Th({ children, className }: { children?: ReactNode; className?: 
   );
 }
 
-export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cn("px-3 py-3 text-sm align-middle", className)}>{children}</td>;
+export function Td({
+  children,
+  className,
+  onClick,
+}: {
+  children?: ReactNode;
+  className?: string;
+  onClick?: React.MouseEventHandler<HTMLTableCellElement>;
+}) {
+  return (
+    <td onClick={onClick} className={cn("px-3 py-3 text-sm align-middle", className)}>
+      {children}
+    </td>
+  );
 }
 
 /* ============ Pagination ============ */

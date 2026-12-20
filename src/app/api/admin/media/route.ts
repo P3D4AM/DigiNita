@@ -4,6 +4,7 @@ import path from "path";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
 import { validateImageUpload, generateSafeFileName, MAX_UPLOAD_SIZE } from "@/lib/upload";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    کتابخانه تصاویر سایت و محصولات (ادمین)
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/media", e);
     return NextResponse.json({ error: "خطا در دریافت کتابخانه تصاویر" }, { status: 500 });
   }
 }
@@ -166,7 +167,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/media", e);
     return NextResponse.json({ error: "خطا در افزودن تصویر" }, { status: 500 });
   }
 }
@@ -205,7 +206,7 @@ export async function DELETE(req: NextRequest) {
     await db.mediaAsset.delete({ where: { id } });
     return NextResponse.json({ ok: true, message: "تصویر حذف شد" });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/media", e);
     return NextResponse.json({ error: "خطا در حذف" }, { status: 500 });
   }
 }

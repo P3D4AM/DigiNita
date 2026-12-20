@@ -5,7 +5,9 @@ import {
   gamificationProfile, dailyCheckIn, spinWheel, recordEvent,
   awardXp, awardPoints, awardSpins, checkBadges, bumpUserStat,
   periodKeyFor,
+  type RewardDelta,
 } from "@/lib/gamify";
+import { logRouteError } from "@/lib/logger";
 
 /* ===== موتور گیمیفیکیشن فروشگاه — هویت فقط از JWT (Phase 1.6)
    GET  /api/gamification      → پروفایل کامل (سطح، استریک، ماموریت‌ها، نشان‌ها، گردونه، جدول قهرمانان)
@@ -28,7 +30,7 @@ export async function GET(req: NextRequest) {
     if (!profile) return NextResponse.json({ error: "کاربر یافت نشد" }, { status: 404 });
     return NextResponse.json(profile);
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/gamification", e);
     return NextResponse.json({ error: "خطا در دریافت پروفایل گیمیفیکیشن" }, { status: 500 });
   }
 }
@@ -87,7 +89,7 @@ export async function POST(req: NextRequest) {
         pointsGained: mission.pointsReward,
         spinsGained: mission.spinReward,
         levelUp: null as { from: number; to: number; title: string } | null,
-        badgesUnlocked: [] as any[],
+        badgesUnlocked: [] as RewardDelta["badgesUnlocked"],
         missionsCompleted: [],
       };
       await awardPoints(userId, mission.pointsReward, `جایزه ماموریت «${mission.title}»`);
@@ -120,7 +122,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/gamification", e);
     return NextResponse.json({ error: "خطا در موتور گیمیفیکیشن" }, { status: 500 });
   }
 }

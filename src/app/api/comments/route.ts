@@ -4,6 +4,7 @@ import { awardPoints, awardXp, recordEvent, checkBadges } from "@/lib/gamify";
 import { getUserFromRequest, unauthorized } from "@/lib/authGuards";
 import { hasPurchased } from "@/lib/reviews";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    ثبت دیدگاه محصول
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/comments", e);
     return NextResponse.json({ error: "خطا در ثبت دیدگاه" }, { status: 500 });
   }
 }

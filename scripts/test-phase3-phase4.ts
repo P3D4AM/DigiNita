@@ -18,6 +18,13 @@
  * اجرا: bun scripts/test-phase3-phase4.ts
  */
 import { PrismaClient } from "@prisma/client";
+
+/** کاربر حتماً باید موجود باشد (تست روی داده‌ای که خودش ساخته) — خطای واضح اگر نبود */
+async function mustUser(db: PrismaClient, id: string) {
+  const u = await db.user.findUnique({ where: { id } });
+  if (!u) throw new Error(`کاربر ${id} در دیتابیس تست پیدا نشد — fixture خراب است`);
+  return u;
+}
 import { ensureTestAdmin } from "./lib/test-admin";
 import { createHmac } from "crypto";
 
@@ -229,7 +236,7 @@ async function main() {
      ================================================================ */
   console.log("\n── T3: Callback سه‌باره بانک → فقط اولی پردازش ──");
   const cb = { gateway: "mellat", authority: pay2.authority, result: "success" as const, reference: "MLTRF-TEST-1", cardPan: "**** 9999" };
-  const userBefore = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const userBefore = await mustUser(db, u1.user.id);
   const cbs: any[] = [];
   for (let i = 0; i < 3; i++) cbs.push(await signedCallback(cb));
   check("T3.1 هر سه Callback → 200", cbs.every((c) => c.status === 200), cbs.map((c) => c.status).join(","));
@@ -309,7 +316,7 @@ async function main() {
      T6 — شارژ کیف پول از جریان Payment (مثال 3.4: wallet +100 یک‌بار)
      ================================================================ */
   console.log("\n── T6: شارژ کیف پول از درگاه + Callback سه‌باره ──");
-  const u6 = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const u6 = await mustUser(db, u1.user.id);
   r = await j("/api/wallet", {
     method: "POST", headers: { ...auth(u1.token!), ...JSONH },
     body: JSON.stringify({ action: "topup", amount: 100000, gateway: "mellat" }),
@@ -321,13 +328,13 @@ async function main() {
   // پرداخت + سه Callback تکراری HTTP با همان authority
   r = await simulatePay(u1.token!, topupPay.authority);
   check("T6.3 پرداخت شارژ موفق", r.status === 200 && r.data.ok === true);
-  const u6After = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const u6After = await mustUser(db, u1.user.id);
   check("T6.4 کیف پول +۱۰۰,۰۰۰ دقیقاً یک‌بار", u6After.walletBalance === u6.walletBalance + 100000, `${u6.walletBalance} → ${u6After.walletBalance}`);
 
   const topupRow = await db.payment.findUnique({ where: { id: topupPay.id } });
   const cb6 = { gateway: "mellat", authority: topupPay.authority, result: "success" as const, reference: topupRow?.reference, cardPan: null };
   await signedCallback(cb6); await signedCallback(cb6);
-  const u6After2 = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const u6After2 = await mustUser(db, u1.user.id);
   check("T6.5 دو Callback تکراری → موجودی ثابت", u6After2.walletBalance === u6After.walletBalance, `${u6After.walletBalance} == ${u6After2.walletBalance}`);
 
   const ledgerRows = await db.walletTransaction.findMany({ where: { userId: u1.user.id, type: "topup", referenceType: "payment", referenceId: topupPay.id } });
@@ -337,7 +344,7 @@ async function main() {
      T7 — سفارش لغو‌شده + پرداخت موفق → بازگشت خودکار به کیف پول
      ================================================================ */
   console.log("\n── T7: پرداختِ سفارش لغوشده → refund خودکار ──");
-  const u7Before = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const u7Before = await mustUser(db, u1.user.id);
   r = await placeOnlineOrder(u1.token!, prodA.id, 1, "saderat");
   const order7 = r.data.order, pay7 = r.data.payment;
   // ادمین سفارش را لغو می‌کند قبل از پرداخت
@@ -349,7 +356,7 @@ async function main() {
   // مشتری (ناآگاه) پرداخت می‌کند
   r = await simulatePay(u1.token!, pay7.authority);
   check("T7.2 بانک پرداخت را گرفت (ok)", r.status === 200 && r.data.ok === true, JSON.stringify(r.data).slice(0, 100));
-  const u7After = await db.user.findUnique({ where: { id: u1.user.id } })!;
+  const u7After = await mustUser(db, u1.user.id);
   const payRow7 = await db.payment.findUnique({ where: { id: pay7.id } });
   const orderRow7 = await db.order.findUnique({ where: { id: order7.id } });
   check("T7.3 مبلغ خودکار به کیف پول برگشت", u7After.walletBalance === u7Before.walletBalance + pay7.amount, `${u7Before.walletBalance} → ${u7After.walletBalance} (+${pay7.amount})`);

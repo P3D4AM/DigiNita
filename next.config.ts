@@ -15,14 +15,18 @@ const isProd = process.env.NODE_ENV === "production";
 const CSP = [
   "default-src 'self'",
   /* اسکریپت‌های bootstrap همراه HTML Next نیازمند unsafe-inline‌اند؛
-     eval فقط برای React Refresh در dev */
+     حذف آن نیازمند Middleware + Nonce است (الگوی رسمی Next.js در
+     docs/SECURITY-HEADERS.md ارزیابی شده — فعلاً با unsafe-inline و
+     justify مستند) */
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  /* سوکت realtime (3003) و API داخل سایت */
-  "connect-src 'self' ws: wss:",
+  /* سوکت realtime از طریق Reverse Proxy هم‌مبدأ (مسیر نسبی در
+     useRealtime) سرو می‌شود و پورت مستقیم ۳۰۰۳ فقط loopback است —
+     wildcard ws/wss حذف شد (فاز ۴) */
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -44,10 +48,7 @@ const nextConfig: NextConfig = {
   /* ماژول‌های native سرور — نباید توسط باندلر inline شوند تا
      خروجی standalone آن‌ها را در node_modules کپی کند */
   serverExternalPackages: ["argon2"],
-  /* config options here */
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  /* خطاهای TypeScript در Build مخفی نمی‌شوند — Phase 4: همه رفع شده‌اند */
   reactStrictMode: false,
   /* حذف دکمه شناور Dev Tools (مثلث Next.js) که برای بازدیدکننده‌ها
      به‌صورت یک آیکون مزاحم/فلش‌مانند دیده می‌شود — به‌جود سئو و تجربه کاربری */

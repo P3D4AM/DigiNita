@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSellerOwner, sellerUnauthorized } from "@/lib/sellerAuth";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    پنل فروشندگان — کتابخانه تصاویر (فقط خواندن)
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ media: list });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel/media", e);
     return NextResponse.json({ error: "خطا در دریافت کتابخانه" }, { status: 500 });
   }
 }

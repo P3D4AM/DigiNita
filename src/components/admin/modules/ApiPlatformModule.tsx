@@ -131,9 +131,8 @@ export function ApiPlatformModule() {
   return (
     <div className="space-y-5">
       <ModuleHeader
-        icon={Code2}
         title="API و توسعه‌دهندگان"
-        desc="پلتفرم RESTful با احراز هویت OAuth2/JWT — کلیدهای API برای نرم‌افزارهای خارجی، کاتالوگ endpointها و راهنمای اتصال"
+        description="پلتفرم RESTful با احراز هویت OAuth2/JWT — کلیدهای API برای نرم‌افزارهای خارجی، کاتالوگ endpointها و راهنمای اتصال"
       />
 
       {/* KPI */}

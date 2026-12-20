@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
 import { notifySellerRequest } from "@/lib/notify";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    فروشندگان — سمت کاربر (هویت فقط از JWT — Phase 1.6)
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
         .sort((a, b) => (b.productCount || 0) - (a.productCount || 0)),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/sellers", e);
     return NextResponse.json({ sellers: [] });
   }
 }
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, requestId: created.id });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/sellers", e);
     return NextResponse.json({ error: "خطا در ثبت درخواست" }, { status: 500 });
   }
 }

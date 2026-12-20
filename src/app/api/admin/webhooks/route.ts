@@ -6,6 +6,7 @@ import { generateWebhookSecret } from "@/lib/jwt";
 import { enqueue } from "@/lib/queue";
 import { encryptSecret, decryptSecret, maskSecret, encryptionKeySource } from "@/lib/crypto/secretBox";
 import { validateOutboundUrl } from "@/lib/ssrf";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    مدیریت وب‌هوک‌ها — /api/admin/webhooks  (گارد JWT ادمین)
@@ -201,7 +202,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/webhooks", e);
     return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
   }
 }

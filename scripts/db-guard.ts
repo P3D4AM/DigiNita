@@ -16,6 +16,7 @@
 import { execSync } from "node:child_process";
 import { existsSync, readdirSync, copyFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { Database } from "bun:sqlite";
 
 const DB = join(process.cwd(), "db", "custom.db");
 const MIN_SIZE = 100_000; // زیر ۱۰۰KB = قطعاً خالی/خراب
@@ -27,7 +28,6 @@ function log(msg: string) {
 /** شمارش محصولات — فقط با sqlite خواندنی از طریق bun:sqlite */
 function productCount(path: string): number {
   try {
-    const { Database } = require("bun:sqlite");
     const db = new Database(path, { readonly: true });
     try {
       const row = db.query("SELECT COUNT(*) AS n FROM Product").get() as any;

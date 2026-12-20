@@ -86,7 +86,7 @@ function fromB64url(s: string): Buffer {
   return Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 }
 
-function verifyAccessToken(token: string): { sub: string; role: string } | null {
+function verifyAccessToken(token: string): { sub: string; role: string; exp: number } | null {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
@@ -104,7 +104,7 @@ function verifyAccessToken(token: string): { sub: string; role: string } | null 
     const payload = JSON.parse(fromB64url(body).toString("utf8"));
     if (!payload || payload.type !== "access" || !payload.sub) return null;
     if (payload.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { sub: payload.sub, role: payload.role };
+    return { sub: payload.sub, role: payload.role, exp: payload.exp };
   } catch {
     return null;
   }
@@ -121,7 +121,7 @@ const io = new Server(wsHttp, {
 });
 
 interface AuthedSocket extends Socket {
-  data: { userId?: string; role?: string };
+  data: { userId?: string; role?: string; tokenExp?: number };
 }
 
 const onlineUsers = new Map<string, Set<string>>(); // userId -> socket ids
@@ -137,6 +137,7 @@ io.use((socket: AuthedSocket, next) => {
   }
   socket.data.userId = claims.sub;
   socket.data.role = claims.role;
+  socket.data.tokenExp = claims.exp;
   next();
 });
 
@@ -146,6 +147,19 @@ io.on("connection", (socket: AuthedSocket) => {
   // عضویت در روم شخصی + روم مدیران
   socket.join(`user:${userId}`);
   if (role === "admin") socket.join("admins");
+
+  /* انقضای نشست با انقضای توکن (Phase 4): توکن access کوتاه‌عمر است؛
+     اتصال باید هم‌زمان با آن تمام شود تا اتصال مجدد با توکن تازه و
+     راستی‌آزمایی مجدد نقش/وضعیت کاربر انجام شود — کاربر مسدودشده
+     یا نقش‌سلب‌شده امکان اتصال مجدد ندارد. */
+  if (socket.data.tokenExp) {
+    const msLeft = socket.data.tokenExp * 1000 - Date.now();
+    if (msLeft <= 0) {
+      socket.disconnect(true);
+    } else {
+      setTimeout(() => socket.disconnect(true), msLeft + 1_000).unref?.();
+    }
+  }
 
   // ثبت آنلاین بودن
   if (!onlineUsers.has(userId!)) onlineUsers.set(userId!, new Set());

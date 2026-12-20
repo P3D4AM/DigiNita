@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePost } from "@/lib/ssr/revalidate";
 import { db } from "@/lib/db";
 import { verifyAccessToken } from "@/lib/jwt";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    نظرات نوشته‌ها — GET/POST /api/posts/[slug]/comments
@@ -30,7 +31,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
       })),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/posts/[slug]/comments", e);
     return NextResponse.json({ comments: [] }, { status: 500 });
   }
 }
@@ -40,8 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     /* احراز هویت — Authorization: Bearer <access_token> */
     const auth = req.headers.get("authorization") || "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    const payload = token ? verifyAccessToken(token) : null;
-    if (!payload) {
+    const verify = token ? verifyAccessToken(token) : null;
+    if (!verify?.valid || !verify.payload?.sub) {
       return NextResponse.json({ error: "برای ثبت نظر ابتدا وارد حساب خود شوید" }, { status: 401 });
     }
 
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     if (text.length < 3) return NextResponse.json({ error: "متن نظر خیلی کوتاه است" }, { status: 400 });
     if (text.length > 1000) return NextResponse.json({ error: "متن نظر نباید بیشتر از ۱۰۰۰ نویسه باشد" }, { status: 400 });
 
-    const user = await db.user.findUnique({ where: { id: payload.sub }, select: { id: true, name: true } });
+    const user = await db.user.findUnique({ where: { id: verify.payload.sub }, select: { id: true, name: true } });
     if (!user) return NextResponse.json({ error: "کاربر پیدا نشد" }, { status: 401 });
 
     const created = await db.postComment.create({
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/posts/[slug]/comments", e);
     return NextResponse.json({ error: "خطا در ثبت نظر" }, { status: 500 });
   }
 }

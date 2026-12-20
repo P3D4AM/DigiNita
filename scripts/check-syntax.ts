@@ -7,8 +7,9 @@ let bad = 0;
 for (const f of FILES) {
   const src = fs.readFileSync(f, "utf8");
   const sf = ts.createSourceFile(f, src, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-  // خطاهای پارس (نه خطاهای تایپ)
-  const diags = sf.parseDiagnostics || [];
+  // خطاهای پارس (نه خطاهای تایپ) — parseDiagnostics در API عمومی تایپ نشده،
+  // ولی روی SourceFile همیشه موجود است
+  const diags = (sf as { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics ?? [];
   const errs = diags.filter((d) => d.category === ts.DiagnosticCategory.Error);
   if (errs.length) {
     bad++;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSellerOwner, sellerUnauthorized } from "@/lib/sellerAuth";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    پنل فروشندگان — صندوق چت با خریداران
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
       totalUnread: convs.reduce((a, c) => a + c.unreadForSeller, 0),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel/chat", e);
     return NextResponse.json({ error: "خطا در دریافت گفتگوها" }, { status: 500 });
   }
 }
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/seller-panel/chat", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }

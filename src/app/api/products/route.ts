@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyApiKey } from "@/lib/authGuards";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    GET /api/products — جستجوی پیشرفته + فیلترهای چندبعدی + Facets
@@ -95,7 +96,9 @@ export async function GET(req: NextRequest) {
         include: { category: true, seller: { select: { id: true, name: true, isMarketplace: true, active: true } } },
       });
       const map = new Map(products.map((p) => [p.id, p]));
-      const ordered = ids.map((id) => map.get(id)).filter(Boolean) as any[];
+      const ordered = ids
+        .map((id) => map.get(id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
       return NextResponse.json({
         products: ordered.map((p) => serializeProduct(p, p.category)),
         total: ordered.length,
@@ -345,7 +348,7 @@ export async function GET(req: NextRequest) {
       facets,
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/products", e);
     return NextResponse.json({ error: "خطا در دریافت محصولات" }, { status: 500 });
   }
 }

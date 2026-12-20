@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
 import { awardPoints, awardXp, recordEvent, checkBadges } from "@/lib/gamify";
 import { revalidateProduct } from "@/lib/ssr/revalidate";
+import { logRouteError } from "@/lib/logger";
 
 /**
  * POST /api/questions — ثبت پرسش درباره یک کالا (Q&A).
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
       gamify: { pointsGained: 20, xpGained: 15, levelUp, missionsCompleted, badgesUnlocked },
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/questions", e);
     return NextResponse.json({ error: "خطا در ثبت پرسش" }, { status: 500 });
   }
 }

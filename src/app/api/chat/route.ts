@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth, identityMismatch } from "@/lib/auth/authenticate";
+import { logRouteError } from "@/lib/logger";
 
 /* ================================================================
    چت زنده خریدار ↔ فروشنده — سمت خریدار (هویت فقط از JWT — Phase 1.6)
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
       totalUnread: convs.reduce((a, c) => a + c.unreadForBuyer, 0),
     });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/chat", e);
     return NextResponse.json({ error: "خطا در دریافت گفتگوها" }, { status: 500 });
   }
 }
@@ -252,7 +253,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "اکشن نامعتبر" }, { status: 400 });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/chat", e);
     return NextResponse.json({ error: "خطا در پردازش" }, { status: 500 });
   }
 }

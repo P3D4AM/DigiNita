@@ -44,6 +44,13 @@ async function j(url: string, init?: RequestInit) {
 }
 
 /** کاربر تستی مستقیم در DB + توکن محلی (بدون rate-limit لاگین) */
+async function makeAdmin() {
+  const user = await db.user.create({
+    data: { phone: "0917" + String(Math.floor(10000000 + Math.random() * 89999999)).slice(0, 8) + "0", password: await hashPassword("Adm1234!" + SUFFIX), name: `تست پرداخت-ادمین ${SUFFIX}`, role: "admin" },
+  });
+  return { id: user.id, token: signAccessToken({ id: user.id, role: user.role }) };
+}
+
 async function makeUser() {
   const user = await db.user.create({
     data: { phone: "0916" + String(Math.floor(10000000 + Math.random() * 89999999)).slice(0, 8) + "0", password: await hashPassword("Pay1234!"), name: `تست پرداخت ${SUFFIX}` },
@@ -267,12 +274,16 @@ async function main() {
     const p = await makeProduct();
     const { orderId } = await startPayment(user, p, "saderat");
     await db.orderItem.deleteMany({ where: { orderId } }).catch(() => {});
-    /* درگاه را واقعی با terminal ساختگی کن → آدرس شاپراک در سندباکس غیرقابل‌دسترس */
-    await db.setting.upsert({
-      where: { key: "payment:saderat" },
-      update: { value: JSON.stringify({ mode: "real", terminalId: "p8-timeout-test-123" }) },
-      create: { key: "payment:saderat", value: JSON.stringify({ mode: "real", terminalId: "p8-timeout-test-123" }) },
+    /* درگاه را واقعی با terminal ساختگی کن → آدرس شاپراک در سندباکس غیرقابل‌دسترس.
+       از مسیر رسمی ادمین می‌نویسیم (رمزنگاری + ابطال کش credentials) تا تست
+       قطعی باشد — نوشتن مستقیم DB کش ۶۰ثانیه‌ای سرور را کهنه نگه می‌داشت. */
+    const admin6 = await makeAdmin();
+    cleanupIds.users.push(admin6.id);
+    const save6 = await j("/api/admin/payments", {
+      method: "POST", headers: auth(admin6.token),
+      body: JSON.stringify({ action: "save-config", gateway: "saderat", config: { mode: "real", terminalId: "p8-timeout-test-123" } }),
     });
+    check("۶-pre. ذخیره پیکربندی real از مسیر ادمین موفق", save6.status === 200 && save6.data?.ok === true, `status=${save6.status}`);
     const t0 = Date.now();
     const boom = await j("/api/payments", {
       method: "POST", headers: auth(user.token),
@@ -289,8 +300,11 @@ async function main() {
     check("۶c. سفارش سالم ماند (awaiting_payment)", order?.status === "awaiting_payment");
     check("۶d. سقف زمانی fetchWithTimeout رعایت شد", dt < 20_000, `${(dt / 1000).toFixed(1)}s`);
 
-    /* برگرداندن به simulated و retry موفق */
-    await db.setting.delete({ where: { key: "payment:saderat" } });
+    /* برگرداندن به simulated و retry موفق — از همان مسیر ادمین (ابطال کش) */
+    await j("/api/admin/payments", {
+      method: "POST", headers: auth(admin6.token),
+      body: JSON.stringify({ action: "save-config", gateway: "saderat", config: { mode: "simulated" } }),
+    });
     const retry = await j("/api/payments", {
       method: "POST", headers: auth(user.token),
       body: JSON.stringify({ orderId, gateway: "saderat" }),

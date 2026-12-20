@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
+import { logRouteError } from "@/lib/logger";
 
 /** GET /api/admin/comments — all comments with product + user, filterable */
 export async function GET(req: NextRequest) {
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ comments: list, total: list.length });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/comments", e);
     return NextResponse.json({ error: "خطا در دریافت نظرات" }, { status: 500 });
   }
 }
@@ -83,7 +84,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error(e);
+    logRouteError("/api/admin/comments", e);
     return NextResponse.json({ error: "خطا در حذف نظر" }, { status: 500 });
   }
 }

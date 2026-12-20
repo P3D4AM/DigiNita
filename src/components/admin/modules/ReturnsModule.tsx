@@ -163,7 +163,7 @@ export function ReturnsModule() {
     <div className="space-y-5">
       <ModuleHeader
         title="مدیریت مرجوعی‌ها"
-        subtitle="بررسی درخواست‌های بازگشت کالا و بازپرداخت به مشتریان"
+        description="بررسی درخواست‌های بازگشت کالا و بازپرداخت به مشتریان"
       />
 
       {/* KPI ها */}
@@ -197,7 +197,7 @@ export function ReturnsModule() {
             >
               {t.label}
               {t.id && (data?.statusCounts?.[t.id] ?? 0) > 0 && (
-                <span className="ms-1.5 opacity-80 tnum">{formatPrice(data.statusCounts[t.id])}</span>
+                <span className="ms-1.5 opacity-80 tnum">{formatPrice(data?.statusCounts?.[t.id] ?? 0)}</span>
               )}
             </button>
           ))}
