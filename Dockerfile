@@ -58,6 +58,8 @@ COPY --from=build --chown=1000:1000 /app/scripts ./scripts
 COPY --from=build --chown=1000:1000 /app/src/lib ./src/lib
 COPY --from=build --chown=1000:1000 /app/package.json ./package.json
 COPY --from=build --chown=1000:1000 /app/bun.lock ./bun.lock
+# tsconfig برای path-alias های runtime (@/…) در اسکریپت‌های entrypoint (Bun آن را می‌خواند)
+COPY --from=build --chown=1000:1000 /app/tsconfig.json ./tsconfig.json
 
 # پوشه دیتابیس/Backup (volume) + مجوزها — هنوز root هستیم (RUN قبل از USER)
 RUN mkdir -p /app/db /app/backups \

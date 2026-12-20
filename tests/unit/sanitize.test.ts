@@ -178,3 +178,142 @@ describe("htmlToPlainText / looksLikeHtml", () => {
     expect(looksLikeHtml("متن ساده")).toBe(false);
   });
 });
+
+/* ================================================================
+   فاز ۸ — بازبینی امنیتی نهایی: Payloadهای دورزننده و JSON-LD/CSS
+   ================================================================ */
+import { safeJsonForScript, sanitizeStyleCss } from "../../src/lib/sanitize";
+
+describe("فاز ۸ — Payloadهای دورزننده (Adversarial)", () => {
+  const PAYLOADS = [
+    /* parser differential / توکن‌سازی مبهم */
+    `<scr<script>ipt>alert(1)</scr</script>ipt>`,
+    `<script/src=data:,alert(1)>`,
+    `<script\nsrc=x>alert(1)</script>`,
+    `<SCRIPT>alert(1)</SCRIPT >`,
+    `<script\x00>alert(1)</script>`,
+    `<svg><p><style><a href="</style><img src onerror=alert(1)>">`,
+    `<svg><script>alert(1)</script></svg>`,
+    `<math><mtext><table><mglyph><style><!--</style><img src=x onerror=alert(1)>`,
+    `<form><math><mtext></form><form><mglyph><style></math><img src onerror=alert(1)>`,
+    `<!--><script>alert(1)</script>-->`,
+    `<!--[if gte IE 4]><script>alert(1)</script><![endif]-->`,
+    `<iframe srcdoc="<script>alert(1)</script>">`,
+    `<a href="jav&#x09;ascript:alert(1)">x</a>`,
+    `<a href="javascript&colon;alert(1)">x</a>`,
+    `<a href=" &#14;  javascript:alert(1)">x</a>`,
+    `<a href="java\0script:alert(1)">x</a>`,
+    `<img src="x" onerror="alert(1)">`,
+    `<img src=x onerror=alert(1)//>`,
+    `<img/src="x"/onerror="alert(1)">`,
+    `<details open ontoggle=alert(1)>`,
+    `<video><source onerror="alert(1)">`,
+    `<object data="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">`,
+    `<img src="data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9ImFsZXJ0KDEpIj4=">`,
+    `<p style="background:url(javascript:alert(1))">x</p>`,
+    `<p style="behavior:url(#default#time2)">x</p>`,
+    `<p style="width: expression(alert(1))">x</p>`,
+    `<a href="vbscript:msgbox(1)">x</a>`,
+    `<a href="//evil.com">x</a>`,
+    `<a href="http://user:pass@evil.com">x</a>`,
+    `<base href="//evil.com/">`,
+    `<meta http-equiv="refresh" content="0;url=javascript:alert(1)">`,
+    `<img src=x:alert(1) onerror=eval(src)>`,
+    `<xmp><script>alert(1)</script></xmp>`,
+    `<textarea><script>alert(1)</script></textarea>`,
+    `<title><img src=x onerror=alert(1)></title>`,
+    `<noscript><p title="</noscript><img src=x onerror=alert(1)>">`,
+    `<template><script>alert(1)</script></template>`,
+    `<div id="</div><script>alert(1)</script>">x</div>`,
+  ];
+
+  test("هیچ payload اجرایی از sanitizeHtml عبور نمی‌کند", () => {
+    for (const payload of PAYLOADS) {
+      const out = sanitizeHtml(payload);
+      /* بدون تگ اجرایی، بدون onclick/onerror، بدون javascript:، بدون expression */
+      expect(out).not.toMatch(/<\s*script/i);
+      expect(out).not.toMatch(/<\s*iframe/i);
+      expect(out).not.toMatch(/<\s*svg/i);
+      expect(out).not.toMatch(/<\s*math/i);
+      expect(out).not.toMatch(/<\s*object/i);
+      expect(out).not.toMatch(/<\s*embed/i);
+      expect(out).not.toMatch(/<\s*base/i);
+      expect(out).not.toMatch(/<\s*meta/i);
+      expect(out).not.toMatch(/<\s*template/i);
+      expect(out).not.toMatch(/<\s*form/i);
+      expect(out).not.toMatch(/on[a-z]+\s*=/i);
+      expect(out).not.toMatch(/javascript\s*:/i);
+      expect(out).not.toMatch(/vbscript\s*:/i);
+      expect(out).not.toMatch(/expression\s*\(/i);
+      expect(out).not.toMatch(/behavior\s*:/i);
+      expect(out).not.toMatch(/url\s*\(\s*['"]?\s*j/i);
+      expect(out).not.toMatch(/srcdoc/i);
+      expect(out).not.toMatch(/data:text\/html/i);
+      expect(out).not.toMatch(/data:image\/svg/i);
+    }
+  });
+
+  test("محتوای متن مجاز از payloadها حفظ می‌شود (نه حذف کل خروجی)", () => {
+    const out = sanitizeHtml(`<p>متن مشروع</p><script>alert(1)</script>`);
+    expect(out).toContain("متن مشروع");
+  });
+
+  test("idempotence روی payloadها (مقاوم در برابر دورزدن دوباره)", () => {
+    for (const payload of PAYLOADS) {
+      const once = sanitizeHtml(payload);
+      const twice = sanitizeHtml(once);
+      expect(twice).toBe(once);
+    }
+  });
+
+  test("غربیلگ نهایی: خروجی فقط تگ‌های مجاز دارد", () => {
+    const ALLOWED = new Set(["a","abbr","b","blockquote","br","caption","code","col","colgroup","dd","del","details","div","dl","dt","em","figcaption","figure","h1","h2","h3","h4","h5","h6","hr","i","img","ins","kbd","li","mark","ol","p","pre","q","s","samp","small","span","strong","sub","summary","sup","table","tbody","td","tfoot","th","thead","tr","u","ul","var","wbr"]);
+    for (const payload of PAYLOADS) {
+      const out = sanitizeHtml(payload);
+      const tags = [...out.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)/g)].map((m) => m[1].toLowerCase());
+      for (const t of tags) expect(ALLOWED.has(t)).toBe(true);
+    }
+  });
+});
+
+describe("فاز ۸ — safeJsonForScript (JSON-LD در <script>)", () => {
+  test("</script> در داده نمی‌تواند از تگ خارج شود", () => {
+    const evil = { name: `</script><script>alert(1)</script>` };
+    const out = safeJsonForScript(evil);
+    expect(out).not.toContain("</script>");
+    expect(out).not.toContain("<script");
+    expect(out).toContain("\\u003c");
+    /* JSON معتبر می‌ماند */
+    expect(JSON.parse(out)).toEqual(evil);
+  });
+
+  test("متن عادی دست‌نخورده و معتبر", () => {
+    const data = { name: "گوشی نمونه", price: "120000" };
+    const out = safeJsonForScript(data);
+    expect(JSON.parse(out)).toEqual(data);
+  });
+
+  test("U+2028/2029 (شکستن JS string) escape می‌شوند", () => {
+    const out = safeJsonForScript({ a: "x\u2028y\u2029z" });
+    expect(out).toContain("\\u2028");
+    expect(out).toContain("\\u2029");
+  });
+});
+
+describe("فاز ۸ — sanitizeStyleCss (CSS در <style>)", () => {
+  test("شکستن تگ style حذف می‌شود", () => {
+    const evil = ".a{color:red}</style><script>alert(1)</script>";
+    const out = sanitizeStyleCss(evil);
+    expect(out).not.toContain("<");
+    expect(out).toContain(".a{color:red}");
+  });
+
+  test("CSS مشروع دست‌نخورده", () => {
+    const css = ".bw-x{display:flex;gap:16px}@container (max-width:768px){.a{flex:1}}";
+    expect(sanitizeStyleCss(css)).toBe(css);
+  });
+
+  test("کاراکترهای کنترلی حذف می‌شوند", () => {
+    expect(sanitizeStyleCss(".a{color:\x00red}")).not.toContain("\x00");
+  });
+});

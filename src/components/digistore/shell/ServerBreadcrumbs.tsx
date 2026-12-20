@@ -1,3 +1,4 @@
+import { safeJsonForScript } from "@/lib/sanitize";
 import Link from "next/link";
 import { ChevronLeft, Home } from "lucide-react";
 import type { ReactNode } from "react";
@@ -65,7 +66,7 @@ export function JsonLd({ data }: { data: object | object[] }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }) }}
+      dangerouslySetInnerHTML={{ __html: safeJsonForScript({ "@context": "https://schema.org", "@graph": graph }) }}
     />
   );
 }

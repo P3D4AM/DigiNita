@@ -1,3 +1,4 @@
+import { safeJsonForScript } from "@/lib/sanitize";
 import type { Metadata } from "next";
 import { getHomeData, getMenuCategories } from "@/lib/ssr/loaders";
 import { StorefrontShell } from "@/components/digistore/shell/StorefrontShell";
@@ -125,7 +126,7 @@ export default async function Page() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildGlobalJsonLd(SITE)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonForScript(buildGlobalJsonLd(SITE)) }}
       />
       <StorefrontShell categories={categories as any}>
         <h1 className="sr-only">دیجی‌استور — فروشگاه اینترنتی خرید آنلاین کالای اصل</h1>

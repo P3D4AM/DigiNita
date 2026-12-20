@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import type { BuilderCtx, DynamicCtx, PageDoc } from "./types";
 import { docCss } from "./style";
+import { sanitizeStyleCss } from "@/lib/sanitize";
 import { renderWidget } from "./widgets";
 import { WIDGET_MAP } from "./library";
 
@@ -32,7 +33,8 @@ export function PageRenderer({ doc, ctx, mode, dynamic, selectedId, onSelect }: 
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
+      {/* CSS تولیدی صفحه‌ساز — پاک‌سازی ضد شکستن تگ style (XSS) */}
+      <style dangerouslySetInnerHTML={{ __html: sanitizeStyleCss(css) }} />
       <div className={cn("pb-v2-renderer", mode === "edit" && "pb-v2-edit")}>
         {doc.sections.map((s) => {
           if (s.hidden) return mode === "edit" ? (

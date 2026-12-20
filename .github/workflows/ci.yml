@@ -13,7 +13,8 @@
 #    ۶) تست‌های دیتابیس/امنیتی/مالی (SQLite موقت واقعی + Migration واقعی)
 #    ۷) تست‌های امنیت + هم‌زمانی + پرداخت + یکپارچگی (سرور dev واقعی + دیتای seed)
 #    ۸) Build پروداکشن (تایپ‌چک کامل Next)
-#    ۹) ساخت Docker Image + بوت و سلامت‌سنجی کانتینر
+#    ۹) Build دو Docker Image صریح (فروشگاه + Realtime) + Smoke Test
+#       واقعی هر دو + Docker Compose Integration
 #
 #  Permission حداقلی: contents:read — هیچ Secret واقعی استفاده نمی‌شود
 #  (مقادیر env زیر کلیدهای تست موقت‌اند، تولیدشده فقط برای CI).
@@ -39,7 +40,7 @@ jobs:
   quality-gate:
     name: کیفیت — Build/Test/Security
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     env:
       # کلیدهای موقت CI — مقدار واقعی ندارند و فقط برای تست تولید شده‌اند
@@ -140,27 +141,25 @@ jobs:
           NODE_ENV: production
         run: bun run build
 
-      - name: ساخت Docker Image
-        run: docker build -t digistore-ci:${{ github.sha }} .
+      # ---------- Docker: دو Build مستقل و صریح (فاز ۴) ----------
+      # Stage آخر Dockerfile «realtime» است — build ساده الزاماً ایمیج
+      # فروشگاه نمی‌سازد؛ هر دو Target جداگانه و صریح ساخته می‌شوند.
 
-      - name: سلامت‌سنجی کانتینر Docker (بوت + پاسخ HTTP)
-        run: |
-          docker run -d --name digistore-ci-smoke -p 3100:3000 \
-            -e JWT_SECRET=ci-smoke-jwt-secret-0123456789abcdef0123456789abcdef \
-            -e WS_INTERNAL_SECRET=ci-smoke-ws-secret-0123456789abcdef \
-            -e ENCRYPTION_KEY=ci-smoke-encryption-key-0123456789abcdef0123456789 \
-            digistore-ci:${{ github.sha }}
-          code=000
-          for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/ || true)
-            if [ "$code" = "200" ]; then break; fi
-            sleep 2
-          done
-          if [ "$code" != "200" ]; then
-            echo "⛔ کانتینر سلامت را تایید نکرد (آخرین کد: $code) — لاگ کانتینر:"
-            docker logs --tail 60 digistore-ci-smoke
-            docker rm -f digistore-ci-smoke
-            exit 1
-          fi
-          echo "✅ کانتینر بوت شد، Migration اجرا شد و صفحه اصلی 200 برگرداند"
-          docker rm -f digistore-ci-smoke
+      - name: Docker Build — ایمیج فروشگاه (target=runner)
+        run: docker build --target runner -t digistore-app-ci:${{ github.sha }} .
+
+      - name: Docker Build — ایمیج Realtime (target=realtime)
+        run: docker build --target realtime -t digistore-realtime-ci:${{ github.sha }} .
+
+      # ---------- Smoke Test واقعی هر دو ایمیج (فاز ۴) ----------
+
+      - name: Smoke Test — فروشگاه (بوت/Migration/Volume/HTTP 200/غیر root)
+        run: bash scripts/ci/smoke-app.sh digistore-app-ci:${{ github.sha }} 3200
+
+      - name: Smoke Test — Realtime (/health پورت 3004 + WS غیر root + احراز هویت)
+        run: bash scripts/ci/smoke-realtime.sh digistore-realtime-ci:${{ github.sha }} 3303 3304
+
+      # ---------- Docker Compose Integration (هر دو سرویس هم‌زمان) ----------
+
+      - name: Docker Compose — تست یکپارچه دو سرویس + Health Check
+        run: bash scripts/ci/compose-test.sh

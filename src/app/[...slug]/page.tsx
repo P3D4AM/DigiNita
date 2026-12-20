@@ -1,3 +1,4 @@
+import { safeJsonForScript } from "@/lib/sanitize";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import DigiStoreApp from "@/components/digistore/DigiStoreApp";
@@ -266,7 +267,7 @@ export default async function CatchAllPage({ params }: { params: Promise<{ slug:
       {serverJsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(serverJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonForScript(serverJsonLd) }}
         />
       )}
       <DigiStoreApp />

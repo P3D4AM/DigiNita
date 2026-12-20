@@ -75,8 +75,21 @@ ADMIN_PHONE=09121234567 ADMIN_PASSWORD='<رمز قوی حداقل ۱۰ کارا�
 
 ```bash
 docker compose up -d --build
-# اپ روی :3000 و سرویس Realtime روی :3003
+# اپ روی :3000 و سرویس Realtime روی :3003 (loopback) و :3004 (داخلی)
 ```
+
+ساخت «تک‌سرویسی» هر ایمیج — Stage آخر Dockerfile سرویس Realtime است،
+بنابراین build بدون target الزاماً ایمیج فروشگاه نمی‌سازد؛ برای هر
+سرویس target صریح بدهید:
+
+```bash
+docker build --target runner   -t digistore-app .      # ایمیج فروشگاه
+docker build --target realtime -t digistore-realtime . # ایمیج Realtime
+docker run -p 3000:3000 -v digistore-data:/app/db digistore-app
+```
+
+> هر دو سرویس با کاربر غیر root (کاربر آمادهٔ `bun` با UID 1000 در
+> ایمیج پایه `oven/bun:1`) اجرا می‌شوند.
 
 ---
 

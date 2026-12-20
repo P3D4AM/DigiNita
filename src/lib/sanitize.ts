@@ -393,3 +393,29 @@ export function htmlToPlainText(value: unknown): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/**
+ * خروجی امن JSON برای درج داخل <script type="application/ld+json">.
+ * JSON.stringify به‌تنهایی «<» را escape نمی‌کند — رشتهٔ </script>
+ * در داده (عنوان محصول/مقاله) می‌تواند از تگ اسکریپت خارج شود (XSS).
+ * همهٔ < > & و جداکننده‌های خط U+2028/2029 escape می‌شوند.
+ */
+export function safeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * CSS امن برای درج داخل <style> — شکستن تگ (</style>) و کاراکترهای
+ * کنترلی حذف می‌شوند. CSS معتبر هرگز «<» لازم ندارد.
+ */
+export function sanitizeStyleCss(css: string): string {
+  if (typeof css !== "string") return "";
+  return css
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/</g, "");
+}

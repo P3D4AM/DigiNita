@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "@/lib/sanitize";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, unauthorized } from "@/lib/adminAuth";
@@ -142,7 +143,8 @@ export async function POST(req: NextRequest) {
         subtitle: (d.subtitle || "").trim(),
         excerpt: (d.excerpt || "").trim(),
         coverImage: (d.coverImage || "").trim(),
-        content: d.content || "",
+        /* ذخیره هم پاک‌سازی می‌شود (render هم sanitize می‌کند — لایه دوم) */
+        content: sanitizeHtml(typeof d.content === "string" ? d.content : ""),
         categoryId: d.categoryId,
         authorId: admin.id,
         authorName: (d.authorName || "").trim() || "تحریریه دیجی‌استور",
