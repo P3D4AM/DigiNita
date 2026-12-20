@@ -134,6 +134,10 @@ jobs:
           pkill -f "next-server" || true
 
       - name: Build پروداکشن (تایپ‌چک کامل Next.js — بدون ignoreBuildErrors)
+        env:
+          # NODE_ENV=development برای فاز تست سرور dev بود؛ Build پروداکشن
+          # باید production باشد (Next 16.5 با NODE_ENV=development رد می‌کند)
+          NODE_ENV: production
         run: bun run build
 
       - name: ساخت Docker Image
