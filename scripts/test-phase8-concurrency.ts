@@ -205,8 +205,12 @@ async function main() {
   });
   cleanupIds.products.push(p4.id);
   const sameKey = `idem-same-${SUFFIX}-${Date.now()}`;
+  /* کاربر اختصاصی برای این سناریو: Rate-Limit سفارش (۲۰/دقیقه/کاربر) —
+     کاربرهای سناریوهای ۱/۲ قبلاً سهمیه‌شان را مصرف کرده‌اند و وابستگی
+     زمانی به سرعت ماشین، تست را شکننده می‌کرد (در CI سریع‌تر رخ داد) */
+  const idemUser = await makeUser(9); /* makeUser خودش در cleanupIds ثبت می‌کند */
   const idemAttempts = await Promise.all(
-    Array.from({ length: 10 }, () => placeOrder(users[0].token, p4.id, "cod", sameKey))
+    Array.from({ length: 10 }, () => placeOrder(idemUser.token, p4.id, "cod", sameKey))
   );
   const idemOk = idemAttempts.filter((a) => a.status === 200 || a.status === 201);
   const uniqueOrders = new Set(idemOk.map((a) => a.orderId).filter((v): v is string => Boolean(v)));
