@@ -204,7 +204,6 @@ export function PaymentsModule() {
 
   useEffect(() => {
     if (ledgerTarget) loadLedger(ledgerTarget.id);
-    else setLedger(null);
   }, [ledgerTarget, loadLedger, tick]);
 
   const load = useCallback(async () => {
@@ -655,7 +654,7 @@ export function PaymentsModule() {
         payment={ledgerTarget}
         ledger={ledger}
         loading={ledgerLoading}
-        onClose={() => setLedgerTarget(null)}
+        onClose={() => { setLedgerTarget(null); setLedger(null); }}
         onReconcile={(refund) => setReconcileForm({ refund, outcome: "success", reason: "", gatewayRef: "", busy: false })}
       />
 
