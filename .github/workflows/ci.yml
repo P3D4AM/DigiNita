@@ -53,8 +53,10 @@ jobs:
       TEST_BASE_URL: http://localhost:3000
 
     steps:
-      - name: دریافت کد
+      - name: دریافت کد (تاریخ کامل — تست ارتقای LEGICY از git show می‌خواند)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: نصب Bun (Package Manager رسمی پروژه)
         uses: oven-sh/setup-bun@v2
