@@ -4,9 +4,9 @@
 #  دیتابیس SQLite روی volume مانا (digistore-data)
 #
 #  اجرا:
-#    ۱) کلیدهای امنیتی بسازید (یک‌بار):
-#       printf 'JWT_SECRET=%s\nWS_INTERNAL_SECRET=%s\n' \
-#         "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env
+#    ۱) کلیدهای امنیتی بسازید (یک‌بار — ENCRYPTION_KEY هم الزامی است):
+#       printf 'JWT_SECRET=%s\nWS_INTERNAL_SECRET=%s\nENCRYPTION_KEY=%s\n' \
+#         "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
 #    ۲) docker compose up -d --build
 #    ۳) فروشگاه:  http://localhost:3000  |  پنل: /admin (مدیر با Secret ساخته می‌شود)
 #

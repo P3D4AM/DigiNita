@@ -57,14 +57,19 @@ if [ "$UID_CHECK" = "0" ]; then
 fi
 echo "✅ سرویس با کاربر غیر root اجرا می‌شود (UID=$UID_CHECK)"
 
-# ۳) پورت 3003 فقط loopback منتشر شده (بررسی bind روی هاست)
-if ss -ltn 2>/dev/null | grep -q ":$PORT_WS "; then
-  LB_CHECK=$(ss -ltn | grep ":$PORT_WS " | awk '{print $4}')
-  echo "✅ پورت WS منتشر شد روی: $LB_CHECK (فقط loopback)"
-else
+# ۳) پورت 3003 فقط روی loopback هاست منتشر شده (نه روی همه Interfaceها)
+#    bind باید 127.0.0.1 (یا [::1]) باشد — انتشار عمومی = شکست
+LB_BINDS=$(ss -ltn 2>/dev/null | awk '{print $4}' | grep ":$PORT_WS$" || true)
+if [ -z "$LB_BINDS" ]; then
   echo "⛔ پورت WS ($PORT_WS) روی هاست bind نشد"
   exit 1
 fi
+BAD_BIND=$(echo "$LB_BINDS" | grep -vE '^(127\.0\.0\.1|\[::1\])' || true)
+if [ -n "$BAD_BIND" ]; then
+  echo "⛔ پورت WS روی آدرس غیر loopback منتشر شده: $BAD_BIND"
+  exit 1
+fi
+echo "✅ پورت WS فقط روی loopback منتشر شد: $(echo $LB_BINDS | tr '\n' ' ')"
 
 # ۴а) API داخلی بدون Secret → 401 (کنترل دسترسی سرویس فروشگاه ↔ Realtime)
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "http://127.0.0.1:$PORT_API/emit" \
@@ -86,12 +91,12 @@ fi
 echo "✅ /emit با Secret داخلی پذیرفته شد (200)"
 
 # ۴ج) اتصال WebSocket بدون توکن احراز هویت → رد/قطع توسط سرویس
-AUTH_RESULT=$(node -e '
-const WebSocket = (globalThis.WebSocket) ? globalThis.WebSocket : null;
-if (!WebSocket) { console.log("SKIP_NO_WS"); process.exit(0); }
+# با «bun» اجرا می‌شود (WebSocket بومی دارد و setup-bun آن را در CI نصب
+# کرده) — node رانر ممکن است WebSocket بومی نداشته باشد و تست بی‌اثر شود.
+AUTH_RESULT=$(bun -e '
 const ws = new WebSocket("ws://127.0.0.1:'"$PORT_WS"'/?EIO=4&transport=websocket");
 let sawConnectAck = false;
-const timer = setTimeout(() => { console.log(sawConnectAck ? "FAIL_AUTHED" : "OK_REJECTED"); process.exit(0); }, 6000);
+const timer = setTimeout(() => { console.log(sawConnectAck ? "FAIL_AUTHED" : "FAIL_NO_RESPONSE"); process.exit(0); }, 6000);
 ws.onmessage = (ev) => {
   const data = String(ev.data);
   if (data.startsWith("40")) { sawConnectAck = true; } /* اتصال namespace تأیید شد = بد */
@@ -99,9 +104,9 @@ ws.onmessage = (ev) => {
 };
 ws.onclose = () => { clearTimeout(timer); console.log(sawConnectAck ? "FAIL_AUTHED" : "OK_REJECTED"); process.exit(0); };
 ws.onerror = () => {};
-' 2>/dev/null || echo "SKIP_NO_WS")
-if [ "$AUTH_RESULT" = "FAIL_AUTHED" ]; then
-  echo "⛔ اتصال WebSocket بدون توکن پذیرفته شد (احراز هویت غیرفعال؟)"
+' 2>/dev/null || echo "FAIL_NO_RESPONSE")
+if [ "$AUTH_RESULT" != "OK_REJECTED" ]; then
+  echo "⛔ تست احراز هویت WebSocket موفق نشد (نتیجه: $AUTH_RESULT)"
   exit 1
 fi
 echo "✅ اتصال WebSocket بدون توکن رد شد ($AUTH_RESULT)"

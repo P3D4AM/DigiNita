@@ -29,8 +29,13 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # بیلد نیازمند کلیدهاست (fail-fast) — مقادیر موقت؛ در زمان اجرا از env واقعی جایگزین می‌شوند
+# ⚠ این ENVها فقط در «مرحله build» هستند و به ایمیج نهایی runner/realtime
+#   منتقل نمی‌شوند — سرور واقعی بدون Secretهای واقعی بالا نمی‌آید (fail-fast).
+#   ENCRYPTION_KEY از فاز ۷ در production اجباری است؛ اگر صفحه‌ای در زمان
+#   prerender به مسیر اعتبارسنجی کلید برسد، بدون این placeholder بیلد می‌شکند.
 ENV JWT_SECRET=build-time-placeholder-secret-0123456789abcdef
 ENV WS_INTERNAL_SECRET=build-time-placeholder-0123456789abcdef
+ENV ENCRYPTION_KEY=build-time-placeholder-0123456789abcdef0123456789
 RUN bunx prisma generate
 RUN bun run build
 

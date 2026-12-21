@@ -80,12 +80,20 @@ docker compose up -d --build
 
 ساخت «تک‌سرویسی» هر ایمیج — Stage آخر Dockerfile سرویس Realtime است،
 بنابراین build بدون target الزاماً ایمیج فروشگاه نمی‌سازد؛ برای هر
-سرویس target صریح بدهید:
+سرویس target صریح بدهید (سرور بدون Secretهای واقعی بالا نمی‌آید —
+fail-fast؛ کلیدها را از قبل در فایل .env کنار compose بسازید):
 
 ```bash
+# .env — یک‌بار بسازید (نیازی به commit نیست):
+#   printf 'JWT_SECRET=%s\nWS_INTERNAL_SECRET=%s\nENCRYPTION_KEY=%s\n' \
+#     "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
 docker build --target runner   -t digistore-app .      # ایمیج فروشگاه
 docker build --target realtime -t digistore-realtime . # ایمیج Realtime
-docker run -p 3000:3000 -v digistore-data:/app/db digistore-app
+docker run -d -p 3000:3000 --env-file .env \
+  -v digistore-data:/app/db -v digistore-uploads:/app/public/uploads \
+  digistore-app
+# Realtime تک‌سرویسی (فقط loopback):
+docker run -d --env-file .env -p 127.0.0.1:3003:3003 digistore-realtime
 ```
 
 > هر دو سرویس با کاربر غیر root (کاربر آمادهٔ `bun` با UID 1000 در

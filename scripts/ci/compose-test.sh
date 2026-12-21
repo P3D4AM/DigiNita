@@ -25,26 +25,39 @@ ADMIN_PHONE=09120000008
 ADMIN_PASSWORD=ComposeAdmin!1404
 ENV
 
+# docker-compose.yml نام کانتینرها را با container_name ثابت تعیین کرده
+# (digistore-app / digistore-realtime) — پس از پیشوند پروژه نامِ «digistore-compose-ci-app»
+# وجود ندارد. برای استقلال از نام‌گذاری، شناسه کانتینر را از خود compose
+# می‌پرسیم (ps -q app) و بقیه عملیات را با سرویس‌نیم انجام می‌دهیم.
+compose() { docker compose -f docker-compose.yml --env-file "$ENVFILE" "$@"; }
+
 cleanup() {
-  docker compose -f docker-compose.yml --env-file "$ENVFILE" down -v --remove-orphans >/dev/null 2>&1 || true
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$ENVFILE"
 }
 trap cleanup EXIT
 
 echo "── Compose Integration: بالا آوردن هر دو سرویس…"
-docker compose -f docker-compose.yml --env-file "$ENVFILE" up -d --build >/dev/null
+compose up -d --build >/dev/null
+APP_CID="$(compose ps -q app)"
+if [ -z "$APP_CID" ]; then
+  echo "⛔ سرویس app در compose بالا نیامد — لاگ:"
+  compose logs --tail 50 app 2>&1 || true
+  exit 1
+fi
 
 # ۲) انتظار برای health سبز اپ (healthcheck compose با bun از داخل کانتینر)
 ok=1
+status="starting"
 for i in $(seq 1 90); do
-  status=$(docker inspect --format '{{.State.Health.Status}}' "${COMPOSE_PROJECT}-app" 2>/dev/null || echo "starting")
+  status=$(docker inspect --format '{{.State.Health.Status}}' "$APP_CID" 2>/dev/null || echo "starting")
   if [ "$status" = "healthy" ]; then ok=0; break; fi
   if [ "$status" = "unhealthy" ]; then break; fi
   sleep 3
 done
 if [ "$ok" != "0" ]; then
   echo "⛔ کانتینر اپ healthy نشد (آخرین وضعیت: $status) — لاگ:"
-  docker logs --tail 50 "${COMPOSE_PROJECT}-app" 2>&1 || true
+  docker logs --tail 50 "$APP_CID" 2>&1 || true
   exit 1
 fi
 echo "✅ healthcheck اپ (داخل کانتینر) سبز شد"
@@ -60,13 +73,13 @@ done
 echo "✅ فروشگاه از بیرون 200 برگرداند"
 
 # ۴) Realtime سالم (از داخل شبکه compose)
-RT_HEALTH=$(docker exec "${COMPOSE_PROJECT}-app" bun -e \
+RT_HEALTH=$(compose exec -T app bun -e \
   "fetch(process.env.WS_INTERNAL_URL + '/health').then(r=>r.text()).then(t=>{console.log(t);process.exit(0)}).catch(()=>process.exit(1))" 2>/dev/null || echo "FAIL")
 echo "$RT_HEALTH" | grep -q '"ok":true' || { echo "⛔ /health سرویس Realtime از داخل شبکه compose در دسترس نیست: $RT_HEALTH"; exit 1; }
 echo "✅ Realtime از شبکه داخلی compose سالم است"
 
 # ۵) کانال اپ → Realtime: emit با Secret داخلی از داخل اپ
-EMIT=$(docker exec "${COMPOSE_PROJECT}-app" bun -e \
+EMIT=$(compose exec -T app bun -e \
   "fetch(process.env.WS_INTERNAL_URL + '/emit', {method:'POST', headers:{'Content-Type':'application/json','x-internal-secret':process.env.WS_INTERNAL_SECRET}, body: JSON.stringify({room:'admins', event:'queue:job'})}).then(r=>r.status).then(s=>{console.log(s);process.exit(0)}).catch(e=>{console.log('ERR');process.exit(0)})" 2>/dev/null || echo "ERR")
 [ "$EMIT" = "200" ] || { echo "⛔ کانال داخلی اپ→Realtime کار نمی‌کند (کد: $EMIT)"; exit 1; }
 echo "✅ کانال داخلی اپ → Realtime (WS_INTERNAL_URL + Secret) سالم است"
