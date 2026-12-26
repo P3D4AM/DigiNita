@@ -92,13 +92,17 @@ echo "✅ /emit با Secret داخلی پذیرفته شد (200)"
 
 # ۴ج) اتصال WebSocket بدون توکن احراز هویت → رد/قطع توسط سرویس
 # با «bun» اجرا می‌شود (WebSocket بومی دارد و setup-bun آن را در CI نصب
-# کرده) — node رانر ممکن است WebSocket بومی نداشته باشد و تست بی‌اثر شود.
+# کرده). مثل کلاینت واقعی رفتار می‌کند: پس از بازشدن engine.io (بسته «0»)
+# بسته اتصال namespace («40») فرستاده می‌شود تا میدل‌ور احراز هویت
+# socket.io واقعاً اجرا شود — بدون این مرحله سرور پاسخی نمی‌دهد و تست
+# بی‌اثر می‌شود (خطای اجرای اول CI همین بود).
 AUTH_RESULT=$(bun -e '
 const ws = new WebSocket("ws://127.0.0.1:'"$PORT_WS"'/?EIO=4&transport=websocket");
 let sawConnectAck = false;
 const timer = setTimeout(() => { console.log(sawConnectAck ? "FAIL_AUTHED" : "FAIL_NO_RESPONSE"); process.exit(0); }, 6000);
 ws.onmessage = (ev) => {
   const data = String(ev.data);
+  if (data.startsWith("0")) { ws.send("40"); return; } /* open → connect namespace */
   if (data.startsWith("40")) { sawConnectAck = true; } /* اتصال namespace تأیید شد = بد */
   if (data.startsWith("44")) { clearTimeout(timer); console.log("OK_REJECTED"); process.exit(0); } /* connect_error */
 };
