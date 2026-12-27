@@ -34,6 +34,8 @@ yarn-error.log*
 # ⛔ .env واقعی هرگز کامیت نمی‌شود — فقط نمونه مستندات مجاز است
 .env*
 !.env.example
+# نمونهٔ Production بستهٔ لینوکس — کلیدهای حساس خالی؛ توسط build-packages.sh لازم است
+!deployment/linux/.env.prod.example
 
 # vercel
 .vercel
