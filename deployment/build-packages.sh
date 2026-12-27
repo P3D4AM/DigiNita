@@ -11,11 +11,13 @@
 #  → هیچ فایل محلی/.env/دیتابیس/خروجی تستی به بسته راه نمی‌یابد.
 #
 #  حذفیات از سورس (توجیه):
-#    tests/          — فقط برای CI مخزن؛ در استقرار نقشی ندارند
-#    .github/        — workflowهای مخزن؛ در بسته استقراری معنا ندارد
-#    db/sqlite-client — کلاینت فروزنِ legacy بدون هیچ ارجاع در زمان اجرا
-#                      (runtime از @prisma/client تولیدشده استفاده می‌کند؛
-#                       ~23MB باینری بی‌استفاده) — E2E بوت کامل اپ را تأیید می‌کند
+#    tests/   — فقط برای CI مخزن؛ در استقرار نقشی ندارند
+#    .github/ — workflowهای مخزن؛ در بسته استقراری معنا ندارد
+#
+#  ⛔ db/sqlite-client حذف نمی‌شود — هرچند runtime از @prisma/client
+#  تولیدشده استفاده می‌کند، اسکریپت scripts/migrate-to-pg.ts آن را
+#  import می‌کند و `next build` (تایپ‌چک کل پروژه داخل Docker) بدون آن
+#  با TS2307 شکست می‌خورد؛ یعنی حذفش = شکست نصب تمیز. (درس E2E CI)
 # ================================================================
 set -euo pipefail
 
@@ -38,8 +40,8 @@ trap 'rm -rf "$WORK"' EXIT
 EXPORT="$WORK/export"
 mkdir -p "$EXPORT"
 git archive HEAD | tar -x -C "$EXPORT"
-# حذفیات (توجیه در سرآیند)
-rm -rf "$EXPORT/tests" "$EXPORT/.github" "$EXPORT/db/sqlite-client"
+# حذفیات (توجیه در سرآیند) — db/sqlite-client باید بماند (تایپ‌چک build)
+rm -rf "$EXPORT/tests" "$EXPORT/.github"
 # defense-in-depth: خروجی بسته‌بندی هرگز نباید داخل بسته باشد
 rm -rf "$EXPORT/dist"
 # deployment/ — محتوایش (اسکریپت‌ها/مستندات) به «ریشهٔ هر بسته» flatten می‌شود؛
