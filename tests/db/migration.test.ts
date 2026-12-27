@@ -849,6 +849,10 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
       BACKUP_DIR: join(BACKUP_DIR, "pg"),
       PG_BIN_DIR,
     });
+    if (rt.status !== 0) {
+      /* خروجی کامل برای عیب‌یابی محیط (نسخه‌های pg_dump/pg_restore و…) */
+      console.log(`── restore-test PG خروجی (exit=${rt.status}):\n${rt.stdout}\n${rt.stderr}`);
+    }
     expect(rt.status).toBe(0);
     expect(rt.stdout).toContain("PASS");
     /* پاکسازی */
