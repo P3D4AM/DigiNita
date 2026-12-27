@@ -1,0 +1,102 @@
+# =============================================================
+#  دیجی‌استور — Docker Compose مخصوص استقرار Production روی Linux VPS
+#  (بسته DigiStore-Linux-VPS — این فایل جایگزین docker-compose.yml
+#   ریشهٔ پروژه در «محیط production» است؛ سرویس‌ها، ایمیج‌ها،
+#   Volumeها و قرارداد متغیرها یکسان‌اند و سخت‌سازی‌های استقرار
+#   واقعی به آن اضافه شده است.)
+#
+#  اجرا (پیشنهاد: از طریق install.sh):
+#    docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+#
+#  الزامات:
+#    - فایل .env کنار همین فایل با کلیدهای اجباری (نمونه: .env.prod.example)
+#    - فقط پورت‌های loopback روی هاست منتشر می‌شوند؛ دسترسی اینترنت
+#      باید از طریق Reverse Proxy هاست (نمونه: caddy/Caddyfile.example) باشد.
+# =============================================================
+
+services:
+  app:
+    build:
+      context: .
+      target: runner
+    image: digistore-app:${DIGISTORE_VERSION:-latest}
+    container_name: digistore-app
+    restart: unless-stopped
+    init: true                      # بازپروری Zombie + هندل درست SIGTERM
+    security_opt:
+      - no-new-privileges:true      # جلوگیری از gaining privilege در کانتینر
+    # فقط loopback — Reverse Proxy هاست (Caddy/Nginx) از اینجا سرو می‌کند.
+    # اگر Proxy داخل compose است، APP_PUBLISH را خالی یا روی شبکه داخلی بگذارید.
+    ports:
+      - "${APP_PUBLISH:-127.0.0.1:3000:3000}"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: file:/app/db/custom.db
+      JWT_SECRET: ${JWT_SECRET:?در فایل .env کلید JWT_SECRET لازم است}
+      WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?در فایل .env کلید WS_INTERNAL_SECRET لازم است}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?در فایل .env کلید ENCRYPTION_KEY الزامی است (openssl rand -hex 32 — مستقل از JWT_SECRET)}
+      ENCRYPTION_KEY_OLD: ${ENCRYPTION_KEY_OLD:-}
+      WS_INTERNAL_URL: http://realtime:3004
+      # CIDR پراکسی مطمئن (Reverse Proxy هاست) — برای Rate Limit/IP واقعی
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+      REDIS_URL: ${REDIS_URL:-}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PHONE_FILE: ${ADMIN_PHONE_FILE:-}
+      ADMIN_PASSWORD_FILE: ${ADMIN_PASSWORD_FILE:-}
+      BACKUP_DIR: /app/backups
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - digistore-data:/app/db
+      - digistore-uploads:/app/public/uploads
+      - digistore-backups:/app/backups
+    depends_on:
+      realtime:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e \"fetch('http://127.0.0.1:3000/api/products?perPage=1').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  realtime:
+    build:
+      context: .
+      target: realtime
+    image: digistore-realtime:${DIGISTORE_VERSION:-latest}
+    container_name: digistore-realtime
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    # فقط loopback هاست — WebSocket از طریق Reverse Proxy سرو می‌شود
+    ports:
+      - "${REALTIME_PUBLISH:-127.0.0.1:3003:3003}"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?}
+      WS_INTERNAL_SECRET: ${WS_INTERNAL_SECRET:?}
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e \"fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  digistore-data:
+    name: digistore-data
+  digistore-uploads:
+    name: digistore-uploads
+  digistore-backups:
+    name: digistore-backups

@@ -1,0 +1,49 @@
+# ================================================================
+#  دیجی‌استور — نمونه Caddy برای استقرار Production روی Linux VPS
+# ----------------------------------------------------------------
+#  دامنه را با دامنهٔ خودتان عوض کنید (shop.example.com).
+#  Caddy به‌صورت خودکار HTTPS (Let's Encrypt) می‌گیرد و تمدید می‌کند.
+#
+#  نصب Caddy (اگر روی هاست است):
+#    sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
+#    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+#    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+#    sudo apt update && sudo apt install caddy
+#
+#  فعال‌سازی:
+#    ۱) این فایل را ویرایش کنید و دامنه را عوض کنید
+#    ۲) sudo cp caddy/Caddyfile.example /etc/caddy/Caddyfile
+#    ۳) sudo systemctl reload caddy
+#    ۴) رکورد A دامنه باید به IP سرور اشاره کند و پورت‌های 80/443 باز باشند
+# ================================================================
+
+shop.example.com {
+	encode gzip zstd
+
+	# Realtime (socket.io): کلاینت‌ها هم‌مبدأ با کوئری ?XTransformPort=3003
+	# وصل می‌شوند — این ترافیک باید به سرویس Realtime (loopback:3003) برود.
+	@realtime query XTransformPort=*
+	handle @realtime {
+		reverse_proxy 127.0.0.1:3003
+	}
+
+	# بقیهٔ ترافیک → فروشگاه Next.js (فقط loopback منتشر شده است)
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# هدرهای امنیتی (اپ خودش هم CSP/HSTS می‌فرستد — این‌ها مکمل‌اند)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-X-Powered-By
+	}
+
+	log {
+		output file /var/log/caddy/digistore-access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

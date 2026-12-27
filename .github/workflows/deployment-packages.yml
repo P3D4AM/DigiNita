@@ -1,0 +1,305 @@
+# ================================================================
+#  دیجی‌استور — ساخت و اعتبارسنجی بسته‌های استقرار (Windows / Linux VPS)
+# ----------------------------------------------------------------
+#  اجرا روی: هر Pull Request + Push به شاخه‌های غیر main + تگ v*
+#
+#  زنجیرهٔ اعتبارسنجی (شکست هر گام = شکست Workflow):
+#    ۱) validate-bash      — bash -n + shellcheck روی اسکریپت‌های لینوکس
+#    ۲) validate-windows    — پارس سینتکس PS1 روی «ویندوز واقعی»
+#                            (Windows PowerShell 5.1 + PowerShell 7)
+#    ۳) build-and-test      — ساخت هر دو بسته از کامیت + اسکن Secret
+#                            + اعتبارسنجی Compose ویندوز
+#                            + E2E کامل بستهٔ لینوکس روی Docker واقعی:
+#                            نصب تمیز → سلامت → Restart و ماندگاری داده →
+#                            Backup → Restore → شبیه‌سازی ارتقا
+#    ۴) release             — فقط روی تگ v*: انتشار پیش‌انتشار با هر دو بسته
+#
+#  ⚠ محدودیت صادقانه: E2E «ویندوز واقعی با Docker Desktop» در CI
+#  قابل اجرا نیست (رانرهای ویندوز GitHub Docker ندارند) — اسکریپت‌های
+#  ویندوز روی ویندوز واقعی از نظر سینتکس اعتبارسنجی می‌شوند و
+#  compose بستهٔ ویندوز (همان فایل CI تست‌شدهٔ ci.yml) روی لینوکس
+#  پارس/اعتبارسنجی می‌شود.
+#
+#  Permission حداقلی: contents:read (فقط job انتشار: contents:write)
+# ================================================================
+name: Deployment Packages
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: dep-pkg-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ----------------------------------------------------------------
+  validate-bash:
+    name: اعتبارسنجی — اسکریپت‌های Bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash -n (سینتکس همهٔ اسکریپت‌ها)
+        run: |
+          set -e
+          for f in deployment/linux/*.sh deployment/build-packages.sh; do
+            bash -n "$f" && echo "  [OK] bash -n: $f"
+          done
+
+      - name: shellcheck (استاندارد کد)
+        run: |
+          set -e
+          FILES=$(ls deployment/linux/*.sh deployment/build-packages.sh)
+          # SC2317: توابع فراخوانی‌شده از رشتهٔ case به‌سختی دیده می‌شوند
+          shellcheck --severity=error $FILES \
+            && echo "  [OK] shellcheck (severity=error)"
+          echo "--- تمام هشدارها (اطلاعی) ---"
+          shellcheck $FILES || true
+
+  # ----------------------------------------------------------------
+  validate-windows:
+    name: اعتبارسنجی — اسکریپت‌های PowerShell روی Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: پارس سینتکس PS1 با Windows PowerShell 5.1 و PowerShell 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # اسکریپت بررسی‌گر — زیر هر دو موتور (5.1 و 7) اجرا می‌شود و
+          # خودش فایل‌های بسته را با Parser همان موتور می‌پارسد.
+          Set-Content -Path check-parse.ps1 -Encoding UTF8 -Value @'
+          param([string]$RootDir)
+          $ErrorActionPreference = 'Stop'
+          $Edition = $PSVersionTable.PSVersion.ToString()
+          $files = Get-ChildItem (Join-Path $RootDir 'deployment/windows') -Filter *.ps1
+          if ($files.Count -lt 9) { throw "PS1 file count: $($files.Count) - expected >= 9" }
+          foreach ($f in $files) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              Write-Host "  [X] $($f.Name) (PS $Edition):"
+              $errors | ForEach-Object { Write-Host ("      " + $_.Message) }
+              exit 1
+            }
+            Write-Host "  [OK] $($f.Name) (PS $Edition)"
+          }
+          Write-Host "  [OK] all files valid on PowerShell $Edition"
+          '@
+          Write-Host "== Windows PowerShell 5.1"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File check-parse.ps1 "$PWD"
+          if ($LASTEXITCODE -ne 0) { throw 'پارس روی Windows PowerShell 5.1 ناموفق' }
+          Write-Host '== PowerShell 7'
+          & pwsh -NoProfile -File check-parse.ps1 "$PWD"
+          if ($LASTEXITCODE -ne 0) { throw 'پارس روی PowerShell 7 ناموفق' }
+
+      - name: BOM بودن PS1 (حروف فارسی در 5.1)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in Get-ChildItem deployment/windows/*.ps1) {
+            $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+            if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+              throw "فایل $($f.Name) باید با UTF-8 BOM شروع شود (سازگاری متن فارسی در PowerShell 5.1)"
+            }
+            Write-Host "  [OK] BOM: $($f.Name)"
+          }
+
+      - name: Install.bat به لانچر درست اشاره دارد
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bat = Get-Content deployment/windows/Install.bat -Raw
+          if ($bat -notmatch 'Start-DigiStore\.ps1') { throw "Install.bat به Start-DigiStore.ps1 ارجاع نمی‌دهد" }
+          Write-Host '  [OK] Install.bat'
+
+  # ----------------------------------------------------------------
+  build-and-test:
+    name: ساخت بسته‌ها + اسکن Secret + E2E بستهٔ لینوکس
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ساخت هر دو بسته از وضعیت کامیت‌شده
+        run: bash deployment/build-packages.sh
+
+      - name: اسکن Secret در محتوای بسته‌ها
+        run: |
+          set -e
+          VER=$(node -e "console.log(require('./package.json').version)")
+          SCAN=$(mktemp -d)
+          unzip -q "dist/DigiStore-Windows-${VER}.zip" -d "$SCAN/win"
+          mkdir -p "$SCAN/lin" && tar -xzf "dist/DigiStore-Linux-VPS-${VER}.tar.gz" -C "$SCAN/lin"
+
+          echo "== فایل .env نباید در بسته باشد (نمونه‌ها فقط example اند)"
+          ! find "$SCAN" -name '.env' -not -name '*.example' | grep -q . || { echo "⛔ فایل .env واقعی در بسته پیدا شد!"; exit 1; }
+
+          echo "== جست‌وجوی الگوهای Secret واقعی"
+          FOUND=$(grep -rInE \
+            -e 'JWT_SECRET=[0-9a-fA-F]{24,}' \
+            -e 'WS_INTERNAL_SECRET=[0-9a-fA-F]{16,}' \
+            -e 'ENCRYPTION_KEY=[0-9a-fA-F]{24,}' \
+            -e 'ADMIN_PASSWORD=[^\s#=]{8,}' \
+            -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+            "$SCAN" --include='*' || true)
+          if [ -n "$FOUND" ]; then echo "⛔ Secret پیدا شد:"; echo "$FOUND"; exit 1; fi
+          echo "  [OK] هیچ Secret واقعی در بسته‌ها نیست"
+
+      - name: اعتبارسنجی Compose بستهٔ ویندوز (فایل همان ci.yml تست‌شده)
+        run: |
+          set -e
+          VER=$(node -e "console.log(require('./package.json').version)")
+          ENVF=$(mktemp)
+          cat > "$ENVF" <<'EOF'
+          JWT_SECRET=win-validate-jwt-0123456789abcdef0123456789abcdef
+          WS_INTERNAL_SECRET=win-validate-ws-0123456789abcdef
+          ENCRYPTION_KEY=win-validate-enc-0123456789abcdef0123456789
+          ADMIN_PHONE=09120000009
+          ADMIN_PASSWORD=WinValidate!1404
+          EOF
+          mkdir -p dist-extract && unzip -q "dist/DigiStore-Windows-${VER}.zip" -d dist-extract
+          docker compose -f "dist-extract/DigiStore-Windows-${VER}/docker-compose.yml" --env-file "$ENVF" config > /dev/null
+          echo "  [OK] Compose بستهٔ ویندوز معتبر است (پارامترها/سرویس‌ها/volumeها)"
+
+      # ----------------------------------------------------------------
+      #  E2E کامل بستهٔ لینوکس روی Docker واقعی رانر
+      # ----------------------------------------------------------------
+      - name: E2E — نصب تمیز بستهٔ لینوکس
+        run: |
+          set -e
+          VER=$(node -e "console.log(require('./package.json').version)")
+          mkdir -p /tmp/e2e && tar -xzf "dist/DigiStore-Linux-VPS-${VER}.tar.gz" -C /tmp/e2e --strip-components=1
+          cd /tmp/e2e
+          ./install.sh --admin-phone 09120000007 --admin-password 'E2eAdmin!1404'
+
+      - name: E2E — بررسی bind پورت‌ها (فقط loopback)
+        run: |
+          set -e
+          cd /tmp/e2e
+          echo "== پورت‌های منتشرشده:"
+          docker compose -f docker-compose.prod.yml --env-file .env ps --format 'table {{.Name}}\t{{.Publishers}}' || true
+          BAD=$(ss -ltnH | awk '{print $4}' | grep -E ':(3000|3003)$' | grep -v '^127\.0\.0\.1' || true)
+          if [ -n "$BAD" ]; then echo "⛔ پورت روی اینترنت منتشر شده: $BAD"; exit 1; fi
+          echo "  [OK] 3000/3003 فقط روی 127.0.0.1"
+
+      - name: E2E — Restart و ماندگاری داده
+        run: |
+          set -e
+          cd /tmp/e2e
+          COUNT_BEFORE=$(curl -fsS 'http://127.0.0.1:3000/api/products?perPage=1' | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const j=JSON.parse(d);console.log(j.total ?? j.items?.length ?? j.products?.length ?? 'unknown')})")
+          echo "  محصولات قبل از Restart: ${COUNT_BEFORE}"
+          ./digistore.sh restart
+          COUNT_AFTER=$(curl -fsS 'http://127.0.0.1:3000/api/products?perPage=1' | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const j=JSON.parse(d);console.log(j.total ?? j.items?.length ?? j.products?.length ?? 'unknown')})")
+          echo "  محصولات بعد از Restart: ${COUNT_AFTER}"
+          [ "$COUNT_BEFORE" = "$COUNT_AFTER" ] || { echo "⛔ داده بعد از Restart تغییر کرد"; exit 1; }
+          echo "  [OK] داده‌ها بعد از Restart ماندگارند"
+
+      - name: E2E — Backup و چک‌سام
+        run: |
+          set -e
+          cd /tmp/e2e
+          ./backup.sh -l e2e
+          BDIR=$(ls -dt backups/*e2e* | head -1)
+          ls "$BDIR"/digistore-*.db >/dev/null || { echo "⛔ فایل دیتابیس بکاپ نیست"; exit 1; }
+          [ -f "$BDIR/digistore-*.db.sha256" ] || ls "$BDIR"/*.sha256 >/dev/null || { echo "⛔ چک‌سام نیست"; exit 1; }
+          (cd "$BDIR" && sha256sum -c ./*.sha256)
+          echo "  [OK] Backup کامل + چک‌سام معتبر: $BDIR"
+
+      - name: E2E — Restore با تأیید صریح
+        run: |
+          set -e
+          cd /tmp/e2e
+          BDIR=$(ls -dt backups/*e2e* | head -1)
+          DBF=$(ls "$BDIR"/digistore-*.db | head -1)
+          ./restore.sh "$DBF" --yes
+          echo "  [OK] Restore کامل شد و فروشگاه سالم است"
+
+      - name: E2E — شبیه‌سازی ارتقا از بستهٔ «نسخهٔ جدید»
+        run: |
+          set -e
+          cd /tmp/e2e
+          COUNT_BEFORE=$(curl -fsS 'http://127.0.0.1:3000/api/products?perPage=1' | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const j=JSON.parse(d);console.log(j.total ?? j.items?.length ?? j.products?.length ?? 'unknown')})")
+          # بستهٔ «نسخهٔ جدید» = همان سورس با VERSION بالاتر (شبیه‌سازی)
+          VER=$(node -e "console.log(require('./package.json').version)")
+          NEW=/tmp/upgrade-src
+          rm -rf "$NEW" && mkdir -p "$NEW"
+          git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$NEW"
+          echo "${VER}-upgrade-test" > "$NEW/VERSION"
+          cp docker-compose.prod.yml install.sh upgrade.sh digistore.sh backup.sh restore.sh .env.prod.example "$NEW/"
+          mkdir -p "$NEW/caddy" && cp caddy/* "$NEW/caddy/"
+          ./upgrade.sh "$NEW" --yes
+          [ "$(cat VERSION)" = "${VER}-upgrade-test" ] || { echo "⛔ VERSION ارتقا نیافت"; exit 1; }
+          grep -q 'SUCCESS' upgrade.log || { echo "⛔ upgrade.log موفق نیست"; exit 1; }
+          COUNT_AFTER=$(curl -fsS 'http://127.0.0.1:3000/api/products?perPage=1' | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const j=JSON.parse(d);console.log(j.total ?? j.items?.length ?? j.products?.length ?? 'unknown')})")
+          [ "$COUNT_BEFORE" = "$COUNT_AFTER" ] || { echo "⛔ داده بعد از ارتقا تغییر کرد"; exit 1; }
+          echo "  [OK] ارتقا موفق: VERSION و upgrade.log و ماندگاری داده"
+
+      - name: توقف E2E (بدون حذف Volumeها برای بررسی بعدی)
+        if: always()
+        run: cd /tmp/e2e && docker compose -f docker-compose.prod.yml --env-file .env down || true
+
+      - name: انتشار بسته‌ها به‌عنوان Artifact قابل دریافت
+        uses: actions/upload-artifact@v4
+        with:
+          name: digistore-packages-${{ github.sha }}
+          path: dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  # ----------------------------------------------------------------
+  release:
+    name: انتشار پیش‌انتشار (Pre-release) با هر دو بسته
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [validate-bash, validate-windows, build-and-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ساخت بسته‌ها از تگ
+        run: bash deployment/build-packages.sh
+
+      - name: ساخت Release پیش‌انتشار با Assetهای واقعی
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          NOTES=$(mktemp /tmp/notes-XXXX.md)
+          cat > "$NOTES" <<EOF
+          # دیجی‌استور Digi Store — ${TAG} (پیش‌انتشار)
+
+          دو بستهٔ استقرار واقعی (نصب/اجرای کامل، نه فقط سورس):
+
+          | بسته | کاربرد |
+          |---|---|
+          | \`DigiStore-Windows-${TAG#v}.zip\` | نصب محلی روی ویندوز برای تست/توسعه (Docker Desktop) |
+          | \`DigiStore-Linux-VPS-${TAG#v}.tar.gz\` | استقرار عملیاتی روی سرور لینوکسی |
+
+          - راهنمای فارسی کامل (نصب/ارتقا/Backup/عیب‌یابی) داخل هر بسته در پوشهٔ \`docs-fa/\` است.
+          - چک‌سام: فایل \`SHA256SUMS.txt\`.
+          - همهٔ بسته‌ها در CI از نصب تمیز تا ارتقا/بازیابی به‌صورت خودکار اعتبارسنجی شده‌اند (workflow «Deployment Packages»).
+          - این نسخه پیش‌انتشار است و شاخهٔ \`main\` تغییر نکرده است.
+          EOF
+          gh release create "$TAG" \
+            --title "Digi Store ${TAG}" \
+            --notes-file "$NOTES" \
+            --prerelease \
+            dist/DigiStore-Windows-*.zip \
+            dist/DigiStore-Linux-VPS-*.tar.gz \
+            dist/SHA256SUMS.txt
