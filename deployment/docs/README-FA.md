@@ -32,7 +32,7 @@ deployment/
 │   ├── Restore-DigiStore.ps1      بازیابی با تأیید صریح
 │   ├── Install.bat                لانچر داکلیک (فارسی در PS)
 │   ├── DigiStore.Common.ps1       توابع مشترک
-│   └── .env.example               نمونهٔ کلیدها
+│   └── (نمونهٔ کلیدها: .env.example در ریشهٔ بسته — همان مرجع جامع مخزن)
 ├── linux/                       ← فایل‌های بستهٔ لینوکس
 │   ├── docker-compose.prod.yml    Compose سخت‌شدهٔ Production
 │   ├── install.sh                 نصب کامل (شناسایی توزیع، Secret، Health)

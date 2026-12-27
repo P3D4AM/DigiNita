@@ -32,19 +32,23 @@ for c in git tar zip sha256sum node; do
   command -v "$c" >/dev/null 2>&1 || { echo "⛔ $c نصب نیست"; exit 1; }
 done
 
-# ریشهٔ تمیز سورس از وضعیت کامیت‌شده
-STAGE="$(mktemp -d /tmp/digistore-pkg-XXXXXX)"
-trap 'rm -rf "$STAGE"' EXIT
-git archive HEAD | tar -x -C "$STAGE"
-
+# ---------- Export تمیز سورس (کامیت‌شده) ----------
+WORK="$(mktemp -d /tmp/digistore-pkg-XXXXXX)"
+trap 'rm -rf "$WORK"' EXIT
+EXPORT="$WORK/export"
+mkdir -p "$EXPORT"
+git archive HEAD | tar -x -C "$EXPORT"
 # حذفیات (توجیه در سرآیند)
-rm -rf "$STAGE/tests" "$STAGE/.github" "$STAGE/db/sqlite-client"
+rm -rf "$EXPORT/tests" "$EXPORT/.github" "$EXPORT/db/sqlite-client"
+# deployment/ — محتوایش (اسکریپت‌ها/مستندات) به «ریشهٔ هر بسته» flatten می‌شود؛
+# خودِ پوشه در بستهٔ استقراری تکراری/بی‌استفاده است.
+rm -rf "$EXPORT/deployment"
 
-# فایل‌های مشترک
+# ---------- فایل‌های مشترک ----------
 DOCS_SRC="deployment/docs"
 REQUIRED_DOCS=(README-FA.md INSTALL-WINDOWS-FA.md INSTALL-LINUX-FA.md UPGRADE-FA.md BACKUP-RESTORE-FA.md TROUBLESHOOTING-FA.md)
 
-stage_docs() {  # $1 = پوشهٔ مقصد بسته
+stage_docs() {  # $1 = ریشهٔ بسته
   mkdir -p "$1/docs-fa"
   for d in "${REQUIRED_DOCS[@]}"; do
     cp "${DOCS_SRC}/${d}" "$1/docs-fa/" \
@@ -60,62 +64,64 @@ rm -rf "$DIST"; mkdir -p "$DIST"
 # ================================================================
 echo "== ساخت بستهٔ ویندوز…"
 WIN_DIR="DigiStore-Windows-${VERSION}"
-mkdir -p "$STAGE/$WIN_DIR"
-# سورس را با rsync داخل پوشهٔ بسته بریز (بدون بازکپی deployment/)
-rsync -a --exclude='deployment' --exclude='dist' "$STAGE"/ "$STAGE/$WIN_DIR"/
-# فایل‌های اختصاصی ویندوز (کنار docker-compose ریشه)
-cp deployment/windows/Start-DigiStore.ps1    "$STAGE/$WIN_DIR/"
-cp deployment/windows/Stop-DigiStore.ps1     "$STAGE/$WIN_DIR/"
-cp deployment/windows/Restart-DigiStore.ps1 "$STAGE/$WIN_DIR/"
-cp deployment/windows/Status-DigiStore.ps1   "$STAGE/$WIN_DIR/"
-cp deployment/windows/Logs-DigiStore.ps1     "$STAGE/$WIN_DIR/"
-cp deployment/windows/Backup-DigiStore.ps1   "$STAGE/$WIN_DIR/"
-cp deployment/windows/Restore-DigiStore.ps1  "$STAGE/$WIN_DIR/"
-cp deployment/windows/Install.bat            "$STAGE/$WIN_DIR/"
-cp deployment/windows/DigiStore.Common.ps1   "$STAGE/$WIN_DIR/"
-cp deployment/windows/.env.example           "$STAGE/$WIN_DIR/"
-stage_docs "$STAGE/$WIN_DIR"
-echo "$VERSION" > "$STAGE/$WIN_DIR/VERSION"
+WIN_ROOT="$WORK/$WIN_DIR"
+mkdir -p "$WIN_ROOT"
+rsync -a "$EXPORT"/ "$WIN_ROOT"/
+# فایل‌های اختصاصی ویندوز (کنار docker-compose.yml ریشه که خودش در export هست)
+cp deployment/windows/Start-DigiStore.ps1    "$WIN_ROOT/"
+cp deployment/windows/Stop-DigiStore.ps1     "$WIN_ROOT/"
+cp deployment/windows/Restart-DigiStore.ps1  "$WIN_ROOT/"
+cp deployment/windows/Status-DigiStore.ps1   "$WIN_ROOT/"
+cp deployment/windows/Logs-DigiStore.ps1      "$WIN_ROOT/"
+cp deployment/windows/Backup-DigiStore.ps1   "$WIN_ROOT/"
+cp deployment/windows/Restore-DigiStore.ps1   "$WIN_ROOT/"
+cp deployment/windows/Install.bat            "$WIN_ROOT/"
+cp deployment/windows/DigiStore.Common.ps1   "$WIN_ROOT/"
+# .env.example بسته = همان مرجع جامع ریشهٔ مخزن (در export موجود است)
+stage_docs "$WIN_ROOT"
+echo "$VERSION" > "$WIN_ROOT/VERSION"
 
 # بررسی ساختار الزامی ویندوز
 for f in Install.bat docker-compose.yml Dockerfile Start-DigiStore.ps1 \
          Backup-DigiStore.ps1 Restore-DigiStore.ps1 .env.example \
-         bun.lock package.json prisma/schema.prisma mini-services/realtime/index.ts; do
-  [ -e "$STAGE/$WIN_DIR/$f" ] || { echo "⛔ فایل الزامی بستهٔ ویندوز نبود: $f"; exit 1; }
+         bun.lock package.json prisma/schema.prisma mini-services/realtime/index.ts \
+         docker/entrypoint.sh scripts/db/migrate.ts; do
+  [ -e "$WIN_ROOT/$f" ] || { echo "⛔ فایل الزامی بستهٔ ویندوز نبود: $f"; exit 1; }
 done
 
-(cd "$STAGE" && zip -r -X -q "$REPO_ROOT/$DIST/${WIN_DIR}.zip" "$WIN_DIR")
+(cd "$WORK" && zip -r -X -q "$REPO_ROOT/$DIST/${WIN_DIR}.zip" "$WIN_DIR")
 
 # ================================================================
-# بستهٔ لینوکس VPS
+# بستهٔ لینوکس VPS (از همان export — مستقل از بستهٔ ویندوز)
 # ================================================================
 echo "== ساخت بستهٔ لینوکس VPS…"
 LIN_DIR="DigiStore-Linux-VPS-${VERSION}"
-mkdir -p "$STAGE/$LIN_DIR"
-rsync -a --exclude='deployment' --exclude='dist' "$STAGE"/ "$STAGE/$LIN_DIR"/
-# فایل‌های اختصاصی لینوکس
-cp deployment/linux/docker-compose.prod.yml "$STAGE/$LIN_DIR/"
-cp deployment/linux/install.sh             "$STAGE/$LIN_DIR/"
-cp deployment/linux/upgrade.sh             "$STAGE/$LIN_DIR/"
-cp deployment/linux/digistore.sh           "$STAGE/$LIN_DIR/"
-cp deployment/linux/backup.sh               "$STAGE/$LIN_DIR/"
-cp deployment/linux/restore.sh              "$STAGE/$LIN_DIR/"
-cp deployment/linux/.env.prod.example       "$STAGE/$LIN_DIR/"
-mkdir -p "$STAGE/$LIN_DIR/caddy"
-cp deployment/linux/caddy/Caddyfile.example  "$STAGE/$LIN_DIR/caddy/"
-cp deployment/linux/caddy/nginx.conf.example "$STAGE/$LIN_DIR/caddy/"
-stage_docs "$STAGE/$LIN_DIR"
-echo "$VERSION" > "$STAGE/$LIN_DIR/VERSION"
-chmod +x "$STAGE/$LIN_DIR"/*.sh
+LIN_ROOT="$WORK/$LIN_DIR"
+mkdir -p "$LIN_ROOT"
+rsync -a "$EXPORT"/ "$LIN_ROOT"/
+cp deployment/linux/docker-compose.prod.yml "$LIN_ROOT/"
+cp deployment/linux/install.sh              "$LIN_ROOT/"
+cp deployment/linux/upgrade.sh              "$LIN_ROOT/"
+cp deployment/linux/digistore.sh            "$LIN_ROOT/"
+cp deployment/linux/backup.sh               "$LIN_ROOT/"
+cp deployment/linux/restore.sh              "$LIN_ROOT/"
+cp deployment/linux/.env.prod.example        "$LIN_ROOT/"
+mkdir -p "$LIN_ROOT/caddy"
+cp deployment/linux/caddy/Caddyfile.example  "$LIN_ROOT/caddy/"
+cp deployment/linux/caddy/nginx.conf.example "$LIN_ROOT/caddy/"
+stage_docs "$LIN_ROOT"
+echo "$VERSION" > "$LIN_ROOT/VERSION"
+chmod +x "$LIN_ROOT"/*.sh
 
 # بررسی ساختار الزامی لینوکس
 for f in install.sh upgrade.sh digistore.sh backup.sh restore.sh \
          docker-compose.prod.yml .env.prod.example caddy/Caddyfile.example \
-         docker-compose.yml Dockerfile bun.lock package.json prisma/schema.prisma; do
-  [ -e "$STAGE/$LIN_DIR/$f" ] || { echo "⛔ فایل الزامی بستهٔ لینوکس نبود: $f"; exit 1; }
+         docker-compose.yml Dockerfile bun.lock package.json prisma/schema.prisma \
+         docker/entrypoint.sh scripts/db/migrate.ts; do
+  [ -e "$LIN_ROOT/$f" ] || { echo "⛔ فایل الزامی بستهٔ لینوکس نبود: $f"; exit 1; }
 done
 
-(cd "$STAGE" && tar --owner=0 --group=0 -czf "$REPO_ROOT/$DIST/${LIN_DIR}.tar.gz" "$LIN_DIR")
+(cd "$WORK" && tar --owner=0 --group=0 -czf "$REPO_ROOT/$DIST/${LIN_DIR}.tar.gz" "$LIN_DIR")
 
 # ================================================================
 # Checksums و گزارش

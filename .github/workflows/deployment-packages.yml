@@ -144,19 +144,34 @@ jobs:
           unzip -q "dist/DigiStore-Windows-${VER}.zip" -d "$SCAN/win"
           mkdir -p "$SCAN/lin" && tar -xzf "dist/DigiStore-Linux-VPS-${VER}.tar.gz" -C "$SCAN/lin"
 
-          echo "== فایل .env نباید در بسته باشد (نمونه‌ها فقط example اند)"
-          ! find "$SCAN" -name '.env' -not -name '*.example' | grep -q . || { echo "⛔ فایل .env واقعی در بسته پیدا شد!"; exit 1; }
+          echo "== فایل .env واقعی (نه نمونه) نباید در بسته باشد"
+          if find "$SCAN" -name '.env' | grep -q .; then
+            echo "⛔ فایل .env واقعی در بسته پیدا شد!"; find "$SCAN" -name '.env'; exit 1
+          fi
+          echo "  [OK] هیچ .env واقعی در بسته نیست"
 
-          echo "== جست‌وجوی الگوهای Secret واقعی"
-          FOUND=$(grep -rInE \
-            -e 'JWT_SECRET=[0-9a-fA-F]{24,}' \
-            -e 'WS_INTERNAL_SECRET=[0-9a-fA-F]{16,}' \
-            -e 'ENCRYPTION_KEY=[0-9a-fA-F]{24,}' \
-            -e 'ADMIN_PASSWORD=[^\s#=]{8,}' \
-            -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
-            "$SCAN" --include='*' || true)
-          if [ -n "$FOUND" ]; then echo "⛔ Secret پیدا شد:"; echo "$FOUND"; exit 1; fi
-          echo "  [OK] هیچ Secret واقعی در بسته‌ها نیست"
+          echo "== فایل‌های env نمونه باید کلیدهای حساس را «خالی» داشته باشند"
+          # هر مقدار غیرخالی برای کلیدهای حساس در .env.example/.env.prod.example = Secret واقعی
+          BAD=$(find "$SCAN" -type f \( -name '.env*' -o -name '*.env' \) -exec \
+            grep -HnE '^(JWT_SECRET|WS_INTERNAL_SECRET|ENCRYPTION_KEY|ENCRYPTION_KEY_OLD|ADMIN_PASSWORD|ADMIN_PHONE|MELLAT_PASSWORD|AQAYPARDAKHT_API_KEY|SMTP_PASS|KAVENEGAR_API_KEY|SMS_API_KEY|REDIS_URL|DATABASE_URL)=..+' {} \; || true)
+          if [ -n "$BAD" ]; then echo "⛔ مقدار غیرخالی برای کلید حساس در نمونه‌ها:"; echo "$BAD"; exit 1; fi
+          echo "  [OK] نمونه‌ها فقط کلید خالی دارند"
+
+          echo "== کلیدهای خصوصی / فایل‌های اعتبارنامه"
+          if grep -rIlE '-----BEGIN [A-Z ]*PRIVATE KEY-----' "$SCAN" >/dev/null 2>&1; then
+            echo "⛔ کلید خصوصی در بسته پیدا شد:"; grep -rIlE '-----BEGIN [A-Z ]*PRIVATE KEY-----' "$SCAN"; exit 1
+          fi
+          if find "$SCAN" \( -name '*.pem' -o -name 'id_rsa*' -o -name '*.p12' -o -name '*.key' -o -name 'credentials.json' \) | grep -q .; then
+            echo "⛔ فایل اعتبارنامه در بسته پیدا شد"; exit 1
+          fi
+          echo "  [OK] هیچ کلید خصوصی/اعتبارنامه‌ای در بسته نیست"
+
+          echo "== دیتابیس/بکاپ نباید در بسته باشد"
+          if find "$SCAN" -name '*.db' -o -name 'digistore-*.tar.gz' | grep -q .; then
+            echo "⛔ فایل دیتابیس/بکاپ در بسته پیدا شد"; exit 1
+          fi
+          echo "  [OK] بسته‌ها فقط کد/تنظیمات‌اند"
+          rm -rf "$SCAN"
 
       - name: اعتبارسنجی Compose بستهٔ ویندوز (فایل همان ci.yml تست‌شده)
         run: |
