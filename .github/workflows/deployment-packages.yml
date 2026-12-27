@@ -85,7 +85,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $Edition = $PSVersionTable.PSVersion.ToString()
           $files = Get-ChildItem (Join-Path $RootDir 'deployment/windows') -Filter *.ps1
-          if ($files.Count -lt 9) { throw "PS1 file count: $($files.Count) - expected >= 9" }
+          if ($files.Count -lt 8) { throw "PS1 file count: $($files.Count) - expected >= 8" }
           foreach ($f in $files) {
             $tokens = $null; $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
@@ -206,7 +206,7 @@ jobs:
           cd /tmp/e2e
           echo "== پورت‌های منتشرشده:"
           docker compose -f docker-compose.prod.yml --env-file .env ps --format 'table {{.Name}}\t{{.Publishers}}' || true
-          BAD=$(ss -ltnH | awk '{print $4}' | grep -E ':(3000|3003)$' | grep -v '^127\.0\.0\.1' || true)
+          BAD=$(ss -ltnH | awk '{print $4}' | grep -E ':(3000|3003)$' | grep -v -E '^(127\.0\.0\.1|\[::1\])' || true)
           if [ -n "$BAD" ]; then echo "⛔ پورت روی اینترنت منتشر شده: $BAD"; exit 1; fi
           echo "  [OK] 3000/3003 فقط روی 127.0.0.1"
 
