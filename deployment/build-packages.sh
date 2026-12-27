@@ -40,6 +40,8 @@ mkdir -p "$EXPORT"
 git archive HEAD | tar -x -C "$EXPORT"
 # حذفیات (توجیه در سرآیند)
 rm -rf "$EXPORT/tests" "$EXPORT/.github" "$EXPORT/db/sqlite-client"
+# defense-in-depth: خروجی بسته‌بندی هرگز نباید داخل بسته باشد
+rm -rf "$EXPORT/dist"
 # deployment/ — محتوایش (اسکریپت‌ها/مستندات) به «ریشهٔ هر بسته» flatten می‌شود؛
 # خودِ پوشه در بستهٔ استقراری تکراری/بی‌استفاده است.
 rm -rf "$EXPORT/deployment"
