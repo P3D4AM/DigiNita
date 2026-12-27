@@ -43,9 +43,11 @@ jobs:
     timeout-minutes: 60
 
     # PostgreSQL واقعی برای تست‌های Migration/Backup در Provider دوم (T8/T8b)
+    # نسخه 17: کلاینت‌های 17+ رانر پارامترهای نشست (transaction_timeout و…)
+    # را می‌شناسند؛ ناهم‌نسخی باقی‌مانده در restore-test به‌صورت هشدار مدیریت می‌شود
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: digistore-ci-pg

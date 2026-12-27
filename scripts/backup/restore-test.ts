@@ -310,7 +310,28 @@ function restoreTestPostgres(conn: URL) {
     execFileSync(createdb, [scratchDb], { env, stdio: "ignore" });
     console.log("🗄  دیتابیس تمیز digistore_restoretest ساخته شد");
 
-    execFileSync(pgRestore, ["--no-owner", "--no-privileges", "-d", scratchDb, backupFile!], { env });
+    /* ناهم‌نسخی کلاینت/سرور PostgreSQL: pg_dump/pg_restore جدیدتر ممکن است
+       پارامترهای نشست نسخه خود را (مثل transaction_timeout در 17+) در
+       header دامپ بگذارد که سرور قدیمی‌تر نمی‌شناسد. pg_restore با چنین
+       خطایی ادامه می‌دهد و داده را کامل بازیابی می‌کند — این خطاها
+       «قابل چشم‌پوشی» هستند و صحت واقعی Restore بلافاصله با بررسی‌های
+       داده (جدول‌ها/شمارش‌ها/یتیم‌ها/نسخه Schema) اثبات می‌شود.
+       هر خطای دیگری ⇒ شکست واقعی و throw. */
+    try {
+      execFileSync(pgRestore, ["--no-owner", "--no-privileges", "-d", scratchDb, backupFile!], { env });
+    } catch (e: any) {
+      const out = `${e?.stderr || ""}\n${e?.stdout || ""}`;
+      const errorLines = (out.match(/pg_restore: error:.*$/gm) || []).map((l) => l.trim());
+      const allIgnorableVersionGaps =
+        errorLines.length > 0 &&
+        errorLines.every((l) => /unrecognized configuration parameter/i.test(l));
+      if (!allIgnorableVersionGaps) throw e;
+      console.warn(
+        "⚠ pg_restore با هشدار ناهم‌نسخی نسخه ادامه داد (پارامتر نشست ناشناخته) — " +
+          "صحت Restore با بررسی‌های داده زیر اثبات می‌شود:",
+      );
+      for (const l of errorLines) console.warn(`   ${l}`);
+    }
     console.log("♻️  Restore انجام شد");
 
     for (const t of ['"User"', '"Product"', '"Order"', '"OrderItem"', '"Payment"', '"Refund"', '"WalletTransaction"']) {
