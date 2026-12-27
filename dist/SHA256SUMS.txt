@@ -1,2 +1,0 @@
-d025c8d21fc25734711b0d6685b0419b78ce3d5d32622e7bb7178de78925824b  DigiStore-Windows-1.1.0-rc.1.zip
-9730f76164dea89304eebe93053928213c45c60bf3e586498eb80b3edd0c7d7b  DigiStore-Linux-VPS-1.1.0-rc.1.tar.gz

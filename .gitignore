@@ -62,3 +62,6 @@ db/custom.db-wal
 backups/
 tool-results/
 server.out
+
+# خروجی ساخت بسته‌های استقرار (deployment/build-packages.sh)
+/dist/
