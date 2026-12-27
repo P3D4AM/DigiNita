@@ -42,6 +42,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
+    # PostgreSQL واقعی برای تست‌های Migration/Backup در Provider دوم (T8/T8b)
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: digistore-ci-pg
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       # کلیدهای موقت CI — مقدار واقعی ندارند و فقط برای تست تولید شده‌اند
       DATABASE_URL: file:${{ github.workspace }}/db/custom.db
@@ -52,6 +68,9 @@ jobs:
       SKIP_DB_GUARD: "1"
       NEXT_TELEMETRY_DISABLED: "1"
       TEST_BASE_URL: http://localhost:3000
+      # سرور PostgreSQL سرویس‌محور برای تست‌های T8/T8b (Provider دوم —
+      # فقط داده تست موقت در CI؛ SQLite همچنان Provider اصلی تست‌هاست)
+      TEST_PG_URL: postgresql://postgres:digistore-ci-pg@localhost:5432/postgres
 
     steps:
       - name: دریافت کد (تاریخ کامل — تست ارتقای LEGICY از git show می‌خواند)

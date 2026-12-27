@@ -2,6 +2,10 @@
  * فاز اصلاح نهایی — دفتر بازپرداخت دوکاناله (PostgreSQL)
  * شرح کامل منطق در prisma/migrations/2_confirmed_refund_ledger/migration.sql
  * (همان Backfill محافظه‌کارانه؛ سینتکس PostgreSQL)
+ *
+ * ممیزی: بند قبلی (b) که برای status='refunded' کل refundAmount را قطعی
+ * می‌کرد حذف شد — وضعیت قدیمی refunded سند قطعیت نیست؛ تنها شاهد قابل
+ * اتکا ردیف‌های دفتری success هستند و باقیمانده بدون سند به needs_reconciliation می‌رود.
  */
 -- AlterTable
 ALTER TABLE "Payment" ADD COLUMN "confirmedRefundAmount" INTEGER NOT NULL DEFAULT 0;
@@ -9,17 +13,13 @@ ALTER TABLE "Payment" ADD COLUMN "confirmedRefundAmount" INTEGER NOT NULL DEFAUL
 -- AlterTable
 ALTER TABLE "Refund" ADD COLUMN "gatewayOutcome" TEXT;
 
--- Backfill (a): قطعی = جمع ردیف‌های success همان پرداخت
+-- Backfill (a): قطعی = جمع ردیف‌های success همان پرداخت — تنها شاهد قابل اتکا.
+-- (بند اعتماد صرف به status='refunded' حذف شد — توضیح در سرآیند فایل)
 UPDATE "Payment"
 SET "confirmedRefundAmount" = COALESCE((
   SELECT SUM("r"."amount") FROM "Refund" "r"
   WHERE "r"."paymentId" = "Payment"."id" AND "r"."status" = 'success'
 ), 0);
-
--- Backfill (b): پرداخت‌های با وضعیت پایانی refunded — ثبتِ تاریخچهای قطعی است
-UPDATE "Payment"
-SET "confirmedRefundAmount" = "refundAmount"
-WHERE "status" = 'refunded' AND "confirmedRefundAmount" < "refundAmount";
 
 -- Backfill (c): مواجهه بدون پشتوانه دفتری → ردیف «نیازمند تطبیق» (قابل Audit/تطبیق)
 INSERT INTO "Refund" ("id", "paymentId", "amount", "status", "gateway", "reason", "message", "createdAt")

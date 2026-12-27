@@ -10,12 +10,18 @@
  *    بدون تماس مجدد با بانک.
  *
  * ۳) Backfill «محافظه‌کارانه» — هیچ داده‌ای حذف/بازنویسی نمی‌شود:
- *    a) confirmed = Σ(success refunds) — از خود دفتر.
- *    b) Paymentهای refunded (وضعیت پایانی) → کل مبلغ ثبت‌شده قطعی
- *       (وضعیت پایانی خود سند قطعیت است؛ در غیر این صورت قفل می‌ماند).
+ *    a) confirmed = Σ(success refunds) — تنها شاهد قابل اتکا؛ خود دفتر.
+ *    b) [حذف شد — ممیزی] وضعیت Payment='refunded' به‌تنهایی «سند قطعیت»
+ *       نیست: در نسخه‌های قبلی امکان داشت ترکیب مبلغ قطعی و رزروشده،
+ *       پرداخت را به‌اشتباه refunded ثبت کند (مثال: پرداخت ۴۰۰ هزار،
+ *       ۱۵۰ هزار قطعی + ۲۵۰ هزار در انتظار → refunded اشتباه با
+ *       refundAmount=۴۰۰ هزار). فقط «Refund ledger معتبر با نتیجه قطعی
+ *       موفق» مبنای محاسبه است؛ مبلغ بدون سند قابل اتکا هرگز قطعی
+ *       فرض نمی‌شود.
  *    c) مابه‌التفاوت مواجهه بدون ردیف دفتر → ردیف needs_reconciliation
  *       ساخته می‌شود: «نه قطعی فرض می‌شود، نه قابل بازپرداخت مجدد» —
- *       تعیین تکلیفش با تطبیق مدیر است.
+ *       تعیین تکلیفش با تطبیق مدیر است. رزروِ در قالب این ردیف، از
+ *       بازپرداخت مجدد/بیش‌ازحد جلوگیری می‌کند.
  */
 -- AlterTable
 ALTER TABLE "Payment" ADD COLUMN "confirmedRefundAmount" INTEGER NOT NULL DEFAULT 0;
@@ -23,17 +29,13 @@ ALTER TABLE "Payment" ADD COLUMN "confirmedRefundAmount" INTEGER NOT NULL DEFAUL
 -- AlterTable
 ALTER TABLE "Refund" ADD COLUMN "gatewayOutcome" TEXT;
 
--- Backfill (a): قطعی = جمع ردیف‌های success همان پرداخت
+-- Backfill (a): قطعی = جمع ردیف‌های success همان پرداخت — تنها شاهد قابل اتکا.
+-- (بند اعتماد صرف به status='refunded' حذف شد — توضیح در سرآیند فایل)
 UPDATE "Payment"
 SET "confirmedRefundAmount" = COALESCE((
   SELECT SUM("r"."amount") FROM "Refund" "r"
   WHERE "r"."paymentId" = "Payment"."id" AND "r"."status" = 'success'
 ), 0);
-
--- Backfill (b): پرداخت‌های با وضعیت پایانی refunded — ثبتِ تاریخچهای قطعی است
-UPDATE "Payment"
-SET "confirmedRefundAmount" = "refundAmount"
-WHERE "status" = 'refunded' AND "confirmedRefundAmount" < "refundAmount";
 
 -- Backfill (c): مواجهه بدون پشتوانه دفتری → ردیف «نیازمند تطبیق» (قابل Audit/تطبیق)
 INSERT INTO "Refund" ("id", "paymentId", "amount", "status", "gateway", "reason", "message", "createdAt")

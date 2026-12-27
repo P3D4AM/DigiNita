@@ -959,3 +959,127 @@ describe("فاز ۲ — یکپارچگی اتمیک و بازیابی", () => {
     }
   });
 });
+
+/* ================================================================
+   اصلاحیه نهایی — هماهنگی تراکنشی آزادسازی رزرو در شکست بازپرداخت
+   (ممیزی: rel.count === 0 نباید به failedِ یک‌طرفه بینجامد)
+   ================================================================ */
+describe("اصلاحیه — ناسازگاری آزادسازی رزرو در finalizeRefundFailure", () => {
+  /* ساخت درخواست needs_reconciliation با رزرو واقعی (از مسیر timeout) */
+  async function makeNeedsReconciliation(amountToman: number) {
+    const { order, payment } = await makePaidVerifiedOrder(amountToman, 1);
+    const gw = mockGateway(async () => ({ ok: false, reference: null, kind: "timeout", message: "پاسخ درگاه نامشخص" }));
+    const r = await tryRefund({ paymentId: payment.id, amount: amountToman, gateway: gw.gateway, actorId: "admin-x" });
+    expect(r.code).toBe("REFUND_NEEDS_RECONCILIATION");
+    const refund = await db.refund.findFirst({ where: { paymentId: payment.id } });
+    expect(refund.status).toBe("needs_reconciliation");
+    return { order, payment, refund };
+  }
+
+  test("۱۷ — رزرو یافت نشد → rollback کامل (نه failed، نه آزادسازی جزئی) + تلاش مجدد پس از ترمیم", async () => {
+    const { order, payment, refund } = await makeNeedsReconciliation(200_000);
+
+    /* شبیه‌سازی ناسازگاری دفتر: رزرو این درخواست در Payment نیست */
+    await db.payment.update({ where: { id: payment.id }, data: { refundAmount: 0 } });
+
+    const bad = await tryReconcile({ refundId: refund.id, outcome: "failed", reason: "تطبیق: بانک برنگردانده", actorId: "admin-y" });
+    expect(bad.ok).toBe(false);
+    expect(bad.code).toBe("REFUND_RELEASE_INCONSISTENT");
+
+    /* کل تراکنش rollback شد: Refund هنوز needs_reconciliation است (نه failed) */
+    const refundAfter = await db.refund.findUnique({ where: { id: refund.id } });
+    expect(refundAfter.status).toBe("needs_reconciliation");
+    expect(refundAfter.resolvedAt).toBeNull();
+    /* Payment هم بدون تغییر نصفه: نه failed ثبت شد، نه مبلغی کم/زیاد شد */
+    const pAfter = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(pAfter.refundAmount).toBe(0);
+    expect(pAfter.confirmedRefundAmount).toBe(0);
+    expect(pAfter.status).toBe("verified");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("paid");
+
+    /* ترمیم دفتر (بازگرداندن رزرو) → تلاش مجدد موفق: failed + آزادسازی دقیقاً یک‌بار */
+    await db.payment.update({ where: { id: payment.id }, data: { refundAmount: 200_000 } });
+    const good = await tryReconcile({ refundId: refund.id, outcome: "failed", reason: "تطبیق: بانک برنگردانده", actorId: "admin-y" });
+    expect(good.ok).toBe(false);
+    expect(good.code).toBe("REFUND_RECONCILED_FAILED");
+
+    const refundFinal = await db.refund.findUnique({ where: { id: refund.id } });
+    expect(refundFinal.status).toBe("failed");
+    expect(refundFinal.resolvedAt).toBeTruthy();
+    const pFinal = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(pFinal.refundAmount).toBe(0); /* رزرو دقیقاً یک‌بار آزاد شد */
+    expect(pFinal.confirmedRefundAmount).toBe(0);
+    expect(pFinal.status).toBe("verified");
+    expect((await db.order.findUnique({ where: { id: order.id } })).status).toBe("paid");
+  });
+
+  test("۱۸ — تکرار نهایی‌سازی شکست → idempotent؛ هیچ آزادسازی مضاعفی", async () => {
+    const { payment, refund } = await makeNeedsReconciliation(150_000);
+
+    /* نهایی‌سازی موفق شکست */
+    const first = await tryReconcile({ refundId: refund.id, outcome: "failed", reason: "تطبیق", actorId: "admin-z" });
+    expect(first.code).toBe("REFUND_RECONCILED_FAILED");
+    const p1 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p1.refundAmount).toBe(0);
+
+    /* تکرار همان عملیات — دوباره (مسیر API و مسیر داخلی duplicate) */
+    const again = await tryReconcile({ refundId: refund.id, outcome: "failed", reason: "تطبیق", actorId: "admin-z" });
+    expect(again.ok).toBe(false);
+    expect(again.duplicate).toBe(true);
+    expect(again.code).toBe("REFUND_FAILED");
+
+    /* هیچ اثر مالی مضاعف */
+    const p2 = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p2.refundAmount).toBe(0);
+    expect(p2.confirmedRefundAmount).toBe(0);
+    const refundFinal = await db.refund.findUnique({ where: { id: refund.id } });
+    expect(refundFinal.status).toBe("failed");
+  });
+
+  test("۱۹ — رقابت دو نهایی‌سازی شکست هم‌زمان روی یک ردیف → فقط یک‌بار آزادسازی", async () => {
+    const { payment, refund } = await makeNeedsReconciliation(180_000);
+
+    const [r1, r2] = await Promise.all([
+      tryReconcile({ refundId: refund.id, outcome: "failed", reason: "رقابت ۱", actorId: "admin-r1" }),
+      tryReconcile({ refundId: refund.id, outcome: "failed", reason: "رقابت ۲", actorId: "admin-r2" }),
+    ]);
+
+    /* دقیقاً یکی برنده؛ دیگری duplicate — هیچ‌کدام خطای نامشخص نمی‌دهد */
+    const codes = [r1.code, r2.code].sort();
+    expect(codes).toContain("REFUND_RECONCILED_FAILED");
+    const winners = [r1, r2].filter((r) => r.code === "REFUND_RECONCILED_FAILED" && r.duplicate !== true).length;
+    expect(winners).toBe(1);
+
+    /* آزادسازی دقیقاً یک‌بار + وضعیت نهایی سازگار */
+    const p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.refundAmount).toBe(0);
+    expect(p.confirmedRefundAmount).toBe(0);
+    expect(p.status).toBe("verified");
+    const refundFinal = await db.refund.findUnique({ where: { id: refund.id } });
+    expect(refundFinal.status).toBe("failed");
+    expect(refundFinal.resolvedAt).toBeTruthy();
+  });
+
+  test("۲۰ — Recovery با ناسازگاری دفتر (rejected بدون رزرو) → صف تطبیق + خطای قابل مشاهده، نه failed یک‌طرفه", async () => {
+    const { payment } = await makePaidVerifiedOrder(120_000, 1);
+    /* شبیه‌سازی: درگاه رد داده بود (gatewayOutcome=rejected) اما رزرو در Payment نیست */
+    const refundRow = await db.refund.create({
+      data: { paymentId: payment.id, amount: 120_000, status: "pending", gateway: "aqaypardakht", gatewayOutcome: "rejected" },
+    });
+    const refundRowId = refundRow.id;
+
+    const report = await recoverStuckRefunds();
+    /* خطای ناسازگاری برای همین ردیف دیده و گزارش شد */
+    expect(report.errors.some((e: any) => e.refundId === refundRowId && e.error.includes("ناسازگاری دفتر"))).toBe(true);
+    /* ردیف به صف تطبیق مدیر رفت (نه failed یک‌طرفه) و نتیجه درگاه حفظ شد */
+    expect(report.markedForReconciliation).toContain(refundRowId);
+    const refund = await db.refund.findFirst({ where: { paymentId: payment.id } });
+    expect(refund.status).toBe("needs_reconciliation");
+    expect(refund.gatewayOutcome).toBe("rejected");
+    /* Payment و Refund سازگار ماندند: نه مبلغی آزاد شد، نه وضعیت عوض شد */
+    const p = await db.payment.findUnique({ where: { id: payment.id } });
+    expect(p.refundAmount).toBe(0);
+    expect(p.confirmedRefundAmount).toBe(0);
+    expect(p.status).toBe("verified");
+  });
+});

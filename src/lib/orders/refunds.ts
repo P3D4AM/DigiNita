@@ -557,12 +557,41 @@ async function finalizeRefundFailure(params: {
         }
 
         /* آزادسازی رزرو — شرط gte تضمین می‌کند هرگز زیر صفر نرود و
-           ردیفِ failed دیگر claim نمی‌شود → دوبار آزادسازی ناممکن. */
+           ردیفِ failed دیگر claim نمی‌شود → دوبار آزادسازی ناممکن.
+           ممیزی: اگر آزادسازی انجام نشد (rel.count === 0) یعنی رزروِ
+           این درخواست در Payment نیست — ناسازگاری دفتر است؛ ادامهٔ
+           «یک‌طرفه» (ثبت failed بدون آزادسازی) ممنوع: کل تراکنش
+           rollback می‌شود، ردیف در وضعیت قبلی می‌ماند و خطا قابل
+           مشاهده/بازیابی است (Recovery دوباره تلاش یا به تطبیق می‌برد). */
         const rel = await tx.payment.updateMany({
           where: { id: refund.paymentId, refundAmount: { gte: refund.amount } },
           data: { refundAmount: { decrement: refund.amount } },
         });
-        if (rel.count > 0) released = refund.amount;
+        if (rel.count === 0) {
+          const payState = await tx.payment.findUnique({
+            where: { id: refund.paymentId },
+            select: { refundAmount: true, confirmedRefundAmount: true },
+          });
+          const err = new RefundError(
+            `ناسازگاری دفتر: رزرو درخواست ${refund.amount.toLocaleString("fa-IR")} تومانی ${refundId} در Payment ${refund.paymentId} یافت نشد — ` +
+              "تراکنش rollback شد و درخواست در وضعیت قبلی ماند؛ وضعیت Payment و Refund باید توسط تطبیق بررسی شود",
+            409,
+            "REFUND_RELEASE_INCONSISTENT",
+          );
+          /* قابلیت تشخیص در گزارش‌ها — قبل از throw تا در صورت بلاشدن
+             رخداد هم ثبت شده باشد */
+          structLog("error", "refund_release_inconsistent", {
+            route: "orders/refunds",
+            refundId,
+            paymentId: refund.paymentId,
+            amount: refund.amount,
+            refundAmountNow: payState?.refundAmount ?? null,
+            confirmedRefundAmount: payState?.confirmedRefundAmount ?? null,
+            hint: "Payment.refundAmount کمتر از مبلغ رزروِ درخواست است — بازبینی دستی لازم",
+          });
+          throw err;
+        }
+        released = refund.amount;
 
         const payment = await tx.payment.findUnique({
           where: { id: refund.paymentId },
@@ -632,8 +661,10 @@ async function markRefundForReconciliation(params: {
   note: string;
   reason: string;
   actorId?: string | null;
+  /** نتیجه درگاه برای Audit — پیش‌فرض timeout (نامشخص)؛ برای مسیر ناسازگاریِ آزادسازی، نتیجه واقعی درگاه حفظ می‌شود */
+  gatewayOutcome?: "timeout" | "rejected" | "success" | "reconciled:failed";
 }): Promise<void> {
-  const { refundId, paymentId, amount, orderId, message, raw = null, note, reason, actorId = null } = params;
+  const { refundId, paymentId, amount, orderId, message, raw = null, note, reason, actorId = null, gatewayOutcome = "timeout" } = params;
   await withLifecycleTxRetry(() =>
     db.$transaction(async (tx) => {
       await tx.refund.updateMany({
@@ -643,7 +674,7 @@ async function markRefundForReconciliation(params: {
           message,
           raw,
           resolvedAt: null,
-          gatewayOutcome: "timeout",
+          gatewayOutcome,
         },
       });
       if (orderId) {
@@ -756,14 +787,39 @@ export async function recoverStuckRefunds(opts: { pendingTtlMs?: number } = {}):
         });
         report.finalized.push(row.id);
       } else if (row.gatewayOutcome === "rejected") {
-        await finalizeRefundFailure({
-          refundId: row.id,
-          message: "بازیابی خودکار پس از Crash/Restart: درگاه پیش‌تر رد صریح داده بود",
-          actorId: null,
-          auto: true,
-          outcomeKind: "rejected",
-        });
-        report.released.push(row.id);
+        try {
+          await finalizeRefundFailure({
+            refundId: row.id,
+            message: "بازیابی خودکار پس از Crash/Restart: درگاه پیش‌تر رد صریح داده بود",
+            actorId: null,
+            auto: true,
+            outcomeKind: "rejected",
+          });
+          report.released.push(row.id);
+        } catch (e: any) {
+          if (e?.code === "REFUND_RELEASE_INCONSISTENT") {
+            /* ناسازگاری دفتر: رزرو در Payment نیست. ردیف به‌جای ماندن در
+               pending به صف تطبیق مدیر می‌رود (نتیجه درگاه حفظ می‌شود)
+               تا از پنل قابل مشاهده و تعیین‌تکلیف باشد. */
+            const payment = await db.payment.findUnique({
+              where: { id: row.paymentId },
+              select: { orderId: true },
+            });
+            await markRefundForReconciliation({
+              refundId: row.id,
+              paymentId: row.paymentId,
+              amount: row.amount,
+              orderId: payment?.orderId ?? null,
+              message: "بازیابی: رزروِ این درخواست در Payment یافت نشد — نیازمند بازبینی دستی و تطبیق",
+              note: "ناسازگاری دفتر در آزادسازی رزرو — درخواست به تطبیق مدیر ارجاع شد",
+              reason: "Recovery: ناسازگاری آزادسازی رزرو",
+              actorId: null,
+              gatewayOutcome: "rejected",
+            });
+            report.markedForReconciliation.push(row.id);
+          }
+          throw e;
+        }
       } else if (
         row.gatewayOutcome === "timeout" ||
         (row.gatewayOutcome == null && Date.now() - row.createdAt.getTime() > ttl)

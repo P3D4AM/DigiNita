@@ -77,6 +77,22 @@ try {
   OLD_SCHEMA = "";
 }
 
+/* Schema دقیقاً «قبل از Migration 2» (1ecc3b2) — جدول Refund موجود،
+   Payment.confirmedRefundAmount و Refund.gatewayOutcome هنوز نیست؛
+   منبع سناریوهای ممیزی Backfill دفتر دوکاناله (T3b/T8b). */
+let PRE2_SCHEMA = join(WORK, "schema-pre2.prisma");
+try {
+  writeFileSync(PRE2_SCHEMA, execSync("git show 1ecc3b2:prisma/schema.prisma", { cwd: ROOT, encoding: "utf8" }));
+} catch {
+  PRE2_SCHEMA = "";
+}
+let PRE2_PG_SCHEMA = join(WORK, "schema-pre2-pg.prisma");
+try {
+  writeFileSync(PRE2_PG_SCHEMA, execSync("git show 1ecc3b2:prisma-pg/schema.prisma", { cwd: ROOT, encoding: "utf8" }));
+} catch {
+  PRE2_PG_SCHEMA = "";
+}
+
 /* درج داده واقعی در دیتابیس قدیمی — مطابق ستون‌های نسخه اولیه */
 function seedLegacyData(file: string) {
   const db = new Database(file);
@@ -196,7 +212,7 @@ describe("T2/T3 — ارتقا از نسخه اولیه با حفظ داده", (
     expect((sqlite(db, `SELECT total, status FROM "Order" WHERE id="o1"`) as any).status).toBe("paid");
     expect((sqlite(db, `SELECT amount, status FROM Payment WHERE id="pay1"`) as any).amount).toBe(12000000);
     /* ساختار جدید فاز ۲ — ردیف Legacy بازسازی‌شده (بدون حذف/بازنویسی داده مالی) */
-    expect(count(db, "Refund")).toBe(1);
+    expect(count(db, "Refund")).toBe(2);
     expect(count(db, "OrderEvent")).toBe(0);
     expect((sqlite(db, `SELECT COUNT(*) AS c FROM pragma_table_info("Payment") WHERE name="gatewayOrderId"`) as any).c).toBe(1);
     /* ساختار فاز اصلاح نهایی — دفتر دوکاناله */
@@ -210,9 +226,16 @@ describe("T2/T3 — ارتقا از نسخه اولیه با حفظ داده", (
     expect(legacyRow).toBeTruthy();
     expect(legacyRow.status).toBe("needs_reconciliation");
     expect(legacyRow.amount).toBe(200000);
-    /* pay3 با وضعیت پایانی refunded → کل مبلغ ثبت‌شده قطعی است */
-    const pay3 = sqlite(db, `SELECT refundAmount, confirmedRefundAmount FROM Payment WHERE id="pay3"`) as any;
-    expect(pay3.confirmedRefundAmount).toBe(300000);
+    /* pay3 — ممیزی: وضعیت قدیمی refunded به‌تنهایی سند قطعیت نیست؛
+       بدون ردیف دفتری معتبر، هیچ مبلغی قطعی فرض نمی‌شود و کل مواجهه
+       به‌صورت رزروِ «نیازمند تطبیق» حفظ می‌شود (نه قطعی، نه قابل بازپرداخت مجدد) */
+    const pay3 = sqlite(db, `SELECT refundAmount, confirmedRefundAmount, status FROM Payment WHERE id="pay3"`) as any;
+    expect(pay3.confirmedRefundAmount).toBe(0);
+    expect(pay3.status).toBe("refunded"); /* وضعیت تاریخی دست‌نخورده */
+    const legacyPay3 = sqlite(db, `SELECT amount, status FROM Refund WHERE id="legacy-pay3"`) as any;
+    expect(legacyPay3).toBeTruthy();
+    expect(legacyPay3.status).toBe("needs_reconciliation");
+    expect(legacyPay3.amount).toBe(300000);
     /* integrity + دفتر کل */
     expect((sqlite(db, "PRAGMA integrity_check") as any).integrity_check ?? "ok").toBe("ok");
     const walletOk = (sqlite(
@@ -224,6 +247,147 @@ describe("T2/T3 — ارتقا از نسخه اولیه با حفظ داده", (
     const preDir = join(BACKUP_DIR, "pre-migrate");
     expect(existsSync(preDir)).toBe(true);
     expect(readdirSync(preDir).some((f) => f.startsWith("digistore-pre-migrate-"))).toBe(true);
+  });
+});
+
+/* ================================================================
+   T3b — سناریوهای ممیزی Backfill دفتر دوکاناله (SQLite)
+   فیکسچر: دیتابیس در «دقیقاً نسخه قبل از Migration 2» (1ecc3b2) —
+   جدول Refund موجود ولی confirmedRefundAmount/gatewayOutcome هنوز نیست؛
+   همان وضعیت یک نصب واقعی از نسخه قبلی هنگام ارتقا.
+   ================================================================ */
+describe("T3b — Backfill دفتر دوکاناله — سناریوهای ممیزی", () => {
+  const db = join(WORK, "pre2-backfill.db");
+
+  function seedPre2Backfill(file: string) {
+    const d = new Database(file);
+    d.exec("PRAGMA foreign_keys=ON;");
+    d.exec(`INSERT INTO User (id, phone, password, role, walletBalance, createdAt) VALUES
+      ("u1","09121112233","$argon2id$hash","user",0, datetime("now"))`);
+    d.exec(`INSERT INTO Category (id, title, slug) VALUES ("c1","موبایل","mobile")`);
+    d.exec(`INSERT INTO Product (id, title, brand, description, price, discount, rating, reviewCount, stock, sold, viewed, images, isAmazing, freeShipping, preparationDays, categoryId, createdAt) VALUES
+      ("p1","گوشی ممیزی","b","d",1000000,0,4.5,0,7,0,0,"[]",0,1,1,"c1", datetime("now"))`);
+    d.exec(`INSERT INTO "Order" (id, userId, items, total, discountTotal, couponDiscount, payable, status, paymentMethod, address, shippingMethod, shippingCost, gateway, createdAt) VALUES
+      ("o1","u1","[]",1700000,0,0,1700000,"paid","online","{}","express",0,"aqaypardakht", datetime("now"))`);
+    d.exec(`INSERT INTO Payment (id, userId, orderId, purpose, gateway, amount, status, attemptNo, refundAmount, createdAt) VALUES
+      ("payA","u1","o1","order","aqaypardakht",400000,"refunded",1,400000, datetime("now")),
+      ("payB","u1","o1","order","aqaypardakht",400000,"refunded",1,400000, datetime("now")),
+      ("payC","u1","o1","order","aqaypardakht",300000,"refunded",1,300000, datetime("now")),
+      ("payD","u1","o1","order","aqaypardakht",500000,"verified",1,200000, datetime("now")),
+      ("payE","u1","o1","order","aqaypardakht",100000,"verified",1,100000, datetime("now"))`);
+    /* دفتر Refund قدیمی — تنها شاهد قابل اتکا برای قطعی */
+    d.exec(`INSERT INTO Refund (id, paymentId, amount, status, gateway, createdAt) VALUES
+      ("refA1","payA",400000,"success","aqaypardakht", datetime("now")),
+      ("refB1","payB",150000,"success","aqaypardakht", datetime("now")),
+      ("refB2","payB",250000,"pending","aqaypardakht", datetime("now")),
+      ("refE1","payE",60000,"success","aqaypardakht", datetime("now")),
+      ("refE2","payE",40000,"needs_reconciliation","aqaypardakht", datetime("now"))`);
+    d.close();
+  }
+
+  test.skipIf(!PRE2_SCHEMA)("فیکسچر: ارتقای LEGACY از نسخه قبل از Migration 2", () => {
+    runOk("./node_modules/.bin/prisma", ["db", "push", "--skip-generate", "--schema", PRE2_SCHEMA], {
+      DATABASE_URL: `file:${db}`,
+    });
+    seedPre2Backfill(db);
+    const before = {
+      payments: count(db, "Payment"),
+      refunds: count(db, "Refund"),
+    };
+    expect(before).toEqual({ payments: 5, refunds: 5 });
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], { DATABASE_URL: `file:${db}`, BACKUP_DIR });
+    expect(r.status).toBe(0);
+    const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
+    expect(out.mode).toBe("LEGACY");
+    expect(out.baselined).toEqual(["0_init", "1_finance_ledger"]);
+    expect(out.applied).toEqual(["2_confirmed_refund_ledger"]);
+  });
+
+  /* س۱ — refunded + دفتر معتبر کامل → قطعی کامل از روی دفتر (نه از روی status) */
+  test.skipIf(!PRE2_SCHEMA)("س۱: refunded با دفتر موفق کامل → قطعی کامل، بدون ردیف تطبیق اضافه", () => {
+    const p = sqlite(db, `SELECT refundAmount, confirmedRefundAmount, status FROM Payment WHERE id="payA"`) as any;
+    expect(p.confirmedRefundAmount).toBe(400000);
+    expect(p.status).toBe("refunded");
+    /* diff = 400000 − 400000 − 0 = 0 → نباید ردیف legacy ساخته شود */
+    const extra = sqlite(db, `SELECT COUNT(*) AS c FROM Refund WHERE paymentId="payA" AND id LIKE "legacy-%"`) as any;
+    expect(extra.c).toBe(0);
+  });
+
+  /* س۲ — refunded + قطعی جزئی + بخشی در انتظار → فقط سند‌دار قطعی است (سناریوی ممیزی) */
+  test.skipIf(!PRE2_SCHEMA)("س۲: refunded با ۱۵۰هزار قطعی + ۲۵۰هزار در انتظار → قطعی فقط ۱۵۰هزار", () => {
+    const p = sqlite(db, `SELECT refundAmount, confirmedRefundAmount, status FROM Payment WHERE id="payB"`) as any;
+    /* تنها شاهد قابل اتکا: ردیف success دفتر (۱۵۰ هزار) — نه کل refundAmount (۴۰۰ هزار) */
+    expect(p.confirmedRefundAmount).toBe(150000);
+    expect(p.status).toBe("refunded"); /* وضعیت تاریخی دست‌نخورده */
+    /* ردیف pending قدیمی حفظ می‌شود (رزرو) و ردیف تطبیق جدیدی ساخته نمی‌شود (diff=0) */
+    const rows = sqliteAll(db, `SELECT id, amount, status FROM Refund WHERE paymentId="payB" ORDER BY id`) as any[];
+    expect(rows.length).toBe(2);
+    expect(rows.find((x) => x.id === "refB1")).toMatchObject({ amount: 150000, status: "success" });
+    expect(rows.find((x) => x.id === "refB2")).toMatchObject({ amount: 250000, status: "pending" });
+    /* مانده قابل بازپرداخت = مبلغ − قطعی − رزرو = صفر → بازپرداخت بیش از سقف ناممکن */
+    const balance = sqlite(
+      db,
+      `SELECT "amount" - "confirmedRefundAmount" - COALESCE((SELECT SUM(amount) FROM Refund WHERE paymentId="payB" AND status IN ('pending','needs_reconciliation')),0) AS b FROM Payment WHERE id="payB"`,
+    ) as any;
+    expect(balance.b).toBe(0);
+  });
+
+  /* س۳ — refunded بدون هیچ مدرک قابل اتکا → هیچ قطعی؛ کل مبلغ نیازمند تطبیق */
+  test.skipIf(!PRE2_SCHEMA)("س۳: refunded بدون مدرک → قطعی صفر + کل مبلغ در needs_reconciliation", () => {
+    const p = sqlite(db, `SELECT refundAmount, confirmedRefundAmount, status FROM Payment WHERE id="payC"`) as any;
+    expect(p.confirmedRefundAmount).toBe(0);
+    expect(p.status).toBe("refunded");
+    const legacy = sqlite(db, `SELECT amount, status FROM Refund WHERE id="legacy-payC"`) as any;
+    expect(legacy).toBeTruthy();
+    expect(legacy.status).toBe("needs_reconciliation");
+    expect(legacy.amount).toBe(300000);
+  });
+
+  /* س۴ — verified با مبلغ ثبت‌شده بدون دفتر → همان مسیر Legacy قبلی */
+  test.skipIf(!PRE2_SCHEMA)("س۴: verified با refundAmount بدون دفتر → قطعی صفر + ردیف تطبیق", () => {
+    const p = sqlite(db, `SELECT refundAmount, confirmedRefundAmount, status FROM Payment WHERE id="payD"`) as any;
+    expect(p.confirmedRefundAmount).toBe(0);
+    expect(p.status).toBe("verified");
+    const legacy = sqlite(db, `SELECT amount, status FROM Refund WHERE id="legacy-payD"`) as any;
+    expect(legacy).toBeTruthy();
+    expect(legacy.status).toBe("needs_reconciliation");
+    expect(legacy.amount).toBe(200000);
+  });
+
+  /* س۵ — چند درخواست: مجموع قطعی + رزرو هرگز از مبلغ پرداخت بیشتر نمی‌شود */
+  test.skipIf(!PRE2_SCHEMA)("س۵: مجموع قطعی + رزرو هرگز > مبلغ پرداخت نیست (همه پرداخت‌ها)", () => {
+    const rows = sqliteAll(
+      db,
+      `SELECT p.id, p.amount, p.refundAmount, p.confirmedRefundAmount,
+        COALESCE((SELECT SUM(r.amount) FROM Refund r WHERE r.paymentId = p.id AND r.status = 'success'), 0) AS ledgerSuccess,
+        COALESCE((SELECT SUM(r.amount) FROM Refund r WHERE r.paymentId = p.id AND r.status IN ('pending','needs_reconciliation')), 0) AS ledgerReserved
+       FROM Payment p`,
+    ) as any[];
+    expect(rows.length).toBe(5);
+    for (const r of rows) {
+      /* قطعی فقط از دفتر */
+      expect(r.confirmedRefundAmount).toBe(r.ledgerSuccess);
+      /* سقف: قطعی + رزرو ≤ مبلغ پرداخت */
+      expect(r.ledgerSuccess + r.ledgerReserved).toBeLessThanOrEqual(r.amount);
+      /* مواجهه ثبت‌شده هم هرگز از مبلغ پرداخت بیشتر نیست */
+      expect(r.refundAmount).toBeLessThanOrEqual(r.amount);
+    }
+  });
+
+  /* س۶ — اجرای مجدد migrate: بدون تغییر تکراری یا خراب کردن داده */
+  test.skipIf(!PRE2_SCHEMA)("س۶: اجرای مجدد Migration → idempotent، بدون ردیف/مبلغ تکراری", () => {
+    const beforePay = sqliteAll(db, `SELECT id, refundAmount, confirmedRefundAmount, status FROM Payment ORDER BY id`) as any[];
+    const beforeRef = sqliteAll(db, `SELECT id, paymentId, amount, status FROM Refund ORDER BY id`) as any[];
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], { DATABASE_URL: `file:${db}`, BACKUP_DIR });
+    expect(r.status).toBe(0);
+    const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
+    expect(out.mode).toBe("MANAGED");
+    expect(out.applied).toEqual([]);
+    const afterPay = sqliteAll(db, `SELECT id, refundAmount, confirmedRefundAmount, status FROM Payment ORDER BY id`) as any[];
+    const afterRef = sqliteAll(db, `SELECT id, paymentId, amount, status FROM Refund ORDER BY id`) as any[];
+    expect(afterPay).toEqual(beforePay);
+    expect(afterRef).toEqual(beforeRef);
+    expect((sqlite(db, "PRAGMA integrity_check") as any).integrity_check ?? "ok").toBe("ok");
   });
 });
 
@@ -690,4 +854,147 @@ describe("T8 — Backup/Restore PostgreSQL (سرور واقعی)", () => {
     /* پاکسازی */
     execFileSync(psql, ["-d", root.db, "-c", "DROP DATABASE IF EXISTS digistore_t8;"], { env: pgEnv(), stdio: "pipe" });
   }, 300_000);
+});
+
+/* ================================================================
+   T8b — سناریوهای ممیزی Backfill دفتر دوکاناله در PostgreSQL (سرور واقعی)
+   همان سناریوهای T3b (س۱ تا س۶) روی Provider دوم — سازگاری رفتاری
+   SQLite ↔ PostgreSQL الزامی است.
+   ================================================================ */
+describe("T8b — Backfill دفتر دوکاناله — PostgreSQL (سرور واقعی)", () => {
+  const canRun =
+    !!PRE2_PG_SCHEMA &&
+    PG_URL.startsWith("postgresql://") &&
+    (() => {
+      try {
+        runOk("bash", ["-c", `command -v psql || [ -x "${join(PG_BIN_DIR, "psql")}" ]`]);
+        const psql = PG_BIN_DIR ? join(PG_BIN_DIR, "psql") : "psql";
+        const conn = new URL(PG_URL);
+        const env: NodeJS.ProcessEnv = {
+          ...process.env,
+          PGHOST: conn.hostname,
+          PGPORT: conn.port,
+          PGUSER: decodeURIComponent(conn.username || "postgres"),
+          PGDATABASE: decodeURIComponent(conn.pathname.replace(/^\//, "")),
+          ...(conn.password ? { PGPASSWORD: decodeURIComponent(conn.password) } : {}),
+        };
+        execFileSync(psql, ["-tA", "-c", "SELECT 1;"], { env, timeout: 8000, stdio: "pipe" });
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+
+  const psql = PG_BIN_DIR ? join(PG_BIN_DIR, "psql") : "psql";
+  const conn = new URL(PG_URL);
+  const pgEnv = () => {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PGHOST: conn.hostname,
+      PGPORT: conn.port,
+      PGUSER: decodeURIComponent(conn.username || "postgres"),
+      ...(conn.password ? { PGPASSWORD: decodeURIComponent(conn.password) } : {}),
+    };
+    delete env.PGDATABASE;
+    return env;
+  };
+  const T8B_URL = PG_URL.replace(/\/[^/?]+(\?|$)/, "/digistore_t8b$1");
+  const q = (sql: string) =>
+    execFileSync(psql, ["-d", "digistore_t8b", "-tA", "-c", sql], { env: { ...pgEnv(), PGDATABASE: "digistore_t8b" }, stdio: "pipe" })
+      .toString()
+      .trim();
+  const exec = (sql: string) =>
+    execFileSync(psql, ["-d", "digistore_t8b", "-c", sql], { env: { ...pgEnv(), PGDATABASE: "digistore_t8b" }, stdio: "pipe" });
+
+  test.skipIf(!canRun)("فیکسچر + ارتقای LEGACY در PostgreSQL + س۱/س۲ (سناریوی ممیزی)", () => {
+    expect(canRun).toBe(true);
+    /* دیتابیس تست اختصاصی */
+    execFileSync(psql, ["-d", "postgres", "-c", "DROP DATABASE IF EXISTS digistore_t8b;"], { env: pgEnv(), stdio: "pipe" });
+    execFileSync(psql, ["-d", "postgres", "-c", "CREATE DATABASE digistore_t8b;"], { env: pgEnv(), stdio: "pipe" });
+    /* ساخت فیکسچر در «دقیقاً نسخه قبل از Migration 2» */
+    runOk("./node_modules/.bin/prisma", ["db", "push", "--skip-generate", "--schema", PRE2_PG_SCHEMA], {
+      DATABASE_URL: T8B_URL,
+    });
+    exec(`INSERT INTO "User" (id, phone, password, role, "walletBalance") VALUES ('u1','09121112233','x','user',0);`);
+    exec(`INSERT INTO "Category" (id, title, slug) VALUES ('c1','موبایل','mobile');`);
+    exec(`INSERT INTO "Product" (id, title, brand, description, price, discount, rating, "reviewCount", stock, sold, viewed, images, "isAmazing", "freeShipping", "preparationDays", "categoryId") VALUES ('p1','گوشی ممیزی','b','d',1000000,0,4.5,0,7,0,0,'[]',false,false,1,'c1');`);
+    exec(`INSERT INTO "Order" (id, "userId", items, total, "discountTotal", "couponDiscount", payable, status, "paymentMethod", address, "shippingMethod", "shippingCost", gateway) VALUES ('o1','u1','[]',1700000,0,0,1700000,'paid','online','{}','express',0,'aqaypardakht');`);
+    exec(`INSERT INTO "Payment" (id, "userId", "orderId", purpose, gateway, amount, status, "attemptNo", "refundAmount") VALUES
+      ('payA','u1','o1','order','aqaypardakht',400000,'refunded',1,400000),
+      ('payB','u1','o1','order','aqaypardakht',400000,'refunded',1,400000),
+      ('payC','u1','o1','order','aqaypardakht',300000,'refunded',1,300000),
+      ('payD','u1','o1','order','aqaypardakht',500000,'verified',1,200000),
+      ('payE','u1','o1','order','aqaypardakht',100000,'verified',1,100000);`);
+    exec(`INSERT INTO "Refund" (id, "paymentId", amount, status, gateway) VALUES
+      ('refA1','payA',400000,'success','aqaypardakht'),
+      ('refB1','payB',150000,'success','aqaypardakht'),
+      ('refB2','payB',250000,'pending','aqaypardakht'),
+      ('refE1','payE',60000,'success','aqaypardakht'),
+      ('refE2','payE',40000,'needs_reconciliation','aqaypardakht');`);
+
+    /* ارتقا */
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], { DATABASE_URL: T8B_URL, BACKUP_DIR, PG_BIN_DIR });
+    expect(r.status).toBe(0);
+    const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
+    expect(out.mode).toBe("LEGACY");
+    expect(out.baselined).toEqual(["0_init", "1_finance_ledger"]);
+    expect(out.applied).toEqual(["2_confirmed_refund_ledger"]);
+
+    /* س۱ — refunded با دفتر موفق کامل → قطعی کامل از دفتر */
+    expect(q(`SELECT "confirmedRefundAmount" FROM "Payment" WHERE id='payA';`)).toBe("400000");
+    expect(q(`SELECT COUNT(*) FROM "Refund" WHERE "paymentId"='payA' AND id LIKE 'legacy-%';`)).toBe("0");
+
+    /* س۲ — سناریوی ممیزی: refunded ولی فقط ۱۵۰هزار قطعی + ۲۵۰هزار در انتظار */
+    expect(q(`SELECT "confirmedRefundAmount" FROM "Payment" WHERE id='payB';`)).toBe("150000");
+    expect(q(`SELECT status FROM "Refund" WHERE id='refB2';`)).toBe("pending");
+    expect(q(`SELECT COUNT(*) FROM "Refund" WHERE "paymentId"='payB' AND id LIKE 'legacy-%';`)).toBe("0");
+    /* مانده قابل بازپرداخت = صفر */
+    expect(
+      q(`SELECT ("amount" - "confirmedRefundAmount" - COALESCE((SELECT SUM(amount) FROM "Refund" WHERE "paymentId"='payB' AND status IN ('pending','needs_reconciliation')),0)) AS b FROM "Payment" WHERE id='payB';`),
+    ).toBe("0");
+  }, 300_000);
+
+  test.skipIf(!canRun)("س۳/س۴ — refunded بدون مدرک → صفر + تطبیق؛ verified Legacy همان مسیر", () => {
+    /* س۳ */
+    expect(q(`SELECT "confirmedRefundAmount" FROM "Payment" WHERE id='payC';`)).toBe("0");
+    expect(q(`SELECT status FROM "Refund" WHERE id='legacy-payC';`)).toBe("needs_reconciliation");
+    expect(q(`SELECT amount FROM "Refund" WHERE id='legacy-payC';`)).toBe("300000");
+    /* س۴ */
+    expect(q(`SELECT "confirmedRefundAmount" FROM "Payment" WHERE id='payD';`)).toBe("0");
+    expect(q(`SELECT amount FROM "Refund" WHERE id='legacy-payD';`)).toBe("200000");
+  }, 120_000);
+
+  test.skipIf(!canRun)("س۵ — سقف: قطعی + رزرو هرگز از مبلغ پرداخت بیشتر نیست (هر ۵ پرداخت)", () => {
+    const rows = q(`
+      SELECT p.id || '|' || p.amount || '|' || p."confirmedRefundAmount" || '|' ||
+        COALESCE((SELECT SUM(r.amount) FROM "Refund" r WHERE r."paymentId" = p.id AND r.status='success'),0) || '|' ||
+        COALESCE((SELECT SUM(r.amount) FROM "Refund" r WHERE r."paymentId" = p.id AND r.status IN ('pending','needs_reconciliation')),0)
+      FROM "Payment" p ORDER BY p.id;`);
+    expect(rows.split("\n").length).toBe(5);
+    for (const line of rows.split("\n")) {
+      const [, amount, confirmed, ledgerSuccess, ledgerReserved] = line.split("|").map(Number);
+      expect(ledgerReserved).toBeGreaterThanOrEqual(0);
+      expect(confirmed).toBe(ledgerSuccess); /* قطعی فقط از دفتر */
+      expect(ledgerSuccess + ledgerReserved).toBeLessThanOrEqual(amount); /* سقف */
+    }
+  }, 120_000);
+
+  test.skipIf(!canRun)("س۶ — اجرای مجدد Migration در PostgreSQL → idempotent بدون تغییر", () => {
+    const before = q(`
+      SELECT (SELECT COUNT(*) FROM "Payment") || '/' ||
+             (SELECT COUNT(*) FROM "Refund") || '/' ||
+             (SELECT string_agg("confirmedRefundAmount"::text, ',' ORDER BY id) FROM "Payment");`);
+    const r = run("bun", ["scripts/db/migrate.ts", "--json"], { DATABASE_URL: T8B_URL, BACKUP_DIR, PG_BIN_DIR });
+    expect(r.status).toBe(0);
+    const out = JSON.parse((r.stdout.match(/\{[^}]*"ok"[^}]*\}/) || ["{}"])[0]);
+    expect(out.mode).toBe("MANAGED");
+    expect(out.applied).toEqual([]);
+    const after = q(`
+      SELECT (SELECT COUNT(*) FROM "Payment") || '/' ||
+             (SELECT COUNT(*) FROM "Refund") || '/' ||
+             (SELECT string_agg("confirmedRefundAmount"::text, ',' ORDER BY id) FROM "Payment");`);
+    expect(after).toBe(before);
+    /* پاکسازی */
+    execFileSync(psql, ["-d", "postgres", "-c", "DROP DATABASE IF EXISTS digistore_t8b;"], { env: pgEnv(), stdio: "pipe" });
+  }, 240_000);
 });
