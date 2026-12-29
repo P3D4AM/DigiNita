@@ -333,6 +333,11 @@ function Test-DigiStoreServiceRunning {
 # ⚠ نکتهٔ ۵.۱: stderr ری‌دایرکت‌شده + EAP=Stop = خروج ناگهانی؛
 # داخل این تابع EAP موقتاً Continue می‌شود تا هشدارهای بی‌خطر bun/prisma
 # (که روی stderr می‌آیند) نصب را نکشند و فقط نمایش داده شوند.
+# 🔒 نکتهٔ سخت‌گیری (درس ران CI): اگر فرمان Bun اصلاً بالا نیاید
+# (CommandNotFound و مانند آن)، $LASTEXITCODE مقدار «قبلی» را نگه می‌دارد
+# و نتیجه دروغگو صادر می‌شد. پیش از هر اجرا با یک فرمان سیستمی معلوم،
+# کد خروج را روی 9009 می‌گذاریم تا «اجرا نشدن» هرگز با «موفقیت» اشتباه شود.
+# خروجی همیشه چاپ می‌شود (نه capture) — مصرف‌کننده فقط $true/$false می‌گیرد.
 function Invoke-BunCmd {
     param(
         [Parameter(Mandatory=$true)][string[]]$BunArgs,
@@ -343,12 +348,19 @@ function Invoke-BunCmd {
     if ($WorkingDir -eq '') { $WorkingDir = Get-StoreRoot }
     $prevEAP = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    $cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe'
     try {
         Push-Location $WorkingDir
         try {
             $env:NODE_ENV = 'production'
-            & $bun.Path @BunArgs 2>&1 | ForEach-Object { "$_" }
-            if ($LASTEXITCODE -ne 0) { return $false }
+            & $cmdExe /c "exit 9009" | Out-Null   # نشانگر: بالا نیامدن = 9009 ≠ 0
+            $out = & $bun.Path @BunArgs 2>&1
+            $code = $LASTEXITCODE
+            foreach ($line in @($out)) { Write-Host ("  " + "$line") }
+            if ($code -ne 0) {
+                Write-Fail ("فرمان Bun کد خروج $code داد: bun " + ($BunArgs -join ' '))
+                return $false
+            }
             return $true
         } finally {
             Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue

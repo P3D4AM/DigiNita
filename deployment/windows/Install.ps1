@@ -326,10 +326,14 @@ Write-Step '9/10 - مدیر فروشگاه'
 $env:DATABASE_URL = [string](Get-EnvValue 'DATABASE_URL')
 $adminCount = 0
 # ⚠ نکتهٔ ۵.۱: stderr ری‌دایرکت‌شده + EAP=Stop = خروج ناگهانی → EAP موقت Continue
+# 🔒 نشانگر ۹۰۰۹: اگر bun اصلاً بالا نیاید، LASTEXITCODE کهنه نتیجه را جعل نمی‌کند
+$cmdExe2 = Join-Path $env:SystemRoot 'System32\cmd.exe'
 $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 try {
+    & $cmdExe2 /c "exit 9009" | Out-Null
     & $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();d.user.count({where:{role:"admin"}}).then(n=>{console.log(n);return d.$disconnect()}).catch(()=>{console.log(-1)})' 2>$null |
         ForEach-Object { if ("$_" -match '^-?\d+$') { $adminCount = [int]"$_" } }
+    if ($LASTEXITCODE -ne 0) { Write-Warn2 ('پروب مدیر ناموفق بود (کد ' + $LASTEXITCODE + ')') }
 } finally { $ErrorActionPreference = $prevEAP }
 if ($adminCount -gt 0) {
     Write-Ok ($adminCount.ToString() + ' حساب مدیر از قبل موجود است — بازنویسی نشد')
@@ -399,8 +403,10 @@ if (Test-Path $envFile) { Copy-Item $envFile (Join-Path $standalone '.env') -For
 # سلامت دیتابیس (همان entrypoint): شمارش رکوردهای کلیدی
 $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 try {
+    & $cmdExe2 /c "exit 9009" | Out-Null
     & $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();(async()=>{try{const[u,p,o]=await Promise.all([d.user.count(),d.product.count(),d.order.count()]);console.log(`users=${u},products=${p},orders=${o}`)}finally{await d.$disconnect()}})().catch(()=>process.exit(1))' 2>$null |
         ForEach-Object { if ("$_" -match '^users=') { Write-Ok ('سلامت دیتابیس: ' + "$_") } }
+    if ($LASTEXITCODE -ne 0) { Write-Warn2 ('شمارش رکوردها ناموفق بود (کد ' + $LASTEXITCODE + ') — ادامه') }
 } finally { $ErrorActionPreference = $prevEAP }
 
 # ثبت سرویس‌ها (Task Scheduler) و اجرا

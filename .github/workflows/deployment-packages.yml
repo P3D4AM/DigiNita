@@ -611,8 +611,21 @@ jobs:
             $hashBefore = (Get-FileHash $dbPath -Algorithm SHA256).Hash
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $broken 'Install.ps1') -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
             $code = $LASTEXITCODE
-            $hashAfter = (Get-FileHash $dbPath -Algorithm SHA256).Hash
+            # اگر (اشتباهاً) نصب موفق شده باشد سرویس بالا می‌آید و db را قفل می‌کند؛
+            # برای hash قابل‌اطمینان اول متوقف کن، بعد با استریم share-read بخوان
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $broken 'Stop-DigiStore.ps1')
+            $hashAfter = $null
+            try { $hashAfter = (Get-FileHash $dbPath -Algorithm SHA256).Hash } catch {}
+            if (-not $hashAfter) {
+              $fs = [System.IO.File]::Open($dbPath, 'Open', 'Read', 'ReadWrite')
+              try { $sha = [System.Security.Cryptography.SHA256]::Create()
+                $hashAfter = ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-','')
+              } finally { $fs.Dispose() }
+            }
             Write-Host "  install exit=$code (expected non-zero) db unchanged=$($hashBefore -eq $hashAfter)"
+            # دامپ تشخیصی: آخر لاگ نصب (اگر نصب غافلگیرکننده رفتار کرد، دلیلش اینجاست)
+            $ilog = Get-ChildItem (Join-Path $broken 'logs') -Filter 'install-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+            if ($ilog) { Write-Host '----- [diag] install log tail'; Get-Content $ilog.FullName -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ } }
             if ($code -eq 0) { throw 'install succeeded on broken migration state - must fail!' }
             if ($hashBefore -ne $hashAfter) { throw 'database file was mutated on failed migration!' }
           } finally { Pop-Location }
