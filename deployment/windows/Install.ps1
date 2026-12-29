@@ -93,7 +93,9 @@ if ($bun.Found -and (Test-BunVersionOk $bun.Version)) {
     exit 1
 } else {
     Write-Info 'Bun نصب نیست — نصب رسمی انجام می‌شود...'
-    $answer = Read-Host '  Bun از bun.sh دانلود و نصب شود؟ (Y/n)'
+    # در محیط خودکار (CI) پرسش رد می‌شود؛ تعامل فقط برای کاربر واقعی
+    $answer = 'Y'
+    if (-not $env:CI) { $answer = Read-Host '  Bun از bun.sh دانلود و نصب شود؟ (Y/n)' }
     if ($answer -match '^(n|N)') {
         Write-Fail 'بدون Bun نصب ممکن نیست — از https://bun.sh راهنمای نصب دستی را ببینید و دوباره اجرا کنید.'
         exit 1
