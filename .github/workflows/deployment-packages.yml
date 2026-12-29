@@ -341,7 +341,7 @@ jobs:
           $hiddenBun = $null
           $ub = Join-Path $env:USERPROFILE '.bun'
           if (Test-Path $ub) { $hiddenBun = Join-Path $env:TEMP 'hidden-bun'; Move-Item $ub $hiddenBun -Force }
-          $minimalPath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\WindowsPowerShell\v1.0\"
+          $minimalPath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0\"
           $env:Path = $minimalPath
           Write-Host '== PATH stripped to System32 (no bun on PATH)'
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\Install.ps1" -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
@@ -462,7 +462,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # توقف نمونهٔ اصلی + حذف تسک‌ها (سناریوی مستقل)
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Stop-DigiStore.ps1')
-          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { & schtasks.exe /Delete /F /TN $t 2>$null }
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { cmd /c "schtasks /Delete /F /TN $t >nul 2>&1" }
           # کپی از بستهٔ نصب‌شده (deps/build از پیش موجود → سریع)
           $legacy = 'C:\dgstr e2e\legacy نصب'
           if (Test-Path $legacy) { Remove-Item $legacy -Recurse -Force }
@@ -503,7 +503,8 @@ jobs:
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $legacy 'Install.ps1') -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
             if ($LASTEXITCODE -ne 0) { throw 'legacy upgrade install failed' }
             $env:DATABASE_URL = 'file:' + ($dbPath -replace '\\','/')
-            $out = & $bunExe $helper verify 2>&1
+            $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            try { $out = & $bunExe $helper verify 2>&1 } finally { $ErrorActionPreference = $prevEAP }
             Write-Host "  $out"
             if ("$out" -notmatch 'legacy_user=true refunds_table=0') { throw "legacy data not preserved or new tables missing: $out" }
           } finally {
@@ -512,7 +513,7 @@ jobs:
           }
           # پاک‌سازی سرویس‌های این سناریو
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $legacy 'Stop-DigiStore.ps1')
-          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { & schtasks.exe /Delete /F /TN $t 2>$null }
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { cmd /c "schtasks /Delete /F /TN $t >nul 2>&1" }
           Write-Host '  [OK] legacy DB detected, upgraded with data preserved (Refund ledger present)'
 
       - name: E2E — شکست شبیه‌سازی‌شدهٔ Migration = دیتابیس دست‌نخورده
@@ -557,7 +558,7 @@ jobs:
         shell: powershell
         run: |
           foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) {
-            & schtasks.exe /End /TN $t 2>$null; & schtasks.exe /Delete /F /TN $t 2>$null
+            cmd /c "schtasks /End /TN $t >nul 2>&1"; cmd /c "schtasks /Delete /F /TN $t >nul 2>&1"
           }
           exit 0
 
@@ -652,7 +653,7 @@ jobs:
           $ub = Join-Path $env:USERPROFILE '.bun'
           $hidden = $null
           if (Test-Path $ub) { $hidden = Join-Path $env:TEMP 'hidden-bun-off'; Move-Item $ub $hidden -Force }
-          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\WindowsPowerShell\v1.0\"
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0\"
           $dst = 'C:\dgstr offline test\تست آفلاین'
           New-Item -ItemType Directory -Path $dst -Force | Out-Null
           Expand-Archive -Path $env:OFFLINE_ZIP -DestinationPath $dst
@@ -669,7 +670,7 @@ jobs:
           Write-Host '  [OK] OFFLINE install (bundled bun, prebuilt .next) fully works on a bun-less machine'
           # پاک‌سازی سرویس‌های این تست
           foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) {
-            & schtasks.exe /End /TN $t 2>$null; & schtasks.exe /Delete /F /TN $t 2>$null
+            cmd /c "schtasks /End /TN $t >nul 2>&1"; cmd /c "schtasks /Delete /F /TN $t >nul 2>&1"
           }
 
       - name: انتشار بستهٔ آفلاین به‌عنوان Artifact

@@ -67,7 +67,11 @@ Write-Step 'بررسی سلامت فایل بکاپ (PRAGMA integrity_check)'
 $bun = Resolve-Bun
 if (-not $bun.Found) { Write-Fail 'Bun پیدا نشد.'; exit 1 }
 $dbPath = $BackupFile -replace '\\','/'
-$integrity = & $bun.Path -e "const{Database}=require('bun:sqlite');const d=new Database(process.argv[1],{readonly:true});const r=d.query('PRAGMA integrity_check;').get();console.log(r.integrity_check||Object.values(r)[0]);d.close()" "$dbPath" 2>$null
+# ⚠ نکتهٔ ۵.۱: stderr ری‌دایرکت‌شده + EAP=Stop = خروج ناگهانی → EAP موقت Continue
+$prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+try {
+    $integrity = & $bun.Path -e "const{Database}=require('bun:sqlite');const d=new Database(process.argv[1],{readonly:true});const r=d.query('PRAGMA integrity_check;').get();console.log(r.integrity_check||Object.values(r)[0]);d.close()" "$dbPath" 2>$null
+} finally { $ErrorActionPreference = $prevEAP }
 if ("$integrity".Trim() -ne 'ok') {
     Write-Fail ('integrity_check ناموفق: ' + "$integrity".Trim() + ' — فایل بکاپ سالم نیست، بازیابی متوقف شد.')
     exit 1

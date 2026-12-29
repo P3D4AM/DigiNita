@@ -100,25 +100,25 @@ function Resolve-Bun {
     $cached = Get-CachedBunPath
     if ($cached) {
         $r.Found = $true; $r.Path = $cached
-        $r.Version = (& $cached --version 2>$null | Select-Object -First 1)
+        $r.Version = (& $cached --version | Select-Object -First 1)
         return $r
     }
     $bundled = Join-Path (Get-StoreRoot) 'tools\bun\bun.exe'
     if (Test-Path $bundled) {
         $r.Found = $true; $r.Path = $bundled; $r.Bundled = $true
-        $r.Version = (& $bundled --version 2>$null | Select-Object -First 1)
+        $r.Version = (& $bundled --version | Select-Object -First 1)
         return $r
     }
     $official = Join-Path $env:USERPROFILE '.bun\bin\bun.exe'
     if (Test-Path $official) {
         $r.Found = $true; $r.Path = $official
-        $r.Version = (& $official --version 2>$null | Select-Object -First 1)
+        $r.Version = (& $official --version | Select-Object -First 1)
         return $r
     }
     $cmd = Get-Command bun -ErrorAction SilentlyContinue
     if ($cmd) {
         $r.Found = $true; $r.Path = $cmd.Source
-        $r.Version = (& bun --version 2>$null | Select-Object -First 1)
+        $r.Version = (& bun --version | Select-Object -First 1)
         return $r
     }
     return $r
@@ -183,6 +183,15 @@ function Wait-RealtimeHealthy {
     return $false
 }
 
+# اجرای فرمان Native با خروجی/خطای بی‌صدا — بدون دام ۵.۱:
+# «خطای stderr ری‌دایرکت‌شده + ErrorActionPreference=Stop = خروج ناگهانی».
+# با cmd /c ایزوله می‌شود؛ کد خروج فرمان برگردانده می‌شود (0 = موفق).
+function Invoke-NativeQuiet {
+    param([Parameter(Mandatory=$true)][string]$CmdLine)
+    cmd.exe /c ($CmdLine + ' >nul 2>&1')
+    return ($LASTEXITCODE -eq 0)
+}
+
 # ---------- مدیریت سرویس (Task Scheduler + فرایند) ----------
 $script:TASK_APP       = 'DigiStoreApp'
 $script:TASK_REALTIME  = 'DigiStoreRealtime'
@@ -195,8 +204,7 @@ function Test-IsAdmin {
 # وجود تسک در Task Scheduler
 function Test-DigiStoreTask {
     param([string]$TaskName)
-    & schtasks.exe /Query /TN $TaskName *> $null
-    return ($LASTEXITCODE -eq 0)
+    return (Invoke-NativeQuiet ('schtasks.exe /Query /TN "' + $TaskName + '"'))
 }
 
 # ثبت سرویس‌ها (idempotent): ONSTART+SYSTEM در حالت Administrator،
@@ -216,11 +224,11 @@ function Register-DigiStoreTasks {
         $name = $pair[0]; $file = $pair[1]
         $tr = '"' + $pwsh + '" -NoProfile -ExecutionPolicy Bypass -File "' + $file + '"'
         if ($isAdmin) {
-            & schtasks.exe /Create /F /TN $name /TR $tr /SC ONSTART /RU SYSTEM /RL HIGHEST *> $null
+            $ok = Invoke-NativeQuiet ('schtasks.exe /Create /F /TN ' + $name + ' /TR "' + $tr + '" /SC ONSTART /RU SYSTEM /RL HIGHEST')
         } else {
-            & schtasks.exe /Create /F /TN $name /TR $tr /SC ONLOGON *> $null
+            $ok = Invoke-NativeQuiet ('schtasks.exe /Create /F /TN ' + $name + ' /TR "' + $tr + '" /SC ONLOGON')
         }
-        if ($LASTEXITCODE -ne 0) {
+        if (-not $ok) {
             Write-Warn2 ("ثبت تسک " + $name + " ناموفق بود — سرویس با فرایند مخفی اجرا می‌شود (وابسته به نشست).")
             return $false
         }
@@ -234,7 +242,7 @@ function Register-DigiStoreTasks {
 # حذف تسک‌ها
 function Unregister-DigiStoreTasks {
     foreach ($n in @($script:TASK_APP, $script:TASK_REALTIME)) {
-        & schtasks.exe /Delete /F /TN $n *> $null
+        [void](Invoke-NativeQuiet ('schtasks.exe /Delete /F /TN ' + $n))
     }
 }
 
@@ -242,8 +250,8 @@ function Unregister-DigiStoreTasks {
 function Start-DigiStoreServices {
     foreach ($n in @($script:TASK_APP, $script:TASK_REALTIME)) {
         if (Test-DigiStoreTask $n) {
-            & schtasks.exe /Run /TN $n *> $null
-            if ($LASTEXITCODE -ne 0) { Write-Fail ("اجرای تسک " + $n + " ناموفق بود"); return $false }
+            $ok = Invoke-NativeQuiet ('schtasks.exe /Run /TN ' + $n)
+            if (-not $ok) { Write-Fail ("اجرای تسک " + $n + " ناموفق بود"); return $false }
         } else {
             # fallback: فرایند مخفی مستقیم (وابسته به این نشست)
             $file = if ($n -eq $script:TASK_APP) { 'DigiStore.AppService.ps1' } else { 'DigiStore.RealtimeService.ps1' }
@@ -260,7 +268,7 @@ function Start-DigiStoreServices {
 # توقف سرویس‌ها (تسک + فرایند)
 function Stop-DigiStoreServices {
     foreach ($n in @($script:TASK_APP, $script:TASK_REALTIME)) {
-        if (Test-DigiStoreTask $n) { & schtasks.exe /End /TN $n *> $null }
+        if (Test-DigiStoreTask $n) { [void](Invoke-NativeQuiet ('schtasks.exe /End /TN ' + $n)) }
     }
     # فرایندهای باقی‌مانده از حالت بدون تسک — از فایل PID
     foreach ($pf in @('app.pid','realtime.pid')) {
@@ -310,6 +318,9 @@ function Test-DigiStoreServiceRunning {
 
 # ---------- اجرای Bun ----------
 # اجرای یک اسکریپت/فرمان Bun در ریشه بسته — خروجی $true/$false
+# ⚠ نکتهٔ ۵.۱: stderr ری‌دایرکت‌شده + EAP=Stop = خروج ناگهانی؛
+# داخل این تابع EAP موقتاً Continue می‌شود تا هشدارهای بی‌خطر bun/prisma
+# (که روی stderr می‌آیند) نصب را نکشند و فقط نمایش داده شوند.
 function Invoke-BunCmd {
     param(
         [Parameter(Mandatory=$true)][string[]]$BunArgs,
@@ -318,15 +329,21 @@ function Invoke-BunCmd {
     $bun = Resolve-Bun
     if (-not $bun.Found) { Write-Fail 'Bun پیدا نشد — ابتدا .\Install.ps1 را اجرا کنید.'; return $false }
     if ($WorkingDir -eq '') { $WorkingDir = Get-StoreRoot }
-    Push-Location $WorkingDir
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
-        $env:NODE_ENV = 'production'
-        & $bun.Path @BunArgs 2>&1 | ForEach-Object { "$_" }
-        if ($LASTEXITCODE -ne 0) { return $false }
-        return $true
+        Push-Location $WorkingDir
+        try {
+            $env:NODE_ENV = 'production'
+            & $bun.Path @BunArgs 2>&1 | ForEach-Object { "$_" }
+            if ($LASTEXITCODE -ne 0) { return $false }
+            return $true
+        } finally {
+            Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue
+            Pop-Location
+        }
     } finally {
-        Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue
-        Pop-Location
+        $ErrorActionPreference = $prevEAP
     }
 }
 

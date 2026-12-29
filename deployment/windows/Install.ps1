@@ -311,8 +311,12 @@ Write-Step '9/10 - مدیر فروشگاه'
 # پروب‌های دیتابیس به DATABASE_URL از .env نیاز دارند
 $env:DATABASE_URL = [string](Get-EnvValue 'DATABASE_URL')
 $adminCount = 0
-& $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();d.user.count({where:{role:"admin"}}).then(n=>{console.log(n);return d.$disconnect()}).catch(()=>{console.log(-1)})' 2>$null |
-    ForEach-Object { if ($_ -match '^-?\d+$') { $adminCount = [int]$_ } }
+# ⚠ نکتهٔ ۵.۱: stderr ری‌دایرکت‌شده + EAP=Stop = خروج ناگهانی → EAP موقت Continue
+$prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+try {
+    & $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();d.user.count({where:{role:"admin"}}).then(n=>{console.log(n);return d.$disconnect()}).catch(()=>{console.log(-1)})' 2>$null |
+        ForEach-Object { if ("$_" -match '^-?\d+$') { $adminCount = [int]"$_" } }
+} finally { $ErrorActionPreference = $prevEAP }
 if ($adminCount -gt 0) {
     Write-Ok ($adminCount.ToString() + ' حساب مدیر از قبل موجود است — بازنویسی نشد')
 } else {
@@ -379,8 +383,11 @@ if (-not (Test-Path $serverJs)) {
 if (Test-Path $envFile) { Copy-Item $envFile (Join-Path $standalone '.env') -Force }
 
 # سلامت دیتابیس (همان entrypoint): شمارش رکوردهای کلیدی
-& $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();(async()=>{try{const[u,p,o]=await Promise.all([d.user.count(),d.product.count(),d.order.count()]);console.log(`users=${u},products=${p},orders=${o}`)}finally{await d.$disconnect()}})().catch(()=>process.exit(1))' 2>$null |
-    ForEach-Object { if ($_ -match '^users=') { Write-Ok ('سلامت دیتابیس: ' + $_) } }
+$prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+try {
+    & $bun.Path -e 'const{PrismaClient}=require("@prisma/client");const d=new PrismaClient();(async()=>{try{const[u,p,o]=await Promise.all([d.user.count(),d.product.count(),d.order.count()]);console.log(`users=${u},products=${p},orders=${o}`)}finally{await d.$disconnect()}})().catch(()=>process.exit(1))' 2>$null |
+        ForEach-Object { if ("$_" -match '^users=') { Write-Ok ('سلامت دیتابیس: ' + "$_") } }
+} finally { $ErrorActionPreference = $prevEAP }
 
 # ثبت سرویس‌ها (Task Scheduler) و اجرا
 [void](Register-DigiStoreTasks)
