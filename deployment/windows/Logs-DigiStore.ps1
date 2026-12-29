@@ -1,46 +1,45 @@
 ﻿# =============================================================
-#  DigiStore Windows — مشاهده لاگ‌ها
+#  DigiStore Windows Native — مشاهده لاگ سرویس‌ها
 #  استفاده:
-#    .\Logs-DigiStore.ps1                      (هر دو سرویس، ۱۰۰ خط آخر)
-#    .\Logs-DigiStore.ps1 -Service app         (فقط فروشگاه)
-#    .\Logs-DigiStore.ps1 -Service realtime    (فقط Realtime)
-#    .\Logs-DigiStore.ps1 -Tail 300 -Follow    (لحظه‌ای)
+#    .\Logs-DigiStore.ps1                 (آخرین ۵۰ خط هر دو سرویس)
+#    .\Logs-DigiStore.ps1 -Service app    (فروشگاه)
+#    .\Logs-DigiStore.ps1 -Service realtime
+#    .\Logs-DigiStore.ps1 -Tail 200       (تعداد خط بیشتر)
+#    .\Logs-DigiStore.ps1 -Follow        (پایان‌نامه — Ctrl+C برای خروج)
+#    .\Logs-DigiStore.ps1 -Errors        (فقط خطاها از *.err.log)
 # =============================================================
 [CmdletBinding()]
 param(
-    [ValidateSet('all','app','realtime')]
-    [string]$Service = 'all',
-    [int]$Tail = 100,
-    [switch]$Follow
+    [ValidateSet('app','realtime','all')][string]$Service = 'all',
+    [int]$Tail = 50,
+    [switch]$Follow,
+    [switch]$Errors
 )
-
-$ErrorActionPreference = 'Stop'
-
+$ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'DigiStore.Common.ps1')
 
-Write-Host '  Digi Store — لاگ سرویس‌ها' -ForegroundColor Magenta
-
-$docker = Test-DockerReady
-if (-not $docker.Engine) {
-    Write-Fail 'Docker Engine روشن نیست.'
-    exit 1
+function Show-Log {
+    param([string]$Name, [string]$File)
+    Write-Host ""
+    Write-Host ("===== " + $Name + " — " + $File) -ForegroundColor Cyan
+    if (-not (Test-Path $File)) {
+        Write-Host "  (لاگی نیست — سرویس احتمالا هنوز اجرا نشده)" -ForegroundColor Gray
+        return
+    }
+    if ($Follow) { Get-Content $File -Tail $Tail -Wait }
+    else { Get-Content $File -Tail $Tail }
 }
 
-if (-not (Test-StoreRunning)) {
-    Write-Warn2 'سرویس‌ها در حال اجرا نیستند — لاگ‌های آخرین اجرا نمایش داده می‌شوند.'
+$logs = Get-LogsDir
+$services = @('app','realtime')
+if ($Service -ne 'all') { $services = @($Service) }
+
+foreach ($s in $services) {
+    if ($Errors) {
+        Show-Log -Name ($s + ' (خطاها)') -File (Join-Path $logs ($s + '.err.log'))
+    } else {
+        Show-Log -Name $s -File (Join-Path $logs ($s + '.log'))
+    }
 }
-
-$logArgs = @('logs','--tail', [string]$Tail)
-if ($Follow) { $logArgs += '--follow' }
-
-if ($Service -eq 'all') {
-    Write-Step 'لاگ فروشگاه (app)'
-    [void](Invoke-Compose ($logArgs + @('app')))
-    Write-Step 'لاگ Realtime (realtime)'
-    [void](Invoke-Compose ($logArgs + @('realtime')))
-} else {
-    [void](Invoke-Compose ($logArgs + @($Service)))
-}
-
-Write-Host ''
-Write-Info 'نکته: مقادیر حساس (رمز/توکن/کلید) در لاگ‌ها به‌صورت خودکار ماسک می‌شوند.'
+Write-Host ""
+Write-Info 'نصب: logs\install-*.log | چرخش خودکار لاگ در ۱۰MB (*.log.old)'

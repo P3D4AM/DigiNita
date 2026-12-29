@@ -4,21 +4,24 @@
 #  اجرا روی: هر Pull Request + Push به شاخه‌های غیر main + تگ v*
 #
 #  زنجیرهٔ اعتبارسنجی (شکست هر گام = شکست Workflow):
-#    ۱) validate-bash      — bash -n + shellcheck روی اسکریپت‌های لینوکس
-#    ۲) validate-windows    — پارس سینتکس PS1 روی «ویندوز واقعی»
-#                            (Windows PowerShell 5.1 + PowerShell 7)
+#    ۱) validate-bash       — bash -n + shellcheck روی اسکریپت‌های لینوکس
+#    ۲) validate-windows    — پارس سینتکس همهٔ PS1 (Native + docker-mode)
+#                             روی «ویندوز واقعی» (PowerShell 5.1 + 7)
 #    ۳) build-and-test      — ساخت هر دو بسته از کامیت + اسکن Secret
-#                            + اعتبارسنجی Compose ویندوز
-#                            + E2E کامل بستهٔ لینوکس روی Docker واقعی:
-#                            نصب تمیز → سلامت → Restart و ماندگاری داده →
-#                            Backup → Restore → شبیه‌سازی ارتقا
-#    ۴) release             — فقط روی تگ v*: انتشار پیش‌انتشار با هر دو بسته
+#                             + اعتبارسنجی Compose + E2E کامل بستهٔ لینوکس
+#                             روی Docker واقعی رانر
+#    ۴) windows-native-e2e  — E2E «واقعی» بستهٔ ویندوز روی windows-latest
+#                             «بدون Docker»: نصب تمیز (حتی بدون Bun از پیش)،
+#                             سلامت مستقل اپ/Realtime، پورت فقط loopback،
+#                             Restart و ماندگاری، نصب مجدد Idempotent،
+#                             ارتقا از دیتابیس قدیمی LEGACY، شبیه‌سازی شکست
+#                             Migration، Backup/Restore و حفظ Secretها
+#    ۵) offline-package     — بستهٔ آفلاین ویندوز (Bun + node_modules +
+#                             Build از پیش انجام‌شده) + تست دود آفلاین
+#    ۶) release             — فقط روی تگ v*: انتشار پیش‌انتشار با هر سه فایل
 #
-#  ⚠ محدودیت صادقانه: E2E «ویندوز واقعی با Docker Desktop» در CI
-#  قابل اجرا نیست (رانرهای ویندوز GitHub Docker ندارند) — اسکریپت‌های
-#  ویندوز روی ویندوز واقعی از نظر سینتکس اعتبارسنجی می‌شوند و
-#  compose بستهٔ ویندوز (همان فایل CI تست‌شدهٔ ci.yml) روی لینوکس
-#  پارس/اعتبارسنجی می‌شود.
+#  محدودیت صادقانه: «اجرای پس از Restart واقعی ویندوز» (بوت) در CI
+#  قابل شبیه‌سازی نیست — فقط ثبت صحیح تسک ONSTART/SYSTEM بررسی می‌شود.
 #
 #  Permission حداقلی: contents:read (فقط job انتشار: contents:write)
 # ================================================================
@@ -74,29 +77,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: پارس سینتکس PS1 با Windows PowerShell 5.1 و PowerShell 7
+      - name: پارس سینتکس همهٔ PS1 (Native + docker-mode) با PowerShell 5.1 و 7
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # اسکریپت بررسی‌گر — زیر هر دو موتور (5.1 و 7) اجرا می‌شود و
-          # خودش فایل‌های بسته را با Parser همان موتور می‌پارسد.
+          # اسکریپت بررسی‌گر — زیر هر دو موتور اجرا می‌شود و همهٔ فایل‌های
+          # PS1 بسته (Native ریشه + docker-mode جایگزین) را می‌پارسد.
           Set-Content -Path check-parse.ps1 -Encoding UTF8 -Value @'
           param([string]$RootDir)
           $ErrorActionPreference = 'Stop'
           $Edition = $PSVersionTable.PSVersion.ToString()
-          $files = Get-ChildItem (Join-Path $RootDir 'deployment/windows') -Filter *.ps1
-          if ($files.Count -lt 8) { throw "PS1 file count: $($files.Count) - expected >= 8" }
+          $dirs = @(
+            (Join-Path $RootDir 'deployment/windows'),
+            (Join-Path $RootDir 'deployment/windows/docker-mode')
+          )
+          $files = @($dirs | ForEach-Object { Get-ChildItem $_ -Filter *.ps1 -ErrorAction Stop })
+          if ($files.Count -lt 19) { throw "PS1 file count: $($files.Count) - expected >= 19 (11 native + 8 docker-mode)" }
           foreach ($f in $files) {
             $tokens = $null; $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
             if ($errors -and $errors.Count -gt 0) {
-              Write-Host "  [X] $($f.Name) (PS $Edition):"
+              Write-Host "  [X] $($f.FullName.Replace($RootDir,'')) (PS $Edition):"
               $errors | ForEach-Object { Write-Host ("      " + $_.Message) }
               exit 1
             }
-            Write-Host "  [OK] $($f.Name) (PS $Edition)"
+            Write-Host ("  [OK] " + $f.FullName.Replace($RootDir,'') + " (PS $Edition)")
           }
-          Write-Host "  [OK] all files valid on PowerShell $Edition"
+          Write-Host "  [OK] all $($files.Count) files valid on PowerShell $Edition"
           '@
           Write-Host "== Windows PowerShell 5.1"
           & powershell -NoProfile -ExecutionPolicy Bypass -File check-parse.ps1 "$PWD"
@@ -105,11 +112,12 @@ jobs:
           & pwsh -NoProfile -File check-parse.ps1 "$PWD"
           if ($LASTEXITCODE -ne 0) { throw 'پارس روی PowerShell 7 ناموفق' }
 
-      - name: BOM بودن PS1 (حروف فارسی در 5.1)
+      - name: BOM بودن همهٔ PS1 (حروف فارسی در 5.1)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($f in Get-ChildItem deployment/windows/*.ps1) {
+          $files = @(Get-ChildItem deployment/windows/*.ps1) + @(Get-ChildItem deployment/windows/docker-mode/*.ps1)
+          foreach ($f in $files) {
             $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
             if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
               throw "فایل $($f.Name) باید با UTF-8 BOM شروع شود (سازگاری متن فارسی در PowerShell 5.1)"
@@ -117,13 +125,30 @@ jobs:
             Write-Host "  [OK] BOM: $($f.Name)"
           }
 
-      - name: Install.bat به لانچر درست اشاره دارد
+      - name: لانچرهای Install.bat درست را اجرا می‌کنند
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $bat = Get-Content deployment/windows/Install.bat -Raw
-          if ($bat -notmatch 'Start-DigiStore\.ps1') { throw "Install.bat به Start-DigiStore.ps1 ارجاع نمی‌دهد" }
-          Write-Host '  [OK] Install.bat'
+          if ($bat -notmatch 'Install\.ps1') { throw "Install.bat اصلی (Native) به Install.ps1 ارجاع نمی‌دهد" }
+          Write-Host '  [OK] Install.bat (Native) → Install.ps1'
+          $bat2 = Get-Content deployment/windows/docker-mode/Install.bat -Raw
+          if ($bat2 -notmatch 'Start-DigiStore\.ps1') { throw "docker-mode/Install.bat به Start-DigiStore.ps1 ارجاع نمی‌دهد" }
+          Write-Host '  [OK] docker-mode/Install.bat → Start-DigiStore.ps1'
+
+      - name: هیچ ارجاع docker در مسیر اصلی Native نیست
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # نصب Native نباید به docker وابسته باشد — اسکن ارجاع
+          $files = Get-ChildItem deployment/windows/*.ps1
+          foreach ($f in $files) {
+            $c = Get-Content $f.FullName -Raw
+            if ($c -match '(?m)^\s*&\s*docker\b|docker\s+compose|Test-DockerReady') {
+              throw "فایل Native ($($f.Name)) به docker ارجاع دارد — مسیر اصلی باید بدون Docker باشد"
+            }
+          }
+          Write-Host '  [OK] مسیر Native کاملاً بدون Docker است'
 
   # ----------------------------------------------------------------
   build-and-test:
@@ -151,7 +176,6 @@ jobs:
           echo "  [OK] هیچ .env واقعی در بسته نیست"
 
           echo "== فایل‌های env نمونه باید کلیدهای حساس را «خالی» داشته باشند"
-          # هر مقدار غیرخالی برای کلیدهای حساس در .env.example/.env.prod.example = Secret واقعی
           BAD=$(find "$SCAN" -type f \( -name '.env*' -o -name '*.env' \) -exec \
             grep -HnE '^(JWT_SECRET|WS_INTERNAL_SECRET|ENCRYPTION_KEY|ENCRYPTION_KEY_OLD|ADMIN_PASSWORD|ADMIN_PHONE|MELLAT_PASSWORD|AQAYPARDAKHT_API_KEY|SMTP_PASS|KAVENEGAR_API_KEY|SMS_API_KEY|REDIS_URL|DATABASE_URL)=..+' {} \; || true)
           if [ -n "$BAD" ]; then echo "⛔ مقدار غیرخالی برای کلید حساس در نمونه‌ها:"; echo "$BAD"; exit 1; fi
@@ -173,7 +197,7 @@ jobs:
           echo "  [OK] بسته‌ها فقط کد/تنظیمات‌اند"
           rm -rf "$SCAN"
 
-      - name: اعتبارسنجی Compose بستهٔ ویندوز (فایل همان ci.yml تست‌شده)
+      - name: اعتبارسنجی Compose بستهٔ ویندوز (روش جایگزین Docker — همان فایل CI تست‌شده)
         run: |
           set -e
           VER=$(node -e "console.log(require('./package.json').version)")
@@ -187,10 +211,10 @@ jobs:
           EOF
           mkdir -p dist-extract && unzip -q "dist/DigiStore-Windows-${VER}.zip" -d dist-extract
           docker compose -f "dist-extract/DigiStore-Windows-${VER}/docker-compose.yml" --env-file "$ENVF" config > /dev/null
-          echo "  [OK] Compose بستهٔ ویندوز معتبر است (پارامترها/سرویس‌ها/volumeها)"
+          echo "  [OK] Compose بستهٔ ویندوز (روش جایگزین) معتبر است"
 
       # ----------------------------------------------------------------
-      #  E2E کامل بستهٔ لینوکس روی Docker واقعی رانر
+      #  E2E کامل بستهٔ لینوکس روی Docker واقعی رانر (بدون تغییر)
       # ----------------------------------------------------------------
       - name: E2E — نصب تمیز بستهٔ لینوکس
         run: |
@@ -275,19 +299,408 @@ jobs:
           if-no-files-found: error
 
   # ----------------------------------------------------------------
+  #  E2E «واقعی» بستهٔ ویندوز Native روی رانر ویندوزی — بدون Docker
+  # ----------------------------------------------------------------
+  windows-native-e2e:
+    name: E2E بستهٔ ویندوز Native (بدون Docker) روی Windows واقعی
+    runs-on: windows-latest
+    needs: [validate-windows, build-and-test]
+    timeout-minutes: 60
+    env:
+      E2E_ADMIN_PHONE: '09120000001'
+      E2E_ADMIN_PASSWORD: 'E2eNative!1404'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: دریافت بستهٔ ساخته‌شده
+        uses: actions/download-artifact@v4
+        with:
+          name: digistore-packages-${{ github.sha }}
+
+      - name: E2E — استخراج در مسیر دارای فاصله و حروف فارسی
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem -Filter 'DigiStore-Windows-*.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'package zip not found' }
+          $dst = 'C:\dgstr e2e\نصب تست ۱'
+          New-Item -ItemType Directory -Path $dst -Force | Out-Null
+          Expand-Archive -Path $zip.FullName -DestinationPath $dst
+          $pkg = (Get-ChildItem $dst -Directory | Select-Object -First 1).FullName
+          if (-not (Test-Path (Join-Path $pkg 'Install.ps1'))) { throw 'Install.ps1 not in package' }
+          # GITHUB_ENV بدون BOM (مسیر شامل حروف فارسی است — BOM خرابش می‌کند)
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "PKG=$pkg`n", (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host "  [OK] extracted to: $pkg (spaces + Persian in path)"
+
+      - name: E2E — نصب تمیز Native بدون Docker و بدون Bun (نصب رسمی Bun)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # شبیه‌سازی «ویندوز فاقد Bun»: PATH به حداقل می‌رسد + نصب رسمی Bun از bun.sh
+          # (رانر ممکن است Bun از پیش داشته باشد — کنار می‌گذاریم تا مسیر «بدون Bun» واقعاً آزمایش شود)
+          $hiddenBun = $null
+          $ub = Join-Path $env:USERPROFILE '.bun'
+          if (Test-Path $ub) { $hiddenBun = Join-Path $env:TEMP 'hidden-bun'; Move-Item $ub $hiddenBun -Force }
+          $minimalPath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\WindowsPowerShell\v1.0\"
+          $env:Path = $minimalPath
+          Write-Host '== PATH stripped to System32 (no bun on PATH)'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\Install.ps1" -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
+          $code = $LASTEXITCODE
+          if ($hiddenBun -and (Test-Path (Join-Path $env:USERPROFILE '.bun'))) {
+            # bun تازه نصب‌شده در ~/.bun است — همان رسمی؛ نگه می‌داریم
+            Write-Host '  [OK] official bun now present at %USERPROFILE%\.bun'
+          }
+          if ($code -ne 0) { throw "Install.ps1 failed with exit code $code" }
+          Write-Host '  [OK] Native install completed WITHOUT Docker (bun installed officially)'
+
+      - name: E2E — پورت‌ها فقط loopback (امنیت شبکه)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = netstat -ano | Select-String ':3000\s|:3003\s|:3004\s' |
+            Where-Object { $_.Line -match '0\.0\.0\.0:|\[::\]:' }
+          $listening = netstat -ano | Select-String 'LISTENING' | Select-String ':3000|:3003|:3004'
+          Write-Host ("== listeners:`n" + ($listening | ForEach-Object { $_.Line.Trim() }) -join "`n")
+          if ($bad) { throw "ports exposed on all interfaces:`n$bad" }
+          Write-Host '  [OK] 3000/3003/3004 bound to 127.0.0.1 only'
+
+      - name: E2E — سلامت مستقل هر سرویس
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\Status-DigiStore.ps1"
+          if ($LASTEXITCODE -ne 0) { throw 'Status script failed' }
+          $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3004/health' -UseBasicParsing -TimeoutSec 10
+          if ($r.StatusCode -ne 200) { throw 'realtime /health not 200' }
+          Write-Host '  [OK] app + realtime independently healthy'
+
+      - name: E2E — Restart و ماندگاری داده
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $before = (Invoke-RestMethod 'http://127.0.0.1:3000/api/products?perPage=1').total
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\Restart-DigiStore.ps1"
+          if ($LASTEXITCODE -ne 0) { throw 'Restart failed' }
+          $after = (Invoke-RestMethod 'http://127.0.0.1:3000/api/products?perPage=1').total
+          Write-Host "  products before=$before after=$after"
+          if ("$before" -ne "$after") { throw 'data changed after restart' }
+          Write-Host '  [OK] restart keeps data'
+
+      - name: E2E — نصب مجدد Idempotent (بدون Seed مجدد / بدون بازنویسی Secret)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $envFile = Join-Path $env:PKG '.env'
+          $before = (Get-FileHash $envFile -Algorithm SHA256).Hash
+          $countBefore = (Invoke-RestMethod 'http://127.0.0.1:3000/api/products?perPage=1').total
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\Install.ps1" -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
+          if ($LASTEXITCODE -ne 0) { throw 'reinstall failed' }
+          $after = (Get-FileHash $envFile -Algorithm SHA256).Hash
+          $countAfter = (Invoke-RestMethod 'http://127.0.0.1:3000/api/products?perPage=1').total
+          if ($before -ne $after) { throw '.env secrets were rewritten on reinstall!' }
+          if ("$countBefore" -ne "$countAfter") { throw 'products changed on reinstall (re-seed?)' }
+          Write-Host '  [OK] reinstall: idempotent, secrets preserved, no re-seed'
+
+      - name: E2E — Backup + چک‌سام + فایل آپلود
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # فایل آپلود آزمایشی
+          $uploads = Join-Path $env:PKG 'public\uploads'
+          New-Item -ItemType Directory -Path $uploads -Force | Out-Null
+          'e2e-upload-test' | Out-File (Join-Path $uploads 'e2e-test.txt') -Encoding utf8
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Backup-DigiStore.ps1') -Label 'e2e'
+          if ($LASTEXITCODE -ne 0) { throw 'Backup failed' }
+          Write-Host '  [OK] backup with verified checksums'
+
+      - name: E2E — Restore با تأیید صریح + بازگشت رسانه
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $adhoc = Join-Path $env:PKG 'backups\adhoc'
+          $db = Get-ChildItem $adhoc -Filter 'digistore-*.db' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $media = Get-ChildItem $adhoc -Filter 'digistore-media-*.tar.gz' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          # حذف فایل آپلود برای اثبات بازگشت رسانه
+          $testFile = Join-Path $env:PKG 'public\uploads\e2e-test.txt'
+          Remove-Item $testFile -Force
+          if (Test-Path $testFile) { throw 'could not remove upload file' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Restore-DigiStore.ps1') -BackupFile $db.FullName -MediaFile $media.FullName -Confirm
+          if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+          if (-not (Test-Path $testFile)) { throw 'media file was NOT restored' }
+          $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/products?perPage=1' -UseBasicParsing -TimeoutSec 30
+          if ($r.StatusCode -ne 200) { throw 'app not healthy after restore' }
+          Write-Host '  [OK] restore with explicit confirm; media + db recovered; app healthy'
+
+      - name: E2E — Stop / Start / Logs
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Stop-DigiStore.ps1')
+          if ($LASTEXITCODE -ne 0) { throw 'Stop failed' }
+          Start-Sleep -Seconds 2
+          $still = netstat -ano | Select-String ':3000\s.*LISTENING'
+          if ($still) { throw 'app still listening after stop' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Start-DigiStore.ps1') -NoBrowser
+          if ($LASTEXITCODE -ne 0) { throw 'Start failed' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Logs-DigiStore.ps1') -Tail 5
+          Write-Host '  [OK] stop/start/logs work'
+
+      - name: E2E — تسک‌های ویندوز ثبت شده‌اند (بوت‌ماندگاری)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) {
+            & schtasks.exe /Query /TN $t | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "task $t not registered" }
+            Write-Host "  [OK] task $t registered"
+          }
+          Write-Host '  [NOTE] actual Windows reboot survival is NOT testable on CI runners (documented limitation)'
+
+      - name: E2E — ارتقا از دیتابیس قدیمی LEGACY (db\custom.db) با حفظ داده
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # توقف نمونهٔ اصلی + حذف تسک‌ها (سناریوی مستقل)
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:PKG 'Stop-DigiStore.ps1')
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { & schtasks.exe /Delete /F /TN $t 2>$null }
+          # کپی از بستهٔ نصب‌شده (deps/build از پیش موجود → سریع)
+          $legacy = 'C:\dgstr e2e\legacy نصب'
+          if (Test-Path $legacy) { Remove-Item $legacy -Recurse -Force }
+          New-Item -ItemType Directory -Path $legacy -Force | Out-Null
+          robocopy $env:PKG $legacy /E /NFL /NDL /NJH /NJS /XD runtime backups logs /XF .env | Out-Null
+          # helper ساخت فیکسچر LEGACY (schema نسخهٔ اولیه بدون تاریخچهٔ Migration + دادهٔ قدیمی)
+          $helper = Join-Path $legacy 'legacy-fixture.cjs'
+          @'
+          const { Database } = require("bun:sqlite");
+          const fs = require("fs");
+          const mode = process.argv[2]; // create | verify
+          if (mode === "create") {
+            const d = new Database(process.argv[3]);
+            d.exec(fs.readFileSync(process.argv[4], "utf8")); // 0_init schema — بدون _prisma_migrations = LEGACY
+            d.exec(`INSERT INTO "User" ("id","phone","password","role") VALUES ('legacy-user-1','09121110000','legacy-hash','user')`);
+            d.close();
+            console.log("legacy-fixture-created");
+          } else if (mode === "verify") {
+            const { PrismaClient } = require("@prisma/client");
+            const d = new PrismaClient();
+            (async () => {
+              const u = await d.user.findUnique({ where: { phone: "09121110000" } });
+              const r = await d.$queryRawUnsafe(`SELECT COUNT(*) AS c FROM Refund`);
+              console.log("legacy_user=" + (!!u) + " refunds_table=" + r[0].c);
+              await d.$disconnect();
+            })().catch((e) => { console.error(e.message); process.exit(1); });
+          }
+          '@ | Out-File $helper -Encoding utf8
+          $bunExe = Join-Path $env:USERPROFILE '.bun\bin\bun.exe'
+          $dbPath = Join-Path $legacy 'db\custom.db'
+          $sqlPath = Join-Path $legacy 'prisma\migrations\0_init\migration.sql'
+          Remove-Item $dbPath -Force -ErrorAction SilentlyContinue
+          Push-Location $legacy
+          try {
+            & $bunExe $helper create ($dbPath -replace '\\','/') ($sqlPath -replace '\\','/') | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw 'legacy fixture creation failed' }
+            # نصب روی دیتابیس قدیمی — باید تشخیص داده شود و ارتقا امن انجام شود
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $legacy 'Install.ps1') -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
+            if ($LASTEXITCODE -ne 0) { throw 'legacy upgrade install failed' }
+            $env:DATABASE_URL = 'file:' + ($dbPath -replace '\\','/')
+            $out = & $bunExe $helper verify 2>&1
+            Write-Host "  $out"
+            if ("$out" -notmatch 'legacy_user=true refunds_table=0') { throw "legacy data not preserved or new tables missing: $out" }
+          } finally {
+            Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+            Pop-Location
+          }
+          # پاک‌سازی سرویس‌های این سناریو
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $legacy 'Stop-DigiStore.ps1')
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) { & schtasks.exe /Delete /F /TN $t 2>$null }
+          Write-Host '  [OK] legacy DB detected, upgraded with data preserved (Refund ledger present)'
+
+      - name: E2E — شکست شبیه‌سازی‌شدهٔ Migration = دیتابیس دست‌نخورده
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $broken = 'C:\dgstr e2e\broken mig'
+          if (Test-Path $broken) { Remove-Item $broken -Recurse -Force }
+          New-Item -ItemType Directory -Path $broken -Force | Out-Null
+          robocopy $env:PKG $broken /E /NFL /NDL /NJH /NJS /XD runtime backups logs /XF .env | Out-Null
+          $helper = Join-Path $broken 'broken-fixture.cjs'
+          @'
+          const { Database } = require("bun:sqlite");
+          const fs = require("fs");
+          // LEGACY ناقص: جدولی حذف شده → امضای Migration ناتمام → runner باید متوقف شود
+          const d = new Database(process.argv[2]);
+          d.exec(fs.readFileSync(process.argv[3], "utf8"));
+          d.exec(`DROP TABLE "Order"`);
+          d.close();
+          console.log("incomplete-legacy-created");
+          '@ | Out-File $helper -Encoding utf8
+          $bunExe = Join-Path $env:USERPROFILE '.bun\bin\bun.exe'
+          $dbPath = Join-Path $broken 'db\custom.db'
+          $sqlPath = Join-Path $broken 'prisma\migrations\0_init\migration.sql'
+          Remove-Item $dbPath -Force -ErrorAction SilentlyContinue
+          Push-Location $broken
+          try {
+            & $bunExe $helper ($dbPath -replace '\\','/') ($sqlPath -replace '\\','/') | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw 'fixture creation failed' }
+            $hashBefore = (Get-FileHash $dbPath -Algorithm SHA256).Hash
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $broken 'Install.ps1') -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
+            $code = $LASTEXITCODE
+            $hashAfter = (Get-FileHash $dbPath -Algorithm SHA256).Hash
+            Write-Host "  install exit=$code (expected non-zero) db unchanged=$($hashBefore -eq $hashAfter)"
+            if ($code -eq 0) { throw 'install succeeded on broken migration state — must fail!' }
+            if ($hashBefore -ne $hashAfter) { throw 'database file was mutated on failed migration!' }
+          } finally { Pop-Location }
+          Write-Host '  [OK] failed migration → installer stops, database untouched'
+
+      - name: پاک‌سازی سرویس‌های رانر
+        if: always()
+        shell: powershell
+        run: |
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) {
+            & schtasks.exe /End /TN $t 2>$null; & schtasks.exe /Delete /F /TN $t 2>$null
+          }
+          exit 0
+
+  # ----------------------------------------------------------------
+  #  بستهٔ آفلاین ویندوز: Bun + وابستگی‌ها + Build از پیش انجام‌شده
+  # ----------------------------------------------------------------
+  offline-package:
+    name: بستهٔ آفلاین ویندوز + تست دود آفلاین
+    runs-on: windows-latest
+    needs: [validate-windows, build-and-test]
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: دریافت بستهٔ آنلاین ساخته‌شده
+        uses: actions/download-artifact@v4
+        with:
+          name: digistore-packages-${{ github.sha }}
+
+      - name: نصب Bun روی رانر
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+
+      - name: Build پروداکشن ویندوزی (وابستگی‌های win32 + standalone)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'bun install failed' }
+          $env:DATABASE_URL = 'file:./db/custom.db'
+          bun node_modules/prisma/build/index.js generate
+          if ($LASTEXITCODE -ne 0) { throw 'prisma generate failed' }
+          $env:NEXT_TELEMETRY_DISABLED = '1'
+          $env:JWT_SECRET = 'offline-build-placeholder-secret-0123456789abcdef'
+          $env:WS_INTERNAL_SECRET = 'offline-build-placeholder-0123456789abcdef'
+          $env:ENCRYPTION_KEY = 'offline-build-placeholder-0123456789abcdef0123456789'
+          bun node_modules/next/dist/bin/next build
+          if ($LASTEXITCODE -ne 0) { throw 'next build failed' }
+          # همان گام‌های build پروژه: static و public داخل standalone
+          $sa = '.next\standalone'
+          New-Item -ItemType Directory -Path (Join-Path $sa '.next') -Force | Out-Null
+          if (Test-Path "$sa\.next\static") { Remove-Item "$sa\.next\static" -Recurse -Force }
+          Copy-Item '.next\static' "$sa\.next\static" -Recurse -Force
+          if (Test-Path "$sa\public") { Remove-Item "$sa\public" -Recurse -Force }
+          Copy-Item 'public' "$sa\public" -Recurse -Force
+          bun install --frozen-lockfile --cwd mini-services/realtime
+          if ($LASTEXITCODE -ne 0) { throw 'realtime deps failed' }
+          Write-Host '  [OK] windows build + realtime deps ready'
+
+      - name: تولید بستهٔ آفلاین
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem -Filter 'DigiStore-Windows-*.zip' | Select-Object -First 1
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $offDir = "DigiStore-Windows-Offline-$ver"
+          $stage = 'offline-stage'
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Expand-Archive -Path $zip.FullName -DestinationPath $stage
+          $inner = (Get-ChildItem $stage -Directory | Select-Object -First 1).FullName
+          Rename-Item $inner $offDir
+          $root = Join-Path $stage $offDir
+          # Bun همراه بسته (توزیع رسمی رانر — همان باینری)
+          $bunSrc = (Get-Command bun).Source
+          New-Item -ItemType Directory -Path (Join-Path $root 'tools\bun') -Force | Out-Null
+          Copy-Item $bunSrc (Join-Path $root 'tools\bun\bun.exe') -Force
+          # وابستگی‌های کامل (win32 natives + prisma engines تولیدشده)
+          robocopy node_modules (Join-Path $root 'node_modules') /E /NFL /NDL /NJH /NJS /XD .cache | Out-Null
+          # Realtime
+          robocopy mini-services\realtime\node_modules (Join-Path $root 'mini-services\realtime\node_modules') /E /NFL /NDL /NJH /NJS | Out-Null
+          # Build از پیش انجام‌شده (فقط runtime لازم است: standalone + static)
+          New-Item -ItemType Directory -Path (Join-Path $root '.next') -Force | Out-Null
+          robocopy '.next\standalone' (Join-Path $root '.next\standalone') /E /NFL /NDL /NJH /NJS | Out-Null
+          robocopy '.next\static' (Join-Path $root '.next\static') /E /NFL /NDL /NJH /NJS | Out-Null
+          if (-not (Test-Path (Join-Path $root '.next\standalone\server.js'))) { throw 'server.js missing in offline package' }
+          # فشرده‌سازی zip (bsdtar ویندوز — سریع و پایدار برای حجم بزرگ)
+          $env:ZIPNAME = "DigiStore-Windows-Offline-$ver.zip"
+          & tar.exe -a -cf $env:ZIPNAME -C $stage $offDir
+          if ($LASTEXITCODE -ne 0) { throw 'zip creation failed' }
+          $hash = (Get-FileHash $env:ZIPNAME -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:ZIPNAME" | Out-File SHA256SUMS-OFFLINE.txt -Encoding ascii
+          $sz = [math]::Round((Get-Item $env:ZIPNAME).Length / 1MB, 1)
+          Write-Host "  [OK] offline package: $env:ZIPNAME ($sz MB) sha256=$($hash.Substring(0,12))…"
+          "OFFLINE_ZIP=$env:ZIPNAME" | Out-File $env:GITHUB_ENV -Encoding ascii -Append
+
+      - name: تست دود آفلاین — نصب فقط از محتوای بسته (بدون bun سیستمی)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # محیط «بدون Bun سیستمی»: PATH حداقلی + پنهان‌سازی ~/.bun
+          $ub = Join-Path $env:USERPROFILE '.bun'
+          $hidden = $null
+          if (Test-Path $ub) { $hidden = Join-Path $env:TEMP 'hidden-bun-off'; Move-Item $ub $hidden -Force }
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\WindowsPowerShell\v1.0\"
+          $dst = 'C:\dgstr offline test\تست آفلاین'
+          New-Item -ItemType Directory -Path $dst -Force | Out-Null
+          Expand-Archive -Path $env:OFFLINE_ZIP -DestinationPath $dst
+          $pkg = (Get-ChildItem $dst -Directory | Select-Object -First 1).FullName
+          if (-not (Test-Path (Join-Path $pkg 'tools\bun\bun.exe'))) { throw 'bundled bun missing' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg 'Install.ps1') -AdminPhone '09120000002' -AdminPassword 'OfflineE2e!1404'
+          $code = $LASTEXITCODE
+          if ($hidden) { Move-Item $hidden $ub -Force }
+          if ($code -ne 0) { throw "offline install failed with exit code $code" }
+          # سلامت مستقل هر دو سرویس
+          $r1 = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/products?perPage=1' -UseBasicParsing -TimeoutSec 30
+          $r2 = Invoke-WebRequest -Uri 'http://127.0.0.1:3004/health' -UseBasicParsing -TimeoutSec 30
+          if ($r1.StatusCode -ne 200 -or $r2.StatusCode -ne 200) { throw 'offline app/realtime not healthy' }
+          Write-Host '  [OK] OFFLINE install (bundled bun, prebuilt .next) fully works on a bun-less machine'
+          # پاک‌سازی سرویس‌های این تست
+          foreach ($t in @('DigiStoreApp','DigiStoreRealtime')) {
+            & schtasks.exe /End /TN $t 2>$null; & schtasks.exe /Delete /F /TN $t 2>$null
+          }
+
+      - name: انتشار بستهٔ آفلاین به‌عنوان Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: digistore-windows-offline-${{ github.sha }}
+          path: |
+            DigiStore-Windows-Offline-*.zip
+            SHA256SUMS-OFFLINE.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  # ----------------------------------------------------------------
   release:
-    name: انتشار پیش‌انتشار (Pre-release) با هر دو بسته
+    name: انتشار پیش‌انتشار (Pre-release) با همهٔ بسته‌ها
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [validate-bash, validate-windows, build-and-test]
+    needs: [validate-bash, validate-windows, build-and-test, windows-native-e2e, offline-package]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: ساخت بسته‌ها از تگ
+      - name: ساخت بسته‌های آنلاین از تگ
         run: bash deployment/build-packages.sh
+
+      - name: دریافت بستهٔ آفلاین ویندوز
+        uses: actions/download-artifact@v4
+        with:
+          name: digistore-windows-offline-${{ github.sha }}
 
       - name: ساخت Release پیش‌انتشار با Assetهای واقعی
         env:
@@ -299,22 +712,28 @@ jobs:
           cat > "$NOTES" <<EOF
           # دیجی‌استور Digi Store — ${TAG} (پیش‌انتشار)
 
-          دو بستهٔ استقرار واقعی (نصب/اجرای کامل، نه فقط سورس):
+          بسته‌های استقرار واقعی (نصب/اجرای کامل، نه فقط سورس):
 
           | بسته | کاربرد |
           |---|---|
-          | \`DigiStore-Windows-${TAG#v}.zip\` | نصب محلی روی ویندوز برای تست/توسعه (Docker Desktop) |
-          | \`DigiStore-Linux-VPS-${TAG#v}.tar.gz\` | استقرار عملیاتی روی سرور لینوکسی |
+          | \`DigiStore-Windows-${TAG#v}.zip\` | **نصب Native روی ویندوز بدون Docker** (Bun + SQLite؛ روش جایگزین Docker داخل بسته) |
+          | \`DigiStore-Windows-Offline-${TAG#v}.zip\` | همان نصب Native + Runtime/وابستگی‌ها/Build از پیش بسته‌بندی‌شده (بدون اینترنت) |
+          | \`DigiStore-Linux-VPS-${TAG#v}.tar.gz\` | استقرار عملیاتی روی سرور لینوکسی (Docker Compose) |
 
           - راهنمای فارسی کامل (نصب/ارتقا/Backup/عیب‌یابی) داخل هر بسته در پوشهٔ \`docs-fa/\` است.
-          - چک‌سام: فایل \`SHA256SUMS.txt\`.
-          - همهٔ بسته‌ها در CI از نصب تمیز تا ارتقا/بازیابی به‌صورت خودکار اعتبارسنجی شده‌اند (workflow «Deployment Packages»).
+          - چک‌سام: فایل \`SHA256SUMS.txt\` (بسته‌های آنلاین) و \`SHA256SUMS-OFFLINE.txt\`.
+          - همهٔ بسته‌ها در CI به‌صورت خودکار اعتبارسنجی شده‌اند — از جمله E2E نصب Native
+            روی ویندوز واقعی بدون Docker (workflow «Deployment Packages»).
           - این نسخه پیش‌انتشار است و شاخهٔ \`main\` تغییر نکرده است.
           EOF
+          # چک‌سام یکپارچه: هر سه فایل انتشار
+          cat dist/SHA256SUMS.txt SHA256SUMS-OFFLINE.txt > SHA256SUMS-ALL.txt
+          mv SHA256SUMS-ALL.txt SHA256SUMS.txt
           gh release create "$TAG" \
             --title "Digi Store ${TAG}" \
             --notes-file "$NOTES" \
             --prerelease \
             dist/DigiStore-Windows-*.zip \
             dist/DigiStore-Linux-VPS-*.tar.gz \
-            dist/SHA256SUMS.txt
+            DigiStore-Windows-Offline-*.zip \
+            SHA256SUMS.txt

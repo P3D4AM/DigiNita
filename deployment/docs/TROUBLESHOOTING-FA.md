@@ -4,7 +4,70 @@
 
 ---
 
-## ویندوز
+## ویندوز — نصب Native (روش اصلی، بدون Docker)
+
+### «Bun پیدا نشد» یا نصب رسمی Bun خطا داد
+- Install.ps1 خودش Bun را از bun.sh نصب می‌کند؛ اگر خطا داد دستی:
+  `powershell -c "irm bun.sh/install.ps1 | iex"`
+- بعد از نصب دستی، **پنجرهٔ جدید** باز کنید و دوباره `Install.bat` را اجرا کنید (PATH تازه لازم است).
+- نصب دستی و آفلاین: فایل `bun-windows-x64.zip` را از https://bun.sh دانلود، باز کنید و `bun.exe` را در `tools\bun\bun.exe` بسته قرار دهید.
+
+### «نسخهٔ Bun قدیمی است»
+- Bun نسخهٔ 1.1.0 به بالا برای ویندوز لازم است: `bun --version` را چک کنید و از https://bun.sh به‌روز کنید.
+
+### «Install.ps1 اجرا نمی‌شود» (running scripts is disabled)
+- از `Install.bat` استفاده کنید (سیاست اجرا را فقط برای همان فایل Bypass می‌کند — تغییر سیستمی نیست)، یا:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
+```
+
+### «Migration ناموفق بود» بعد از نصب
+- نصب سالم متوقف شده؛ دیتابیس شما در وضعیت نیمه‌تغییریافته رها نشده (Migrationها تراکنشی‌اند).
+- Backup قبل از ارتقا در `backups\pre-migrate\` موجود است.
+- اگر LEGACY ناقص بوده (پیام «امضای Migration ناتمام»): دیتابیس با Migrationهای این نسخه هم‌خوان نیست — از بکاپ قدیمی‌تر خودتان استفاده کنید یا از پشتیبانی بخواهید.
+- جزئیات خطا در `logs\install-*.log` هست؛ `TROUBLESHOOTING-FA.md` همین فایل.
+
+### «Build پروداکشن» طول می‌کشد یا خطای حافظه داد
+- بار اول ۲ تا ۵ دقیقه طبیعی است. اگر RAM کم است، بقیهٔ برنامه‌ها را ببندید و دوباره `Install.bat` را اجرا کنید (از همان‌جا ادامه می‌یابد).
+
+### فروشگاه بالا نیامد («فروشگاه پاسخ نداد»)
+```powershell
+.\Logs-DigiStore.ps1 -Errors        # خطاها
+.\Logs-DigiStore.ps1 -Service app -Tail 100
+.\Status-DigiStore.ps1
+```
+- پرکاربردترین علت‌ها: پورت 3000 اشغال (پایین)، `.env` ناقص، آنتی‌ویروس که `bun.exe` را محدود کرده (پایین).
+
+### Realtime بالا نیامد ولی فروشگاه سالم است
+- چت/اعلان زنده غیرفعال است ولی فروشگاه کار می‌کند:
+```powershell
+.\Logs-DigiStore.ps1 -Service realtime -Errors
+.\Status-DigiStore.ps1
+.\Restart-DigiStore.ps1
+```
+- علت رایج: `.env` بدون `WS_INTERNAL_SECRET` یا اشغال بودن پورت 3003/3004.
+
+### پورت 3000/3003/3004 اشغال است
+- در `.env` مقدار `APP_PORT` را عوض کنید (مثلاً 3005) و `.\Restart-DigiStore.ps1`.
+- پورت 3003 (WebSocket) قراردادی است؛ اگر اشغال است برنامهٔ آن پورت را ببندید.
+
+### آنتی‌ویروس/Windows Defender روی bun.exe هشدار داد
+- مسیر استثنا: پوشهٔ نصب دیجی‌استور (شامل `tools\bun\bun.exe` و `node_modules`). Bun یک Runtime رسمی و open-source است (bun.sh).
+
+### «بیش از یک فایل دیتابیس پیدا شد» — نصب متوقف شد
+- عمداً! برای جلوگیری از انتخاب اشتباه. در پوشهٔ نصب فقط یک دیتابیس نگه دارید: `db\custom.db` (یا `DATABASE_URL` را در `.env` روی مسیر درست تنظیم کنید) و بقیه را به پوشهٔ دیگری منتقل کنید.
+
+### پس از Restart ویندوز برنامه بالا نیامد
+- اگر Install را بدون Administrator اجرا کرده‌اید، تسک‌ها «هنگام ورود» ثبت‌اند: یک‌بار وارد ویندوز شوید یا دستی `.\Start-DigiStore.ps1`.
+- اگر با Administrator نصب کرده‌اید: `schtasks /Query /TN DigiStoreApp` را چک کنید؛ نبود یعنی تسک‌ها پاک شده‌اند — یک‌بار `Install.ps1` را دوباره اجرا کنید (Idempotent است).
+- وضعیت واقعی را `.\Status-DigiStore.ps1` نشان می‌دهد.
+
+### از LAN به فروشگاه دسترسی ندارم
+- پیش‌فرض عمداً فقط localhost است. برای باز کردن (با آگاهی از ریسک): در `.env` → `APP_HOST=0.0.0.0` و `REALTIME_HOST=0.0.0.0`، سپس `.\Restart-DigiStore.ps1` و باز کردن پورت در Firewall بر عهدهٔ شماست.
+
+---
+
+## ویندوز — روش جایگزین Docker (پوشهٔ docker-mode)
 
 ### «دستور docker پیدا نشد» / Docker نصب نیست
 - Docker Desktop را از https://www.docker.com/products/docker-desktop/ نصب کنید (یا `winget install -e --id Docker.DockerDesktop`).

@@ -2,73 +2,72 @@
 
 نسخهٔ این بسته‌ها: **v1.1.0-rc.1** (پیش‌انتشار) · مبنا: مخزن [`P3D4AM/DigiNita`](https://github.com/P3D4AM/DigiNita)
 
-این پوشه منبع ساخت دو بسته استقرار آماده از یک سورس واحد است:
+این پوشه منبع ساخت بسته‌های استقرار آماده از یک سورس واحد است:
 
 | بسته | فایل خروجی | مخاطب |
 |---|---|---|
-| ویندوز | `DigiStore-Windows-<version>.zip` | نصب/اجرای محلی روی کامپیوتر ویندوزی برای تست، ارزیابی و توسعه |
-| لینوکس VPS | `DigiStore-Linux-VPS-<version>.tar.gz` | استقرار عملیاتی روی سرور لینوکسی |
+| ویندوز — **Native (روش اصلی)** | `DigiStore-Windows-<version>.zip` | نصب/اجرای مستقیم روی ویندوز **بدون Docker** (Bun + SQLite) |
+| ویندوز — **Offline** | `DigiStore-Windows-Offline-<version>.zip` | همان نصب Native + Runtime/وابستگی‌ها/Build از پیش بسته‌بندی‌شده (بدون اینترنت) — فقط در CI ساخته می‌شود |
+| لینوکس VPS | `DigiStore-Linux-VPS-<version>.tar.gz` | استقرار عملیاتی روی سرور لینوکسی با Docker Compose |
 
 ## فلسفهٔ بسته‌ها
 
-دیجی‌استور یک اپلیکیشن **داکرمحور** است: ایمیج رسمی آن (`oven/bun:1`، دبیان) شامل سرور Next.js standalone + سرویس Realtime (socket.io) + دیتابیس SQLite روی Volume ماناست.
+- **ویندوز (Native — روش اصلی):** تجربهٔ نسخهٔ قدیمی دیجی‌استور بازگشته: نصب مستقیم روی ویندوز با **Bun** به‌عنوان Runtime، **SQLite** به‌عنوان دیتابیس، اجرای مستقیم Next.js و سرویس Realtime — **بدون Docker Desktop و بدون WSL**. نصب‌کننده Bun را نصب می‌کند، Migrationهای نسخه‌بندی‌شده را اجرا می‌کند، مدیر را با مشخصات خودتان می‌سازد (بدون رمز پیش‌فرض) و برنامه را به‌صورت سرویس پایدار ویندوز اجرا می‌کند. روش داکری قبلی به‌عنوان «روش جایگزین» داخل پوشهٔ `docker-mode\` بسته باقی مانده است.
+- **لینوکس VPS:** ایمیج‌های رسمی (`oven/bun:1`، دبیان) با Compose سخت‌شدهٔ Production (پورت‌های فقط loopback، no-new-privileges، چرخش لاگ، تگ نسخه) + اسکریپت نصب/ارتقا/مدیریت + نمونه Reverse Proxy.
 
-- **ویندوز:** Docker Desktop (موتور لینوکسی روی WSL2) تنها روش «واقعی» اجرای همان ایمیج پروداکشن روی ویندوز است؛ بسته ویندوز همین مسیر را با اسکریپت‌های PowerShell ساده می‌کند. (مسیر توسعهٔ بدون Docker جداگانه در مخزن اصلی: `scripts/setup-local.ps1`)
-- **لینوکس VPS:** همان ایمیج‌ها با Compose سخت‌شدهٔ Production (پورت‌های فقط loopback، no-new-privileges، چرخش لاگ، تگ نسخه) + اسکریپت نصب/ارتقا/مدیریت + نمونه Reverse Proxy.
-
-**هر دو بسته از یک Dockerfile، یک قرارداد متغیر `.env` و یک Migration-runner واحد ساخته می‌شوند — هیچ انشعاب منطقی در کد اصلی وجود ندارد.**
+**هر دو بسته از یک سورس، یک قرارداد متغیر `.env` و یک Migration-runner واحد ساخته می‌شوند — هیچ انشعاب منطقی در کد اصلی وجود ندارد.**
 
 ## ساختار مخزن (این شاخه)
 
 ```
 deployment/
-├── windows/                     ← فایل‌های بستهٔ ویندوز
-│   ├── Start-DigiStore.ps1        راه‌اندازی (بررسی پیش‌نیاز + .env + Compose + Health)
-│   ├── Stop-DigiStore.ps1         توقف (بدون حذف داده‌ها)
+├── windows/                       ← بستهٔ ویندوز — Native (روش اصلی، بدون Docker)
+│   ├── Install.bat                لانچر داکلیک (درخواست Administrator + اجرای Install.ps1)
+│   ├── Install.ps1                منطق نصب: Bun → deps → Prisma → SQLite → Migrations → سرویس‌ها
+│   ├── DigiStore.AppService.ps1     لانچر پایدار فروشگاه (Task Scheduler + ری‌استارت خودکار)
+│   ├── DigiStore.RealtimeService.ps1 لانچر پایدار سرویس Realtime
+│   ├── Start-DigiStore.ps1        اجرا
+│   ├── Stop-DigiStore.ps1         توقف (بدون حذف داده)
 │   ├── Restart-DigiStore.ps1      شروع مجدد
-│   ├── Status-DigiStore.ps1       وضعیت
-│   ├── Logs-DigiStore.ps1          لاگ‌ها
+│   ├── Status-DigiStore.ps1       وضعیت مستقل هر سرویس
+│   ├── Logs-DigiStore.ps1          لاگ‌ها (app / realtime / خطاها / follow)
 │   ├── Backup-DigiStore.ps1       پشتیبان‌گیری کامل + چک‌سام
 │   ├── Restore-DigiStore.ps1      بازیابی با تأیید صریح
-│   ├── Install.bat                لانچر داکلیک (فارسی در PS)
-│   ├── DigiStore.Common.ps1       توابع مشترک
-│   └── (نمونهٔ کلیدها: .env.example در ریشهٔ بسته — همان مرجع جامع مخزن)
-├── linux/                       ← فایل‌های بستهٔ لینوکس
-│   ├── docker-compose.prod.yml    Compose سخت‌شدهٔ Production
-│   ├── install.sh                 نصب کامل (شناسایی توزیع، Secret، Health)
-│   ├── upgrade.sh                 ارتقای امن (Backup → کد جدید → Migration → Health)
-│   ├── digistore.sh               مدیر سرویس (start/stop/restart/status/health/logs)
-│   ├── backup.sh                  پشتیبان‌گیری کامل + چک‌سام
-│   ├── restore.sh                 بازیابی با تأیید صریح
-│   ├── caddy/Caddyfile.example    نمونهٔ Caddy (دامنه + HTTPS خودکار)
-│   ├── caddy/nginx.conf.example   نمونهٔ Nginx (WebSocket پشتیبانی می‌شود)
-│   └── .env.prod.example          نمونهٔ کلیدها
-├── docs/                        ← راهنماهای فارسی (در هر دو بسته کپی می‌شوند)
-│   ├── INSTALL-WINDOWS-FA.md
-│   ├── INSTALL-LINUX-FA.md
-│   ├── UPGRADE-FA.md
-│   ├── BACKUP-RESTORE-FA.md
-│   └── TROUBLESHOOTING-FA.md
-└── build-packages.sh            ساخت هر دو بسته + SHA256SUMS
+│   ├── DigiStore.Common.ps1       توابع مشترک Native
+│   └── docker-mode/               ← روش جایگزین Docker (Docker Desktop لازم دارد)
+│       ├── Install.bat / Start / Stop / Restart / Status / Logs / Backup / Restore + Common
+├── linux/                         ← فایل‌های بستهٔ لینوکس (Docker — بدون تغییر)
+│   ├── docker-compose.prod.yml / install.sh / upgrade.sh / digistore.sh
+│   ├── backup.sh / restore.sh / .env.prod.example
+│   └── caddy/Caddyfile.example + nginx.conf.example
+├── docs/                          ← راهنماهای فارسی (در هر دو بسته کپی می‌شوند)
+└── build-packages.sh              ساخت بسته‌های آنلاین + SHA256SUMS (بستهٔ آفلاین در CI ویندوزی ساخته می‌شود)
 ```
 
-## معماری زمان اجرا (هر دو بسته)
+## معماری زمان اجرا
 
 ```
-کاربر/مرورگر ──▶ [Reverse Proxy: فقط لینوکس — Caddy/Nginx با HTTPS]
-                    │  ترافیک عادی → 127.0.0.1:3000 (app)
-                    │  ?XTransformPort=3003 → 127.0.0.1:3003 (realtime WS)
-                    ▼
-        ┌──────────────── Docker ────────────────┐
-        │  app (Next.js standalone, غیر root)   │──▶ realtime:3004 (API داخلی، محرمانه)
-        │  realtime (socket.io, غیر root)       │
-        │  Volumes: digistore-data / -uploads /  │
-        │           -backups (مانا)              │
-        └────────────────────────────────────────┘
+ویندوز (Native — روش اصلی):
+  مرورگر ──▶ http://127.0.0.1:3000  (Next.js standalone با Bun)
+  مرورگر ──▶ 127.0.0.1:3003          (Realtime WebSocket — socket.io)
+  app ──▶ 127.0.0.1:3004/emit        (API داخلی Realtime — فقط localhost)
+  داده‌ها: db\custom.db (SQLite) + public\uploads\ + backups\
+  مدیریت: Task Scheduler (DigiStoreApp / DigiStoreRealtime) + ری‌استارت خودکار کرش
+
+لینوکس VPS (Docker — بدون تغییر):
+  کاربر ──▶ [Reverse Proxy: Caddy/Nginx با HTTPS]
+              │  ترافیک عادی → 127.0.0.1:3000 (app)
+              │  ?XTransformPort=3003 → 127.0.0.1:3003 (realtime WS)
+              ▼
+    ┌──────────────── Docker ────────────────┐
+    │  app (Next.js standalone, غیر root)   │──▶ realtime:3004 (API داخلی)
+    │  realtime (socket.io, غیر root)       │
+    │  Volumes: data / uploads / backups     │
+    └────────────────────────────────────────┘
 ```
 
-- **Migrationها** هنگام بوتِ کانتینر اپ با رانر امن اجرا می‌شوند: دیتابیس خالی → نصب؛ دیتابیس موجود → ارتقای نسخه‌بندی‌شده + Backup خودکار؛ شکست = توقف Startup (fail-closed؛ هیچ `db push` وجود ندارد).
-- **داده‌ها** (دیتابیس/رسانه/بکاپ) در Volumeهای مانا هستند؛ توقف یا حذف کانتینر آن‌ها را حذف نمی‌کند.
+- **Migrationها** در هر دو محیط با یک رانر امن واحد (`scripts/db/migrate.ts`) اجرا می‌شوند: دیتابیس خالی → نصب؛ دیتابیس موجود → ارتقای نسخه‌بندی‌شده + Backup خودکار؛ شکست = توقف (fail-closed؛ هیچ `db push` وجود ندارد).
+- **دیتابیس قدیمی Native** (`db\custom.db`) به‌طور خودکار شناسایی و با مسیر ارتقای سازگار بالا برده می‌شود (Baseline امن LEGACY).
 
 ## ساخت بسته‌ها
 
@@ -76,17 +75,20 @@ deployment/
 # از ریشهٔ مخزن، روی شاخهٔ feature/deployment-packages:
 bash deployment/build-packages.sh
 # خروجی در dist/ :
-#   DigiStore-Windows-<version>.zip
+#   DigiStore-Windows-<version>.zip        (Native + docker-mode)
 #   DigiStore-Linux-VPS-<version>.tar.gz
 #   SHA256SUMS.txt
 ```
 
-CI (workflow `deployment-packages.yml`) همین اسکریپت را اجرا و بسته‌ها را به‌صورت Artifact قابل دریافت تولید می‌کند و در Release (پیش‌انتشار) ضمیمه می‌کند.
+بستهٔ **آفلاین ویندوز** (شامل Bun + node_modules + Build از پیش انجام‌شده) فقط روی رانر ویندوزی CI ساخته می‌شود (وابستگی‌های win32) — workflow `deployment-packages.yml`.
+
+CI همین اسکریپت را اجرا می‌کند، **E2E نصب Native را روی ویندوز واقعی بدون Docker** اجرا می‌کند، بسته‌ها را به‌صورت Artifact قابل دریافت تولید می‌کند و در Release (پیش‌انتشار) ضمیمه می‌کند.
 
 ## امنیت — نکات کلیدی
 
-- هیچ Secret واقعی در بسته‌ها نیست؛ `install.sh` و `Start-DigiStore.ps1` در زمان نصب، کلیدهای تصادفی امن تولید می‌کنند (`.env` با مجوز `600`).
-- مدیر اولیه فقط با Secret ساخته می‌شود (بدون هیچ رمز پیش‌فرض).
-- پورت‌های داخلی (3004 API رلتایم) هرگز روی اینترنت منتشر نمی‌شوند؛ در Production پورت‌های 3000/3003 فقط روی `127.0.0.1` هستند.
+- هیچ Secret واقعی در بسته‌ها نیست؛ نصب‌کننده‌ها (`Install.ps1` و `install.sh`) در زمان نصب، کلیدهای تصادفی امن تولید می‌کنند.
+- مدیر اولیه فقط با مشخصاتی که خودتان می‌دهید ساخته می‌شود (بدون هیچ رمز پیش‌فرض؛ رمز هنگام تایپ دیده نمی‌شود و در لاگ نمی‌نشیند).
+- در ویندوزِ Native همهٔ پورت‌ها (3000/3003/3004) **فقط localhost** هستند و هیچ قاعدهٔ Firewall ساخته نمی‌شود؛ باز کردن LAN فقط با انتخاب آگاهانهٔ شما (`.env`).
+- پورت‌های داخلی (3004 API رلتایم) هرگز روی اینترنت منتشر نمی‌شوند؛ در Production لینوکس پورت‌های 3000/3003 فقط روی `127.0.0.1` هستند.
 - لاگ‌ها مقادیر حساس را ماسک می‌کنند (Redaction مرکزی).
 - Restore بدون تأیید صریح انجام نمی‌شود و همیشه ابتدا از وضعیت فعلی Backup ایمنی می‌گیرد.

@@ -64,32 +64,32 @@ DIST="dist"
 rm -rf "$DIST"; mkdir -p "$DIST"
 
 # ================================================================
-# بستهٔ ویندوز
+# بستهٔ ویندوز — روش اصلی Native (Bun + SQLite بدون Docker)
+# + روش جایگزین Docker در docker-mode/
 # ================================================================
 echo "== ساخت بستهٔ ویندوز…"
 WIN_DIR="DigiStore-Windows-${VERSION}"
 WIN_ROOT="$WORK/$WIN_DIR"
 mkdir -p "$WIN_ROOT"
 rsync -a "$EXPORT"/ "$WIN_ROOT"/
-# فایل‌های اختصاصی ویندوز (کنار docker-compose.yml ریشه که خودش در export هست)
-cp deployment/windows/Start-DigiStore.ps1    "$WIN_ROOT/"
-cp deployment/windows/Stop-DigiStore.ps1     "$WIN_ROOT/"
-cp deployment/windows/Restart-DigiStore.ps1  "$WIN_ROOT/"
-cp deployment/windows/Status-DigiStore.ps1   "$WIN_ROOT/"
-cp deployment/windows/Logs-DigiStore.ps1      "$WIN_ROOT/"
-cp deployment/windows/Backup-DigiStore.ps1   "$WIN_ROOT/"
-cp deployment/windows/Restore-DigiStore.ps1   "$WIN_ROOT/"
-cp deployment/windows/Install.bat            "$WIN_ROOT/"
-cp deployment/windows/DigiStore.Common.ps1   "$WIN_ROOT/"
+# کل پوشهٔ deployment/windows: اسکریپت‌های Native در ریشهٔ بسته +
+# زیرپوشهٔ docker-mode/ (روش جایگزین Docker Desktop).
+# ⛔ فایل‌های env محلیِ توسعه هرگز وارد بسته نشوند
+rsync -a --exclude='.env*' deployment/windows/ "$WIN_ROOT/"
 # .env.example بسته = همان مرجع جامع ریشهٔ مخزن (در export موجود است)
 stage_docs "$WIN_ROOT"
 echo "$VERSION" > "$WIN_ROOT/VERSION"
 
-# بررسی ساختار الزامی ویندوز
-for f in Install.bat docker-compose.yml Dockerfile Start-DigiStore.ps1 \
-         Backup-DigiStore.ps1 Restore-DigiStore.ps1 .env.example \
+# بررسی ساختار الزامی ویندوز — Native (روش اصلی، بدون Docker)
+for f in Install.bat Install.ps1 DigiStore.Common.ps1 \
+         DigiStore.AppService.ps1 DigiStore.RealtimeService.ps1 \
+         Start-DigiStore.ps1 Stop-DigiStore.ps1 Restart-DigiStore.ps1 \
+         Status-DigiStore.ps1 Logs-DigiStore.ps1 \
+         Backup-DigiStore.ps1 Restore-DigiStore.ps1 \
+         docker-mode/Start-DigiStore.ps1 docker-mode/DigiStore.Common.ps1 \
+         docker-mode/Install.bat docker-compose.yml Dockerfile .env.example \
          bun.lock package.json prisma/schema.prisma mini-services/realtime/index.ts \
-         docker/entrypoint.sh scripts/db/migrate.ts; do
+         docker/entrypoint.sh scripts/db/migrate.ts scripts/backup/backup.ts; do
   [ -e "$WIN_ROOT/$f" ] || { echo "⛔ فایل الزامی بستهٔ ویندوز نبود: $f"; exit 1; }
 done
 

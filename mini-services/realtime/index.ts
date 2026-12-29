@@ -76,8 +76,8 @@ if (MISSING.length > 0) {
   process.exit(1);
 }
 
-const WS_PORT = 3003; // کلاینت‌ها: io("/?XTransformPort=3003")
-const API_PORT = 3004; // فقط داخلی — Next.js → 127.0.0.1:3004/emit
+const WS_PORT = 3003; // کلاینت‌ها: io("/?XTransformPort=3003") — پورت قراردادی؛ تغییرش نیازمند پیکربندی Reverse Proxy است
+const API_PORT = Number(process.env.REALTIME_API_PORT) || 3004; // فقط داخلی — Next.js → 127.0.0.1:3004/emit
 /* آدرس Bind — پیش‌فرض همان رفتار قبلی (0.0.0.0 = همهٔ کارت‌های شبکه؛ درون
    کانتینر لازم است). اجرای Native (بدون Docker) باید REALTIME_HOST=127.0.0.1
    بدهد تا فقط localhost در دسترس باشد (امنیت شبکهٔ استقرار ویندوز). */
