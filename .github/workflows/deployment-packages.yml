@@ -508,7 +508,14 @@ jobs:
           $legacy = 'C:\dgstr e2e\legacy نصب'
           if (Test-Path $legacy) { Remove-Item $legacy -Recurse -Force }
           New-Item -ItemType Directory -Path $legacy -Force | Out-Null
-          robocopy $env:PKG $legacy /E /NFL /NDL /NJH /NJS /XD runtime backups logs /XF .env | Out-Null
+          robocopy $env:PKG $legacy /E /NFL /NDL /NJH /NJS /XD "$env:PKG\runtime" "$env:PKG\backups" "$env:PKG\logs" /XF "$env:PKG\.env" | Out-Null
+          # سلامت کپی — /XD «نام‌محور» دایرکتوری‌های هم‌نام داخل node_modules را هم حذف می‌کرد
+          # (درس ران CI: node_modules\@prisma\client\runtime حذف شد → اپ در بوت کرش کرد).
+          # با مسیر مطلق فقط همان سه پوشهٔ ریشه حذف می‌شوند؛ این راستی‌آزمایی هم حامیِ آن است.
+          foreach ($must in @('.next\standalone\server.js', '.next\standalone\node_modules\.prisma\client\index.js', '.next\standalone\node_modules\@prisma\client\runtime\library.js')) {
+            if (-not (Test-Path (Join-Path $legacy $must))) { throw "robocopy broke the package: $must missing in copy" }
+          }
+          Write-Host '  [OK] copy intact: standalone + prisma runtime present'
           # helper ساخت فیکسچر LEGACY (schema نسخهٔ اولیه بدون تاریخچهٔ Migration + دادهٔ قدیمی)
           $helper = Join-Path $legacy 'legacy-fixture.cjs'
           @'
@@ -542,7 +549,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'legacy fixture creation failed' }
             # نصب روی دیتابیس قدیمی — باید تشخیص داده شود و ارتقا امن انجام شود
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $legacy 'Install.ps1') -AdminPhone $env:E2E_ADMIN_PHONE -AdminPassword $env:E2E_ADMIN_PASSWORD
-            if ($LASTEXITCODE -ne 0) { throw 'legacy upgrade install failed' }
+            if ($LASTEXITCODE -ne 0) {
+              # ---- دامپ تشخیصی در صورت شکست ----
+              foreach ($f in @('logs\app.err.log','logs\app.log','logs\app.events.log','runtime\bun-path.txt')) {
+                $pf = Join-Path $legacy $f
+                if (Test-Path $pf) { Write-Host "----- [diag] $f"; Get-Content $pf -Tail 40 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ } }
+                else { Write-Host "----- [diag] $f MISSING" }
+              }
+              throw 'legacy upgrade install failed'
+            }
             $env:DATABASE_URL = 'file:' + ($dbPath -replace '\\','/')
             $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
             try { $out = & $bunExe $helper verify 2>&1 } finally { $ErrorActionPreference = $prevEAP }
@@ -564,7 +579,10 @@ jobs:
           $broken = 'C:\dgstr e2e\broken mig'
           if (Test-Path $broken) { Remove-Item $broken -Recurse -Force }
           New-Item -ItemType Directory -Path $broken -Force | Out-Null
-          robocopy $env:PKG $broken /E /NFL /NDL /NJH /NJS /XD runtime backups logs /XF .env | Out-Null
+          robocopy $env:PKG $broken /E /NFL /NDL /NJH /NJS /XD "$env:PKG\runtime" "$env:PKG\backups" "$env:PKG\logs" /XF "$env:PKG\.env" | Out-Null
+          foreach ($must in @('.next\standalone\server.js', '.next\standalone\node_modules\@prisma\client\runtime\library.js')) {
+            if (-not (Test-Path (Join-Path $broken $must))) { throw "robocopy broke the package: $must missing in copy" }
+          }
           $helper = Join-Path $broken 'broken-fixture.cjs'
           @'
           const { Database } = require("bun:sqlite");
