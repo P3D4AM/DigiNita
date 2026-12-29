@@ -62,15 +62,14 @@ function Set-EnvValue {
 }
 
 # ---------- رمزنگاری ----------
-# تولید رشته تصادفی هگز (رمزنگاری‌امن)
+# تولید رشته تصادفی هگز (رمزنگاری‌امن) — پیاده‌سازی ضدخطا
+# (RandomNumberGenerator انتزاعی + BitConverter؛ سازگار با همهٔ نسخه‌ها)
 function New-RandomHex {
     param([int]$Bytes = 32)
-    $rng = [System.Security.Cryptography.RNGCryptoServiceProvider]::Create()
     $data = New-Object byte[] $Bytes
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($data) } finally { $rng.Dispose() }
-    $sb = New-Object System.Text.StringBuilder
-    foreach ($b in $data) { [void]$sb.Append($b.ToString('x2')) }
-    return $sb.ToString()
+    return ([System.BitConverter]::ToString($data)).Replace('-','').ToLowerInvariant()
 }
 
 # ---------- Bun Runtime ----------
@@ -186,11 +185,15 @@ function Wait-RealtimeHealthy {
 # اجرای فرمان Native با خروجی/خطای بی‌صدا — بدون دام ۵.۱:
 # «خطای stderr ری‌دایرکت‌شده + ErrorActionPreference=Stop = خروج ناگهانی».
 # با cmd /c ایزوله می‌شود؛ کد خروج فرمان برگردانده می‌شود (0 = موفق).
+# ⚠ مسیرهای مطلق — نصب‌کنندهٔ رسمی Bun ممکن است $env:Path نشست را
+# بازنویسی کند (درس ران CI: «schtasks.exe is not recognized»).
 function Invoke-NativeQuiet {
     param([Parameter(Mandatory=$true)][string]$CmdLine)
-    cmd.exe /c ($CmdLine + ' >nul 2>&1')
+    $cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    & $cmdExe /c ($CmdLine + ' >nul 2>&1')
     return ($LASTEXITCODE -eq 0)
 }
+function Get-SchTasksExe { return (Join-Path $env:SystemRoot 'System32\schtasks.exe') }
 
 # ---------- مدیریت سرویس (Task Scheduler + فرایند) ----------
 $script:TASK_APP       = 'DigiStoreApp'
@@ -228,10 +231,11 @@ function Register-DigiStoreTasks {
         # EAP موقت Continue — دام ۵.۱: stderr ری‌دایرکت‌شده + Stop = خروج ناگهانی
         $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try {
+            $schtasksExe = Get-SchTasksExe
             if ($isAdmin) {
-                & schtasks.exe /Create /F /TN $name /TR $tr /SC ONSTART /RU SYSTEM /RL HIGHEST *> $null
+                & $schtasksExe /Create /F /TN $name /TR $tr /SC ONSTART /RU SYSTEM /RL HIGHEST *> $null
             } else {
-                & schtasks.exe /Create /F /TN $name /TR $tr /SC ONLOGON *> $null
+                & $schtasksExe /Create /F /TN $name /TR $tr /SC ONLOGON *> $null
             }
             $ok = ($LASTEXITCODE -eq 0)
         } finally { $ErrorActionPreference = $prevEAP }
@@ -262,7 +266,8 @@ function Start-DigiStoreServices {
         } else {
             # fallback: فرایند مخفی مستقیم (وابسته به این نشست)
             $file = if ($n -eq $script:TASK_APP) { 'DigiStore.AppService.ps1' } else { 'DigiStore.RealtimeService.ps1' }
-            $p = Start-Process -FilePath 'powershell.exe' `
+            $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            $p = Start-Process -FilePath $psExe `
                 -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Get-StoreRoot) $file)) `
                 -WorkingDirectory (Get-StoreRoot) -WindowStyle Hidden -PassThru
             if (-not $p) { Write-Fail ("اجرای " + $file + " ناموفق بود"); return $false }

@@ -134,9 +134,11 @@ try {
 if ($MediaFile -ne '') {
     Write-Step 'بازیابی فایل‌های آپلود/رسانه'
     # آرشیو بکاپ از پوشهٔ uploads ساخته شده (root آرشیو = uploads/) → در public باز می‌شود
+    # ⚠ مسیر مطلق tar — PATH نشست ممکن است (پس از نصب‌کنندهٔ Bun) دست‌خورده باشد
+    $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
     Push-Location (Get-StoreRoot)
     try {
-        & tar -xzf $MediaFile -C public
+        & $tarExe -xzf $MediaFile -C public
         if ($LASTEXITCODE -ne 0) { throw ('tar exit ' + $LASTEXITCODE) }
         Write-Ok 'رسانه‌ها در public\uploads بازیابی شد'
     } catch {

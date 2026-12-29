@@ -101,11 +101,14 @@ if ($bun.Found -and (Test-BunVersionOk $bun.Version)) {
         exit 1
     }
     # روش رسمی نصب Bun روی ویندوز
+    # ⚠ نصب‌کننده ممکن است $env:Path نشست را بازنویسی کند — قبلش ذخیره و بعدش بازگردانیم
+    $savedPath = $env:Path
     try {
         $inst = Invoke-RestMethod -Uri 'https://bun.sh/install.ps1' -TimeoutSec 60
         if ($inst -is [string]) { Invoke-Expression $inst }
         else { throw 'invalid installer payload' }
     } catch {
+        $env:Path = $savedPath
         Write-Fail ('دانلود/اجرای نصب‌کنندهٔ رسمی Bun ناموفق: ' + $_.Exception.Message)
         Write-Host '  دستی: powershell -c "irm bun.sh/install.ps1 | iex"' -ForegroundColor Yellow
         Write-Host '  سپس این پنجره را ببندید، پنجرهٔ جدید باز کنید و دوباره Install.ps1 را اجرا کنید.' -ForegroundColor Yellow
@@ -116,6 +119,8 @@ if ($bun.Found -and (Test-BunVersionOk $bun.Version)) {
         Write-Fail 'Bun نصب شد اما پیدا نشد — پنجرهٔ جدیدی باز کنید و Install.ps1 را دوباره اجرا کنید (PATH تازه).'
         exit 1
     }
+    # بازگردانی PATH نشست (ابزارهای سیستمی مثل schtasks در ادامه لازم‌اند)
+    $env:Path = $savedPath
     if (-not (Test-BunVersionOk $bun.Version)) {
         Write-Fail ('نسخهٔ نصب‌شدهٔ Bun (' + $bun.Version + ') سازگار نیست — با نصب دستی از bun.sh ادامه دهید.')
         exit 1
@@ -191,6 +196,15 @@ foreach ($pair in @(@('JWT_SECRET',64), @('WS_INTERNAL_SECRET',48), @('ENCRYPTIO
         Write-Ok ("کلید مفقود تکمیل شد: " + $k + " (تصادفی جدید)")
     }
 }
+# راستی‌آزمایی نهایی: بدون این سه کلیدِ معتبر سرور بالا نمی‌آید (fail-fast)
+foreach ($k in @('JWT_SECRET','WS_INTERNAL_SECRET','ENCRYPTION_KEY')) {
+    $v = [string](Get-EnvValue $k)
+    if ([string]::IsNullOrWhiteSpace($v)) {
+        Write-Fail ('راستی‌آزمایی .env ناموفق — ' + $k + ' خالی ماند! لاگ نصب را به پشتیبانی بدهید (logs\install-*.log).')
+        exit 1
+    }
+}
+Write-Ok 'کلیدهای امنیتی معتبرند (طول‌ها راستی‌آزمایی شد)'
 
 # DATABASE_URL مطلق — سازگار با دیتابیس قدیمی در همان مسیر
 $dbFile = Get-DbFile
