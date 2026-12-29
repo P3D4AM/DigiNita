@@ -419,6 +419,9 @@ if ($NoStart) {
     if ($appOk) { Write-Ok 'فروشگاه در حال اجراست و پاسخ 200 می‌دهد' }
     else {
         Write-Fail 'فروشگاه پاسخ نداد — لاگ: .\Logs-DigiStore.ps1 | عیب‌یابی: TROUBLESHOOTING-FA.md'
+        # شکست = شکست؛ نصب «موفق» جلوه داده نمی‌شود (خروج غیرصفر)
+        try { Stop-Transcript | Out-Null } catch {}
+        exit 1
     }
     if ($rtOk) { Write-Ok 'Realtime سالم است (چت/اعلان زنده)' }
     else { Write-Warn2 'Realtime آماده نشد — فروشگاه کار می‌کند اما چت/اعلان زنده غیرفعال است. .\Status-DigiStore.ps1 را ببینید' }

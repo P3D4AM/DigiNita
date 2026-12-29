@@ -353,15 +353,56 @@ jobs:
           if ($code -ne 0) { throw "Install.ps1 failed with exit code $code" }
           Write-Host '  [OK] Native install completed WITHOUT Docker (bun installed officially)'
 
+      - name: E2E — تشخیص سلامت اپ (دامپ لاگ در صورت خرابی)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $ok = $false
+          try { $r = Invoke-WebRequest 'http://127.0.0.1:3000/api/products?perPage=1' -UseBasicParsing -TimeoutSec 10; $ok = ($r.StatusCode -eq 200) } catch {}
+          if (-not $ok) {
+            Write-Host '== app NOT healthy — dumping service logs =='
+            foreach ($f in @('logs\app.err.log','logs\app.log','logs\app.events.log','logs\realtime.err.log','logs\realtime.log','runtime\app.pid')) {
+              $pf = Join-Path $env:PKG $f
+              if (Test-Path $pf) { Write-Host "----- $f (tail 60)"; Get-Content $pf -Tail 60 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ } }
+              else { Write-Host "----- $f MISSING" }
+            }
+            Write-Host '== direct run attempt (15s in standalone dir) =='
+            $bunExe = Join-Path $env:USERPROFILE '.bun\bin\bun.exe'
+            $sa = Join-Path $env:PKG '.next\standalone'
+            Push-Location $sa
+            try {
+              $proc = Start-Process -FilePath $bunExe -ArgumentList 'server.js' -PassThru `
+                -RedirectStandardOutput direct-out.log -RedirectStandardError direct-err.log -WindowStyle Hidden
+              Start-Sleep -Seconds 15
+              if (-not $proc.HasExited) { Write-Host '  direct run: STILL RUNNING (server boots fine standalone)' }
+              else { Write-Host "  direct run: EXITED with code $($proc.ExitCode)" }
+              foreach ($f in @('direct-out.log','direct-err.log')) {
+                if (Test-Path $f) { Write-Host "----- $f (tail 40)"; Get-Content $f -Tail 40 | ForEach-Object { Write-Host $_ } }
+              }
+            } finally { Pop-Location }
+            exit 1
+          }
+          Write-Host '  [OK] app healthy on 127.0.0.1:3000'
+
       - name: E2E — پورت‌ها فقط loopback (امنیت شبکه)
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $bad = netstat -ano | Select-String ':3000\s|:3003\s|:3004\s' |
-            Where-Object { $_.Line -match '0\.0\.0\.0:|\[::\]:' }
-          $listening = netstat -ano | Select-String 'LISTENING' | Select-String ':3000|:3003|:3004'
-          Write-Host ("== listeners:`n" + ($listening | ForEach-Object { $_.Line.Trim() }) -join "`n")
-          if ($bad) { throw "ports exposed on all interfaces:`n$bad" }
+          # فقط «ستون Local Address» معیار است (Foreign هر LISTENER سالم 0.0.0.0:0 است!)
+          $bad = @()
+          $listeners = @()
+          foreach ($line in (netstat -ano -p tcp)) {
+            $t = ($line -replace '^\s+', '') -split '\s+'
+            if ($t.Count -ge 4 -and $t[3] -eq 'LISTENING') {
+              if ($t[1] -match ':(3000|3003|3004)$') {
+                $listeners += $line.Trim()
+                if ($t[1] -notmatch '^(127\.0\.0\.1|\[::1\]):') { $bad += $line.Trim() }
+              }
+            }
+          }
+          Write-Host "== listeners:"
+          $listeners | ForEach-Object { Write-Host "  $_" }
+          if ($bad) { throw "ports exposed on all interfaces:`n$($bad -join "`n")" }
           Write-Host '  [OK] 3000/3003/3004 bound to 127.0.0.1 only'
 
       - name: E2E — سلامت مستقل هر سرویس
@@ -589,7 +630,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           bun install --frozen-lockfile
           if ($LASTEXITCODE -ne 0) { throw 'bun install failed' }
-          $env:DATABASE_URL = 'file:./db/custom.db'
+          # دیتابیس موقت Build (پرری‌رندر تمیز — نه خطاهای بی‌اثر Prisma)
+          $scratch = Join-Path $env:RUNNER_TEMP 'build-scratch'
+          New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+          $env:DATABASE_URL = 'file:' + ((Join-Path $scratch 'build.db') -replace '\\','/')
+          bun scripts/db/migrate.ts
+          if ($LASTEXITCODE -ne 0) { throw 'scratch migrate failed' }
           bun node_modules/prisma/build/index.js generate
           if ($LASTEXITCODE -ne 0) { throw 'prisma generate failed' }
           $env:NEXT_TELEMETRY_DISABLED = '1'

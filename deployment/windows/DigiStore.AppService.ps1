@@ -72,33 +72,39 @@ if (Test-Path $rootEnv) {
 
 # ---------- چرخش لاگ بزرگ ----------
 $logFile = Join-Path $logDir 'app.log'
-if ((Test-Path $logFile) -and ((Get-Item $logFile).Length -gt 10MB)) {
-    Move-Item $logFile (Join-Path $logDir 'app.log.old') -Force
+$eventsFile = Join-Path $logDir 'app.events.log'
+foreach ($lf in @($logFile, $eventsFile)) {
+    if ((Test-Path $lf) -and ((Get-Item $lf).Length -gt 10MB)) {
+        Move-Item $lf ($lf + '.old') -Force
+    }
 }
 
 # ---------- حلقهٔ اجرای پایدار ----------
+# ⚠ آرگومان «server.js» نسبت به WorkingDirectory (=$standalone) است؛
+# مسیر کامل نمی‌شود .next\standalone\server.js بدهد چون cwd خودش standalone است
+# (درس ران CI: «file not found» و کرش فوری بدون listener روی 3000).
 $crashTimes = New-Object System.Collections.Generic.List[datetime]
 while ($true) {
     $env:NODE_ENV = 'production'
     $env:HOSTNAME = $appHost          # bind فقط localhost (پیش‌فرض امن)
     $env:PORT = $appPort
-    "[$(Get-Date -Format s)] starting digistore app on ${appHost}:${appPort}" | Out-File $logFile -Append -Encoding utf8
+    "[$(Get-Date -Format s)] starting digistore app on ${appHost}:${appPort}" | Out-File $eventsFile -Append -Encoding utf8
 
-    $p = Start-Process -FilePath $bun -ArgumentList @('.next\standalone\server.js') `
+    $p = Start-Process -FilePath $bun -ArgumentList @('server.js') `
         -WorkingDirectory $standalone -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path $logDir 'app.err.log')
     "$($p.Id)" | Out-File (Join-Path $runDir 'app.pid') -Encoding ascii -NoNewline
 
     # منتظر پایان فرایند (Stop سرویس این درخت را کامل می‌کشد)
     Wait-Process -Id $p.Id -ErrorAction SilentlyContinue
-    "[$(Get-Date -Format s)] app exited with code $($p.ExitCode)" | Out-File $logFile -Append -Encoding utf8
+    "[$(Get-Date -Format s)] app exited with code $($p.ExitCode)" | Out-File $eventsFile -Append -Encoding utf8
 
     # ترمز کرش: حداکثر ۵ ری‌استارت در ۱۰ دقیقه
     $now = Get-Date
     while ($crashTimes.Count -gt 0 -and $now.Subtract($crashTimes[0]).TotalMinutes -gt 10) { $crashTimes.RemoveAt(0) }
     if ($crashTimes.Count -ge 5) {
         "[$(Get-Date -Format s)] FATAL: too many crashes (5 in 10min) — giving up. See logs\app.err.log and TROUBLESHOOTING-FA.md" |
-            Out-File $logFile -Append -Encoding utf8
+            Out-File $eventsFile -Append -Encoding utf8
         Remove-Item (Join-Path $runDir 'app.pid') -Force -ErrorAction SilentlyContinue
         exit 1
     }
