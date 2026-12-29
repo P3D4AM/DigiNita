@@ -217,17 +217,24 @@ function Register-DigiStoreTasks {
         if (-not (Test-Path $f)) { Write-Fail ("فایل لانچر سرویس نبود: " + $f); return $false }
     }
     $isAdmin = Test-IsAdmin
-    $pwsh = 'powershell.exe'
-    if ($PSHOME -and (Test-Path (Join-Path $PSHOME 'pwsh.exe'))) { $pwsh = (Join-Path $PSHOME 'pwsh.exe') }
+    # همیشه powershell.exe 5.1 مطلق — حساب SYSTEM مسیرهای کاربر را در PATH ندارد
+    $pwsh = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $created = @()
     foreach ($pair in @(@($script:TASK_APP, $appRun), @($script:TASK_REALTIME, $rtRun))) {
         $name = $pair[0]; $file = $pair[1]
-        $tr = '"' + $pwsh + '" -NoProfile -ExecutionPolicy Bypass -File "' + $file + '"'
-        if ($isAdmin) {
-            $ok = Invoke-NativeQuiet ('schtasks.exe /Create /F /TN ' + $name + ' /TR "' + $tr + '" /SC ONSTART /RU SYSTEM /RL HIGHEST')
-        } else {
-            $ok = Invoke-NativeQuiet ('schtasks.exe /Create /F /TN ' + $name + ' /TR "' + $tr + '" /SC ONLOGON')
-        }
+        # نقل‌قول‌های تو در تو در /TR باید به‌صورت \" دستی باشند (قرارداد argv ویندوز)؛
+        # بدون این، مسیر حاوی فاصله/فارسی در ثبت تسک می‌شکند.
+        $tr = '\"' + $pwsh + '\" -NoProfile -ExecutionPolicy Bypass -File \"' + $file + '\"'
+        # EAP موقت Continue — دام ۵.۱: stderr ری‌دایرکت‌شده + Stop = خروج ناگهانی
+        $prevEAP = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            if ($isAdmin) {
+                & schtasks.exe /Create /F /TN $name /TR $tr /SC ONSTART /RU SYSTEM /RL HIGHEST *> $null
+            } else {
+                & schtasks.exe /Create /F /TN $name /TR $tr /SC ONLOGON *> $null
+            }
+            $ok = ($LASTEXITCODE -eq 0)
+        } finally { $ErrorActionPreference = $prevEAP }
         if (-not $ok) {
             Write-Warn2 ("ثبت تسک " + $name + " ناموفق بود — سرویس با فرایند مخفی اجرا می‌شود (وابسته به نشست).")
             return $false
