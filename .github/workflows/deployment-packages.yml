@@ -59,6 +59,12 @@ jobs:
             bash -n "$f" && echo "  [OK] bash -n: $f"
           done
 
+      - name: lint انکودینگ استپ‌های powershell در workflow (دام 5.1/CP1252)
+        run: |
+          set -e
+          pip install --quiet pyyaml 2>/dev/null || pip3 install --quiet pyyaml
+          python3 scripts/ci/lint-workflow-encoding.py .github/workflows/deployment-packages.yml
+
       - name: shellcheck (استاندارد کد)
         run: |
           set -e
@@ -360,7 +366,7 @@ jobs:
           $ok = $false
           try { $r = Invoke-WebRequest 'http://127.0.0.1:3000/api/products?perPage=1' -UseBasicParsing -TimeoutSec 10; $ok = ($r.StatusCode -eq 200) } catch {}
           if (-not $ok) {
-            Write-Host '== app NOT healthy — dumping service logs =='
+            Write-Host '== app NOT healthy - dumping service logs =='
             foreach ($f in @('logs\app.err.log','logs\app.log','logs\app.events.log','logs\realtime.err.log','logs\realtime.log','runtime\app.pid')) {
               $pf = Join-Path $env:PKG $f
               if (Test-Path $pf) { Write-Host "----- $f (tail 60)"; Get-Content $pf -Tail 60 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ } }
@@ -607,10 +613,10 @@ jobs:
             $code = $LASTEXITCODE
             $hashAfter = (Get-FileHash $dbPath -Algorithm SHA256).Hash
             Write-Host "  install exit=$code (expected non-zero) db unchanged=$($hashBefore -eq $hashAfter)"
-            if ($code -eq 0) { throw 'install succeeded on broken migration state — must fail!' }
+            if ($code -eq 0) { throw 'install succeeded on broken migration state - must fail!' }
             if ($hashBefore -ne $hashAfter) { throw 'database file was mutated on failed migration!' }
           } finally { Pop-Location }
-          Write-Host '  [OK] failed migration → installer stops, database untouched'
+          Write-Host '  [OK] failed migration -> installer stops, database untouched'
 
       - name: پاک‌سازی سرویس‌های رانر
         if: always()
