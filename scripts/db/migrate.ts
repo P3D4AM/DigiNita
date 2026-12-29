@@ -95,12 +95,15 @@ const planned = fs
   .sort();
 if (planned.length === 0) fail(`هیچ Migration در ${migrationsDir} پیدا نشد`);
 
-/* ---------- اجرای Prisma CLI محلی ---------- */
-const PRISMA = path.join("node_modules", ".bin", "prisma");
-if (!fs.existsSync(PRISMA)) fail("Prisma CLI یافت نشد (node_modules/.bin/prisma) — ابتدا نصب وابستگی‌ها");
+/* ---------- اجرای Prisma CLI محلی (سازگار با Windows) ----------
+   node_modules/.bin/prisma روی ویندوز فقط شل‌اسکریپت بدون پسوند است و
+   با execFileSync اجرا نمی‌شود؛ بنابراین CLI را با ران‌تایم جاری (bun/node)
+   از ورودی JS واقعی آن اجرا می‌کنیم — روی هر دو پلتفرم یک مسیر واحد. */
+const PRISMA_JS = path.join("node_modules", "prisma", "build", "index.js");
+if (!fs.existsSync(PRISMA_JS)) fail("Prisma CLI یافت نشد (node_modules/prisma/build/index.js) — ابتدا نصب وابستگی‌ها");
 
 function prisma(args: string[]): string {
-  return execFileSync(PRISMA, [...args, "--schema", schemaPath], {
+  return execFileSync(process.execPath, [PRISMA_JS, ...args, "--schema", schemaPath], {
     encoding: "utf8",
     env: { ...process.env, DATABASE_URL: DB_URL },
     timeout: 15 * 60_000,
@@ -647,8 +650,8 @@ if (pending.length > 0) {
 /* ---------- راستی‌آزمایی نهایی: Drift و تطابق تاریخچه ---------- */
 try {
   const diff = execFileSync(
-    PRISMA,
-    ["migrate", "diff", "--from-url", DB_URL, "--to-schema-datamodel", schemaPath, "--script"],
+    process.execPath,
+    [PRISMA_JS, "migrate", "diff", "--from-url", DB_URL, "--to-schema-datamodel", schemaPath, "--script"],
     { encoding: "utf8", env: { ...process.env, DATABASE_URL: DB_URL }, timeout: 5 * 60_000 },
   );
   const empty = diff.trim() === "" || diff.includes("This is an empty migration");

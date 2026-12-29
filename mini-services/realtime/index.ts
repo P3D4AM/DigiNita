@@ -78,6 +78,10 @@ if (MISSING.length > 0) {
 
 const WS_PORT = 3003; // کلاینت‌ها: io("/?XTransformPort=3003")
 const API_PORT = 3004; // فقط داخلی — Next.js → 127.0.0.1:3004/emit
+/* آدرس Bind — پیش‌فرض همان رفتار قبلی (0.0.0.0 = همهٔ کارت‌های شبکه؛ درون
+   کانتینر لازم است). اجرای Native (بدون Docker) باید REALTIME_HOST=127.0.0.1
+   بدهد تا فقط localhost در دسترس باشد (امنیت شبکهٔ استقرار ویندوز). */
+const HOST = process.env.REALTIME_HOST || "0.0.0.0";
 const JWT_SECRET = process.env.JWT_SECRET!;
 const INTERNAL_SECRET = process.env.WS_INTERNAL_SECRET!;
 
@@ -182,8 +186,8 @@ io.on("connection", (socket: AuthedSocket) => {
   socket.on("error", (err: Error) => console.error(`socket error (${socket.id}):`, err.message));
 });
 
-wsHttp.listen(WS_PORT, () => {
-  console.log(`✅ socket.io listening on :${WS_PORT} (path /)`);
+wsHttp.listen(WS_PORT, HOST, () => {
+  console.log(`✅ socket.io listening on ${HOST}:${WS_PORT} (path /)`);
 });
 
 /* ---------- HTTP داخلی روی پورت 3004 ---------- */
@@ -240,8 +244,8 @@ const apiServer = createServer(async (req: IncomingMessage, res: ServerResponse)
   res.end(JSON.stringify({ error: "not found" }));
 });
 
-apiServer.listen(API_PORT, () => {
-  console.log(`✅ internal emit API listening on :${API_PORT} (/emit, /health, /stats)`);
+apiServer.listen(API_PORT, HOST, () => {
+  console.log(`✅ internal emit API listening on ${HOST}:${API_PORT} (/emit, /health, /stats)`);
 });
 
 process.on("SIGTERM", () => {
